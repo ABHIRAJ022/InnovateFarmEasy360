@@ -1,0 +1,7 @@
+{% extends "market/base.html" %}
+{% block title %}Agricultural testing laboratories{% endblock %}
+{% block content %}
+<section class="page-intro"><span class="eyebrow">Soil, water, seed and crop testing</span><h1>Find a laboratory</h1><p>Book tests from approved laboratories serving your district. Results are delivered as private reports.</p></section>
+<form class="filter-panel compact-filter" method="get" role="search"><div class="field"><label for="district">Service area</label><input id="district" name="district" value="{{ district }}" placeholder="Search district"></div><button class="button" type="submit">Find laboratories</button></form>
+<div class="content-list">{% for test in tests %}<article class="content-card"><div class="content-card-main"><span class="pill">{{ test.get_category_display }} · {{ test.lab.lab_name }}</span><h2>{{ test.name }}</h2><p>{{ test.description }}</p><p>{{ test.lab.address }} · {{ test.lab.service_areas }} · {{ test.turnaround_days }} day{{ test.turnaround_days|pluralize }}</p><strong class="price">₹{{ test.price }}</strong></div>{% if user.is_authenticated and user.role == "farmer" %}<a class="button button-small" href="{% url 'lab_booking_create' test.id %}">Book and pay</a>{% elif not user.is_authenticated %}<a class="button button-small" href="{% url 'login' %}">Sign in to book</a>{% endif %}</article>{% empty %}<p class="empty-state">No approved laboratory tests are currently listed.</p>{% endfor %}</div>
+{% endblock %}

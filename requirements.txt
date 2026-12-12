@@ -1,0 +1,8 @@
+Django==5.2.20
+dj-database-url>=2.3,<4
+psycopg[binary]>=3.2,<4
+python-dotenv>=1.0,<2
+cloudinary>=1.41,<2
+razorpay>=1.4,<2
+setuptools<80.9
+gunicorn>=23,<24

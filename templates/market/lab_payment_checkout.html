@@ -1,0 +1,6 @@
+{% extends "market/base.html" %}
+{% block title %}Laboratory payment{% endblock %}
+{% block content %}
+<section class="form-panel"><span class="eyebrow">Secure Razorpay checkout</span><h1>{{ booking.test.name }}</h1><p>{{ booking.lab.lab_name }} · Booking #{{ booking.id }}</p><p>Amount: <strong class="price">₹{{ payment.amount }}</strong></p><button id="pay-button" class="button button-wide" data-razorpay-checkout data-key="{{ razorpay_key }}" data-amount="{{ payment.amount|floatformat:2|cut:'.' }}" data-order-id="{{ payment.gateway_order_id }}" data-description="Lab booking #{{ booking.id }}" type="button">Pay securely with Razorpay</button><span data-payment-status role="status" aria-live="polite"></span><form id="verify-payment" method="post" action="{% url 'lab_payment_verify' payment.id %}">{% csrf_token %}<input type="hidden" name="razorpay_order_id"><input type="hidden" name="razorpay_payment_id"><input type="hidden" name="razorpay_signature"></form></section>
+{% endblock %}
+{% block scripts %}<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>{% endblock %}

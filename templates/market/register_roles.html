@@ -1,0 +1,5 @@
+{% extends "market/base.html" %}
+{% block title %}Choose your role{% endblock %}
+{% block content %}
+<section class="narrow-section"><span class="eyebrow">Welcome to the community</span><h1>How do you work with agriculture?</h1><p class="lede">Choose a role to set up a profile tailored to the work you do.</p><div class="role-grid role-grid-select">{% for value,label in roles %}<a class="role-card role-select" href="{% url 'register' value %}"><span aria-hidden="true">{% if value == 'farmer' %}🌾{% elif value == 'shopkeeper' %}🏪{% elif value == 'pharma' %}🧪{% elif value == 'company' %}🏭{% elif value == 'worker' %}🧑‍🌾{% elif value == 'delivery' %}🚚{% elif value == 'driver' %}🚘{% elif value == 'lab_owner' %}🧪{% else %}🚜{% endif %}</span><strong>{{ label }}</strong><small>Register as {{ label|lower }} →</small></a>{% endfor %}</div><p class="fine-print">Administrator access is managed securely and is never available through public registration.</p></section>
+{% endblock %}

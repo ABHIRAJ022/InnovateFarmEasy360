@@ -1,0 +1,6 @@
+{% extends "market/base.html" %}
+{% block title %}Complaints and support{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide"><span class="eyebrow">Local support</span><h1>Submit a complaint</h1><p>Your complaint is routed to an administrator assigned to your registered district or pincode.</p><form method="post" class="stack-form">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button" type="submit">Submit complaint</button></form></section>
+<section class="dashboard-section"><h2>Your complaints</h2><div class="content-list">{% for complaint in complaints %}<article class="content-card"><div><span class="pill">{{ complaint.get_status_display }}</span><h3>{{ complaint.subject }}</h3><p>{{ complaint.description }}</p>{% if complaint.resolution_note %}<p>{{ complaint.resolution_note }}</p>{% endif %}<small>{{ complaint.created_at|date:"d M Y" }}</small></div></article>{% empty %}<p class="empty-state">You have not submitted any complaints.</p>{% endfor %}</div></section>
+{% endblock %}

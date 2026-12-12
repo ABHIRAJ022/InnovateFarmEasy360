@@ -1,0 +1,58 @@
+{% extends "market/base.html" %}
+{% block title %}Your profile{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide">
+  <span class="eyebrow">{{ user.get_role_display }}</span>
+  <h1>Your profile</h1>
+  <p>Email: <strong>{{ user.email }}</strong> · Account verification:
+    {% if user.email_verified %}<span class="status status-good">Verified</span>{% else %}<span class="status">Pending</span>{% endif %}
+  </p>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <button class="button" type="submit">Save profile</button>
+  </form>
+
+  <hr>
+  <h2>Verification documents</h2>
+  <p>Documents are uploaded to Cloudinary as authenticated private assets. Only you and administrators can access a short-lived download link.</p>
+  <form method="post" action="{% url 'document_submit' %}" class="stack-form" id="document-form">
+    {% csrf_token %}
+    {{ document_form.public_id }}
+    {{ document_form.resource_type }}
+    {{ document_form.file_format }}
+    <div class="field">
+      <label for="{{ document_form.kind.id_for_label }}">Document type</label>
+      {{ document_form.kind }}
+    </div>
+    <div class="field">
+      <label for="verification-file">Choose a licence or verification document</label>
+      <input id="verification-file" data-document-file type="file" accept="application/pdf,image/jpeg,image/png,image/webp">
+      <small>PDF, JPEG, PNG or WebP, up to 10 MB.</small>
+    </div>
+    <button class="button button-outline" data-cloudinary-document-upload data-signature-url="{% url 'document_upload_signature' %}" type="button">Upload private document</button>
+    <span data-upload-status role="status" aria-live="polite"></span>
+    <button class="button" type="submit">Submit document for review</button>
+  </form>
+  <div class="content-list document-list">
+    {% for document in documents %}
+      <article class="content-card">
+        <div>
+          <span class="pill">{{ document.get_status_display }}</span>
+          <h3>{{ document.get_kind_display }}</h3>
+          <p>Submitted {{ document.submitted_at|date:"d M Y" }}{% if document.review_note %} · {{ document.review_note }}{% endif %}</p>
+        </div>
+        <a class="button button-small button-outline" href="{% url 'verification_document_download' document.id %}">Secure download</a>
+      </article>
+    {% empty %}
+      <p class="empty-state">No documents have been submitted.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

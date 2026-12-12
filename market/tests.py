@@ -1,0 +1,1666 @@
+import cloudinary.utils
+import hashlib
+import hmac
+import json
+import re
+from datetime import timedelta
+from decimal import Decimal
+from io import StringIO
+from smtplib import SMTPException
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.contrib.auth.hashers import check_password
+from django.core import mail
+from django.core.management import call_command
+from django.core.exceptions import ValidationError
+from django.http import HttpResponse
+from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from django.conf import settings
+from django.contrib.staticfiles import finders
+
+from .models import (
+    AdminAuditLog,
+    AdminInvitation,
+    AreaAdminAssignment,
+    BulkOrder,
+    BulkRequirement,
+    Complaint,
+    DeliveryTask,
+    DriverProfile,
+    DriverTrip,
+    FarmerOffer,
+    LabBooking,
+    LabPayment,
+    LabProfile,
+    LabReport,
+    LabTest,
+    Listing,
+    LoginAttempt,
+    Order,
+    OTPChallenge,
+    Payment,
+    Review,
+    ServiceArea,
+    User,
+    Vehicle,
+    VehicleBooking,
+    VerificationDocument,
+)
+from .services import (
+    ServiceError,
+    approve_vehicle_booking,
+    create_order,
+    create_document_upload_signature,
+    create_razorpay_order,
+    create_lab_razorpay_order,
+    issue_otp,
+    process_razorpay_webhook,
+    validate_verification_asset,
+    verify_otp,
+    transition_driver_trip,
+    verify_lab_razorpay_payment,
+)
+
+
+class CodespacesSecurityTests(TestCase):
+    @override_settings(
+        ALLOWED_HOSTS=[".app.github.dev", "localhost", "127.0.0.1"],
+        CSRF_TRUSTED_ORIGINS=[
+            "https://*.app.github.dev",
+            "https://localhost:8000",
+            "http://localhost:8000",
+        ],
+        USE_X_FORWARDED_HOST=True,
+        SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        CSRF_COOKIE_SECURE=True,
+        SESSION_COOKIE_SECURE=True,
+        SECURE_SSL_REDIRECT=False,
+    )
+    def test_registration_and_language_posts_accept_forwarded_codespaces_origin(self):
+        host = "farm-workspace-123-8000.app.github.dev"
+        headers = {
+            "HTTP_HOST": "localhost:8000",
+            "HTTP_X_FORWARDED_HOST": host,
+            "HTTP_X_FORWARDED_PROTO": "https",
+        }
+        client = Client(enforce_csrf_checks=True)
+        response = client.get(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            secure=True,
+            **headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        csrf_token = re.search(
+            rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+            response.content,
+        ).group(1).decode()
+
+        response = client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            {"csrfmiddlewaretoken": csrf_token},
+            secure=True,
+            HTTP_ORIGIN=f"https://{host}",
+            **headers,
+        )
+        self.assertEqual(response.status_code, 200)
+
+        response = client.post(
+            reverse("set_language"),
+            {"csrfmiddlewaretoken": csrf_token, "language": "hi", "next": "/"},
+            secure=True,
+            HTTP_ORIGIN=f"https://{host}",
+            **headers,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+
+        user = User.objects.create_user(
+            email="csrf-login@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            email_verified=True,
+        )
+        response = client.get(reverse("login"), secure=True, **headers)
+        csrf_token = re.search(
+            rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+            response.content,
+        ).group(1).decode()
+        response = client.post(
+            reverse("login"),
+            {
+                "csrfmiddlewaretoken": csrf_token,
+                "email": user.email,
+                "password": "StrongPassword123!",
+            },
+            secure=True,
+            HTTP_ORIGIN=f"https://{host}",
+            **headers,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("dashboard"))
+        response = client.get(reverse("home"), secure=True, **headers)
+        csrf_token = re.search(
+            rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+            response.content,
+        ).group(1).decode()
+        response = client.post(
+            reverse("logout"),
+            {"csrfmiddlewaretoken": csrf_token},
+            secure=True,
+            HTTP_ORIGIN=f"https://{host}",
+            **headers,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("home"))
+
+    @override_settings(
+        ALLOWED_HOSTS=["localhost", "127.0.0.1"],
+        CSRF_TRUSTED_ORIGINS=[],
+        USE_X_FORWARDED_HOST=False,
+        SECURE_SSL_REDIRECT=False,
+    )
+    def test_untrusted_forwarded_origin_logs_the_csrf_failure_reason(self):
+        host = "farm-workspace-123-8000.app.github.dev"
+        client = Client(enforce_csrf_checks=True)
+        response = client.get("/register/farmer/", secure=True, HTTP_HOST="localhost:8000")
+        csrf_token = re.search(
+            rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+            response.content,
+        ).group(1).decode()
+
+        with self.assertLogs("django.security.csrf", level="WARNING") as captured:
+            response = client.post(
+                "/register/farmer/",
+                {"csrfmiddlewaretoken": csrf_token},
+                secure=True,
+                HTTP_HOST="localhost:8000",
+                HTTP_X_FORWARDED_HOST=host,
+                HTTP_X_FORWARDED_PROTO="https",
+                HTTP_ORIGIN=f"https://{host}",
+            )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Origin checking failed", captured.output[0])
+        self.assertIn("does not match any trusted origins", captured.output[0])
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class AuthenticationTests(TestCase):
+    def test_compiled_hindi_catalog_translates_shared_navigation(self):
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "hi"
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, '<html lang="hi">')
+        self.assertContains(response, "बाज़ार")
+        self.assertContains(response, "InnovateFarmEasy360 से जुड़ें")
+
+    def test_registration_activates_only_after_hashed_one_time_code(self):
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            {
+                "first_name": "Asha",
+                "last_name": "Patel",
+                "email": "asha@example.test",
+                "phone": "+919876543210",
+                "district": "Ahmedabad",
+                "state": "Gujarat",
+                "password": "StrongPassword123!",
+                "password_confirm": "StrongPassword123!",
+            },
+        )
+        self.assertRedirects(response, reverse("verify_otp"))
+        user = User.objects.get(email="asha@example.test")
+        self.assertFalse(user.is_active)
+        challenge = OTPChallenge.objects.get(email=user.email)
+        code = re.search(r"\b(\d{6})\b", mail.outbox[0].body).group(1)
+        self.assertNotEqual(challenge.code_hash, code)
+        self.assertTrue(check_password(code, challenge.code_hash))
+
+        response = self.client.post(reverse("verify_otp"), {"code": code})
+        user.refresh_from_db()
+        challenge.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("dashboard"))
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.email_verified)
+        self.assertIsNotNone(challenge.consumed_at)
+        self.assertFalse(verify_otp(user.email, OTPChallenge.Purpose.VERIFY, code))
+
+    def test_registration_only_renders_fields_for_selected_role(self):
+        farmer = self.client.get(reverse("register", kwargs={"role": User.Role.FARMER}))
+        self.assertContains(farmer, "First name")
+        self.assertNotContains(farmer, "Business name")
+        self.assertNotContains(farmer, "Licence number")
+        self.assertNotContains(farmer, "Skills")
+        self.assertNotContains(farmer, "Daily wage")
+
+        pharma = self.client.get(reverse("register", kwargs={"role": User.Role.PHARMA}))
+        self.assertContains(pharma, "Business name")
+        self.assertContains(pharma, "Licence number")
+        self.assertNotContains(pharma, "Daily wage")
+
+        worker = self.client.get(reverse("register", kwargs={"role": User.Role.WORKER}))
+        self.assertContains(worker, "Skills")
+        self.assertContains(worker, "Daily wage")
+        self.assertNotContains(worker, "Licence number")
+
+    def test_registration_works_and_redirects_each_role_to_its_dashboard(self):
+        role_fields = {
+            User.Role.FARMER: {},
+            User.Role.SHOPKEEPER: {"business_name": "Local Shop"},
+            User.Role.PHARMA: {"business_name": "Agri Care", "licence_number": "LIC-123"},
+            User.Role.COMPANY: {"business_name": "Local Mill"},
+            User.Role.WORKER: {"skills": "Harvesting", "daily_wage": "500"},
+            User.Role.DELIVERY: {"skills": "Two-wheeler"},
+            User.Role.VEHICLE: {"business_name": "Farm Transport"},
+        }
+        for index, (role, extra_fields) in enumerate(role_fields.items()):
+            with self.subTest(role=role):
+                response = self.client.post(
+                    reverse("register", kwargs={"role": role}),
+                    {
+                        "first_name": f"Member{index}",
+                        "email": f"{role}@example.test",
+                        "phone": f"+9198765432{index:02}",
+                        "district": "Ahmedabad",
+                        "state": "Gujarat",
+                        "password": "StrongPassword123!",
+                        "password_confirm": "StrongPassword123!",
+                        **extra_fields,
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, reverse("verify_otp"))
+                code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+                response = self.client.post(reverse("verify_otp"), {"code": code})
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, reverse("dashboard"))
+                response = self.client.get(reverse("dashboard"))
+                self.assertEqual(
+                    response.url,
+                    reverse("role_dashboard", kwargs={"role": role}),
+                )
+                self.client.get(response.url)
+                self.client.post(reverse("logout"))
+
+                response = self.client.post(
+                    reverse("login"),
+                    {"email": f"{role}@example.test", "password": "StrongPassword123!"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, reverse("dashboard"))
+                dashboard = self.client.get(response.url)
+                self.assertEqual(
+                    dashboard.url,
+                    reverse("role_dashboard", kwargs={"role": role}),
+                )
+                self.client.post(reverse("logout"))
+
+    def test_registration_errors_keep_nonsecret_values_and_show_clear_messages(self):
+        User.objects.create_user(email="existing@example.test", password="StrongPassword123!")
+        data = {
+            "first_name": "Keep this name",
+            "email": "existing@example.test",
+            "phone": "+919876543210",
+            "district": "Ahmedabad",
+            "state": "Gujarat",
+            "password": "StrongPassword123!",
+            "password_confirm": "StrongPassword123!",
+        }
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            data,
+        )
+        self.assertContains(response, "An account already uses this email.")
+        self.assertContains(response, 'value="Keep this name"')
+        self.assertContains(response, 'value="existing@example.test"')
+
+        data.update(
+            {
+                "email": "weak@example.test",
+                "password": "weak",
+                "password_confirm": "weak",
+            }
+        )
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            data,
+        )
+        self.assertContains(response, "at least 10 characters")
+        self.assertContains(response, 'value="Keep this name"')
+        self.assertFalse(User.objects.filter(email="weak@example.test").exists())
+
+    def test_wrong_and_expired_verification_codes_show_distinct_messages(self):
+        wrong_challenge = issue_otp("wrong@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+        correct_code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        wrong_code = "000000" if correct_code != "000000" else "000001"
+        session = self.client.session
+        session["pending_verify_email"] = wrong_challenge.email
+        session.save()
+        response = self.client.post(reverse("verify_otp"), {"code": wrong_code})
+        self.assertContains(response, "That code is incorrect.")
+
+        expired_challenge = issue_otp("expired@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+        expired_challenge.expires_at = timezone.now() - timedelta(seconds=1)
+        expired_challenge.save(update_fields=["expires_at"])
+        session = self.client.session
+        session["pending_verify_email"] = expired_challenge.email
+        session.save()
+        response = self.client.post(reverse("verify_otp"), {"code": "123456"})
+        self.assertContains(response, "That code has expired or was already used.")
+
+    def test_resend_verification_code_works_after_cooldown(self):
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            {
+                "first_name": "Asha",
+                "email": "resend@example.test",
+                "phone": "+919876543210",
+                "district": "Ahmedabad",
+                "state": "Gujarat",
+                "password": "StrongPassword123!",
+                "password_confirm": "StrongPassword123!",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        challenge = OTPChallenge.objects.get(email="resend@example.test")
+        challenge.created_at = timezone.now() - timedelta(seconds=61)
+        challenge.save(update_fields=["created_at"])
+
+        response = self.client.post(reverse("resend_otp"))
+        self.assertRedirects(response, reverse("verify_otp"))
+        new_code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        response = self.client.post(reverse("verify_otp"), {"code": new_code})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.get(email="resend@example.test").email_verified)
+
+    def test_email_failure_keeps_pending_account_and_resend_can_recover(self):
+        with (
+            patch("market.services.send_mail", side_effect=SMTPException("SMTP unavailable")),
+            patch("market.services.logger.exception"),
+        ):
+            response = self.client.post(
+                reverse("register", kwargs={"role": User.Role.FARMER}),
+                {
+                    "first_name": "Asha",
+                    "email": "mail-failure@example.test",
+                    "phone": "+919876543210",
+                    "district": "Ahmedabad",
+                    "state": "Gujarat",
+                    "password": "StrongPassword123!",
+                    "password_confirm": "StrongPassword123!",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("verify_otp"))
+        user = User.objects.get(email="mail-failure@example.test")
+        self.assertFalse(user.is_active)
+        response = self.client.get(reverse("verify_otp"))
+        self.assertContains(response, "request another code")
+
+        response = self.client.post(reverse("resend_otp"))
+        self.assertRedirects(response, reverse("verify_otp"))
+        code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        response = self.client.post(reverse("verify_otp"), {"code": code})
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
+    def test_development_console_email_prints_the_one_time_code(self):
+        output = StringIO()
+        with patch("sys.stdout", output):
+            issue_otp("console@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+        self.assertRegex(output.getvalue(), r"Your verification code is \d{6}")
+
+    @override_settings(DEBUG=False)
+    def test_production_otp_delivery_errors_do_not_log_the_code(self):
+        with patch("market.services.send_mail", side_effect=SMTPException("SMTP unavailable")) as send:
+            with self.assertLogs("market.services", level="ERROR") as captured:
+                with self.assertRaises(ServiceError):
+                    issue_otp("private@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+        code = re.search(r"\b(\d{6})\b", send.call_args.args[1]).group(1)
+        self.assertNotIn(code, "\n".join(captured.output))
+
+    def test_otp_expires_and_locks_after_five_wrong_attempts(self):
+        expired = issue_otp("expired@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+        expired.expires_at = timezone.now() - timedelta(seconds=1)
+        expired.save(update_fields=["expires_at"])
+        self.assertFalse(verify_otp(expired.email, expired.purpose, "000000"))
+
+        challenge = issue_otp("locked@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+        correct_code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        wrong_code = "000000" if correct_code != "000000" else "000001"
+        for _ in range(5):
+            self.assertFalse(verify_otp(challenge.email, challenge.purpose, wrong_code))
+        challenge.refresh_from_db()
+        self.assertEqual(challenge.attempts, 5)
+        self.assertFalse(verify_otp(challenge.email, challenge.purpose, correct_code))
+
+    def test_otp_resend_cooldown_and_hourly_email_limit(self):
+        current = [timezone.now()]
+        with patch("market.services.timezone.now", side_effect=lambda: current[0]):
+            issue_otp("limited@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+            with self.assertRaises(ServiceError):
+                issue_otp("limited@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+            for _ in range(4):
+                current[0] += timedelta(seconds=61)
+                issue_otp("limited@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+            current[0] += timedelta(seconds=61)
+            with self.assertRaises(ServiceError):
+                issue_otp("limited@example.test", OTPChallenge.Purpose.VERIFY, "127.0.0.1")
+
+    def test_role_dashboard_and_database_login_rate_limit(self):
+        user = User.objects.create_user(
+            email="farmer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            email_verified=True,
+        )
+        self.client.force_login(user)
+        response = self.client.get(reverse("role_dashboard", kwargs={"role": "worker"}))
+        self.assertEqual(response.status_code, 403)
+
+        self.client.logout()
+        LoginAttempt.objects.bulk_create(
+            [
+                LoginAttempt(email=user.email, ip_address="127.0.0.1", successful=False)
+                for _ in range(8)
+            ]
+        )
+        response = self.client.post(
+            reverse("login"),
+            {"email": user.email, "password": "StrongPassword123!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+        self.assertContains(response, "Too many failed sign-in attempts")
+
+    def test_password_reset_uses_one_time_code(self):
+        user = User.objects.create_user(
+            email="reset@example.test",
+            password="OriginalPassword123!",
+            is_active=True,
+            email_verified=True,
+        )
+        response = self.client.post(reverse("forgot_password"), {"email": user.email})
+        self.assertRedirects(response, reverse("reset_password"))
+        code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        wrong_code = "000000" if code != "000000" else "000001"
+        response = self.client.post(
+            reverse("reset_password"),
+            {
+                "code": wrong_code,
+                "password": "NewStrongPassword123!",
+                "password_confirm": "NewStrongPassword123!",
+            },
+        )
+        self.assertContains(response, "That code is incorrect.")
+        self.assertContains(response, f'value="{wrong_code}"')
+
+        challenge = OTPChallenge.objects.get(
+            email=user.email,
+            purpose=OTPChallenge.Purpose.RESET,
+        )
+        challenge.created_at = timezone.now() - timedelta(seconds=61)
+        challenge.save(update_fields=["created_at"])
+        response = self.client.post(reverse("resend_password_otp"))
+        self.assertEqual(response.status_code, 302)
+        new_code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        response = self.client.post(
+            reverse("reset_password"),
+            {
+                "code": new_code,
+                "password": "NewStrongPassword123!",
+                "password_confirm": "NewStrongPassword123!",
+            },
+        )
+        user.refresh_from_db()
+        self.assertRedirects(response, reverse("login"))
+        self.assertTrue(user.check_password("NewStrongPassword123!"))
+
+    def test_login_errors_keep_email_and_successful_login_and_logout_redirect(self):
+        user = User.objects.create_user(
+            email="company@example.test",
+            password="StrongPassword123!",
+            role=User.Role.COMPANY,
+            is_active=True,
+            email_verified=True,
+        )
+        response = self.client.post(
+            reverse("login"),
+            {"email": user.email, "password": "WrongPassword123!"},
+        )
+        self.assertContains(response, "Email or password is incorrect")
+        self.assertContains(response, f'value="{user.email}"')
+
+        response = self.client.post(
+            reverse("login"),
+            {"email": user.email, "password": "StrongPassword123!"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("dashboard"))
+        dashboard = self.client.get(response.url)
+        self.assertEqual(
+            dashboard.url,
+            reverse("role_dashboard", kwargs={"role": User.Role.COMPANY}),
+        )
+        response = self.client.post(reverse("logout"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("home"))
+        self.assertFalse(self.client.session.get("_auth_user_id"))
+
+    def test_forgot_password_rejects_bad_email_and_keeps_the_value(self):
+        response = self.client.post(
+            reverse("forgot_password"),
+            {"email": "not-an-email"},
+        )
+        self.assertContains(response, "Enter a valid email address")
+        self.assertContains(response, 'value="not-an-email"')
+
+    def test_admin_role_is_not_available_for_registration(self):
+        response = self.client.get(reverse("register", kwargs={"role": User.Role.ADMIN}))
+        self.assertEqual(response.status_code, 403)
+
+
+class MarketplaceWorkflowTests(TestCase):
+    def setUp(self):
+        self.seller = User.objects.create_user(
+            email="seller@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            email_verified=True,
+            phone="+919111111111",
+        )
+        self.buyer = User.objects.create_user(
+            email="buyer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.SHOPKEEPER,
+            is_active=True,
+            email_verified=True,
+            phone="+919222222222",
+        )
+        self.listing = Listing.objects.create(
+            seller=self.seller,
+            title="Premium wheat",
+            description="Fresh crop",
+            category=Listing.Category.CROPS,
+            price=Decimal("25.50"),
+            quantity=Decimal("5"),
+            unit="kg",
+            district="Ahmedabad",
+        )
+
+    def test_order_reserves_stock_atomically_and_prevents_overselling(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("3"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.assertEqual(order.total, Decimal("76.50"))
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("2.000"))
+
+        with self.assertRaises(ValidationError):
+            create_order(
+                listing_id=self.listing.pk,
+                buyer=self.buyer,
+                quantity=Decimal("3"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+        with self.assertRaises(ValidationError):
+            create_order(
+                listing_id=self.listing.pk,
+                buyer=self.buyer,
+                quantity=Decimal("0.0001"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("2.000"))
+
+    def test_own_listing_purchase_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            create_order(
+                listing_id=self.listing.pk,
+                buyer=self.seller,
+                quantity=Decimal("1"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+
+    def test_unverified_pharmacy_listing_cannot_be_seen_or_ordered(self):
+        pharmacist = User.objects.create_user(
+            email="pharmacy@example.test",
+            password="StrongPassword123!",
+            role=User.Role.PHARMA,
+            is_active=True,
+        )
+        medicine = Listing.objects.create(
+            seller=pharmacist,
+            title="Restricted crop-care product",
+            description="Needs licence verification.",
+            category=Listing.Category.CROP_CARE,
+            price=Decimal("100"),
+            quantity=Decimal("10"),
+            unit="pack",
+            district="Ahmedabad",
+        )
+        response = self.client.get(reverse("marketplace"))
+        self.assertNotContains(response, medicine.title)
+        with self.assertRaises(ValidationError):
+            create_order(
+                listing_id=medicine.pk,
+                buyer=self.buyer,
+                quantity=Decimal("1"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+
+    def test_reviews_are_allowed_only_after_delivery(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("1"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.client.force_login(self.buyer)
+        response = self.client.post(
+            reverse("review_create", kwargs={"order_id": order.pk}),
+            {"rating": "5", "comment": "Good crop."},
+        )
+        self.assertEqual(response.status_code, 404)
+        order.status = Order.Status.DELIVERED
+        order.save(update_fields=["status"])
+        response = self.client.post(
+            reverse("review_create", kwargs={"order_id": order.pk}),
+            {"rating": "5", "comment": "Good crop."},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Review.objects.get(order=order).rating, 5)
+
+    def test_order_phone_details_are_hidden_until_seller_accepts(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("1"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.client.force_login(self.buyer)
+        response = self.client.get(reverse("role_dashboard", kwargs={"role": "shopkeeper"}))
+        self.assertNotContains(response, self.seller.phone)
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.ACCEPTED},
+        )
+        self.client.force_login(self.buyer)
+        response = self.client.get(reverse("role_dashboard", kwargs={"role": "shopkeeper"}))
+        self.assertContains(response, self.seller.phone)
+
+    def test_delivery_task_is_claimed_by_only_one_partner(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("1"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        order.status = Order.Status.READY
+        order.save(update_fields=["status"])
+        task = DeliveryTask.objects.create(order=order)
+        first = User.objects.create_user(
+            email="delivery1@example.test", password="StrongPassword123!", role=User.Role.DELIVERY
+        )
+        second = User.objects.create_user(
+            email="delivery2@example.test", password="StrongPassword123!", role=User.Role.DELIVERY
+        )
+        self.client.force_login(first)
+        self.client.post(reverse("delivery_accept", kwargs={"task_id": task.pk}))
+        self.client.force_login(second)
+        self.client.post(reverse("delivery_accept", kwargs={"task_id": task.pk}))
+        task.refresh_from_db()
+        self.assertEqual(task.partner_id, first.pk)
+        self.assertEqual(task.status, DeliveryTask.Status.ACCEPTED)
+
+    def test_booking_approval_rejects_overlapping_vehicle_reservation(self):
+        owner = User.objects.create_user(
+            email="owner@example.test", password="StrongPassword123!", role=User.Role.VEHICLE
+        )
+        vehicle = Vehicle.objects.create(
+            owner=owner,
+            vehicle_type="Truck",
+            registration_number="GJ01TEST",
+            capacity_kg=Decimal("1000"),
+            rate_per_km=Decimal("10"),
+            district="Ahmedabad",
+        )
+        start = timezone.now() + timedelta(days=2)
+        first = VehicleBooking.objects.create(
+            vehicle=vehicle,
+            requester=self.buyer,
+            pickup_at=start,
+            duration_hours=Decimal("2"),
+            pickup_district="Ahmedabad",
+            destination="Market",
+            distance_km=Decimal("10"),
+            estimated_total=Decimal("100"),
+        )
+        second = VehicleBooking.objects.create(
+            vehicle=vehicle,
+            requester=self.seller,
+            pickup_at=start + timedelta(hours=1),
+            duration_hours=Decimal("1"),
+            pickup_district="Ahmedabad",
+            destination="Farm",
+            distance_km=Decimal("5"),
+            estimated_total=Decimal("50"),
+        )
+        approve_vehicle_booking(first)
+        with self.assertRaises(ValidationError):
+            approve_vehicle_booking(second)
+
+    def test_bulk_offer_selection_creates_order_and_releases_contact(self):
+        company = User.objects.create_user(
+            email="mill@example.test",
+            password="StrongPassword123!",
+            role=User.Role.COMPANY,
+            is_active=True,
+            phone="+919333333333",
+        )
+        requirement = BulkRequirement.objects.create(
+            company=company,
+            title="Wheat for mill",
+            description="Need clean wheat.",
+            category=Listing.Category.CROPS,
+            quantity=Decimal("100"),
+            unit="kg",
+            district="Ahmedabad",
+            target_price=Decimal("30"),
+            closes_on=timezone.localdate() + timedelta(days=5),
+        )
+        self.client.force_login(self.seller)
+        response = self.client.post(
+            reverse("bulk_offer_create", kwargs={"requirement_id": requirement.pk}),
+            {"quantity": "20", "unit_price": "29", "message": "Ready this week."},
+        )
+        self.assertEqual(response.status_code, 302)
+        offer = FarmerOffer.objects.get(requirement=requirement, farmer=self.seller)
+        self.client.force_login(company)
+        self.client.post(reverse("bulk_offer_select", kwargs={"offer_id": offer.pk}))
+        bulk_order = BulkOrder.objects.get(offer=offer)
+        self.assertEqual(bulk_order.status, BulkOrder.Status.ACCEPTED)
+        self.client.force_login(self.seller)
+        response = self.client.get(reverse("role_dashboard", kwargs={"role": "farmer"}))
+        self.assertContains(response, company.phone)
+        self.client.post(
+            reverse("bulk_order_status", kwargs={"bulk_order_id": bulk_order.pk}),
+            {"status": BulkOrder.Status.READY},
+        )
+        self.client.force_login(company)
+        self.client.post(
+            reverse("bulk_order_status", kwargs={"bulk_order_id": bulk_order.pk}),
+            {"status": BulkOrder.Status.DELIVERED},
+        )
+        bulk_order.refresh_from_db()
+        self.assertEqual(bulk_order.status, BulkOrder.Status.DELIVERED)
+
+
+class PageRenderingTests(TestCase):
+    def test_public_site_uses_full_brand_name(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "· InnovateFarmEasy360</title>")
+        self.assertContains(response, "aria-label=\"InnovateFarmEasy360 home\"")
+        self.assertContains(response, "InnovateFarmEasy360 ·")
+
+    def test_public_pages_and_role_dashboards_render(self):
+        public_urls = [
+            "home",
+            "about",
+            "contact",
+            "privacy",
+            "terms",
+            "refunds",
+            "marketplace",
+            "job_board",
+            "vehicle_board",
+            "bulk_board",
+        ]
+        for name in public_urls:
+            with self.subTest(page=name):
+                self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_local_static_pipeline_resolves_css_and_javascript_assets(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, '<link rel="stylesheet" href="/static/market/site.css">')
+        self.assertContains(response, '<script src="/static/market/site.js" defer></script>')
+        self.assertIsNotNone(finders.find("market/site.css"))
+        self.assertIsNotNone(finders.find("market/site.js"))
+
+    @override_settings(DEBUG=False, SECURE_SSL_REDIRECT=False)
+    def test_missing_manifest_does_not_break_favicon_or_custom_404(self):
+        response = self.client.get("/favicon.ico", secure=True)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/static/market/favicon.svg")
+
+        response = self.client.get("/this-route-does-not-exist/", secure=True)
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "We couldn't find that page", status_code=404)
+
+    @override_settings(DEBUG=False, SECURE_SSL_REDIRECT=False)
+    def test_static_assets_are_served_with_debug_disabled_locally(self):
+        css = self.client.get("/static/market/site.css", secure=True)
+        js = self.client.get("/static/market/site.js", secure=True)
+        css_content = b"".join(css.streaming_content).decode()
+        self.assertEqual(css.status_code, 200)
+        self.assertEqual(css["Content-Type"], "text/css")
+        self.assertIn("--forest: #214d36", css_content)
+        self.assertIn(".farm-field { position: absolute", css_content)
+        self.assertNotIn(".field { position: absolute", css_content)
+        self.assertEqual(js.status_code, 200)
+        self.assertIn("javascript", js["Content-Type"])
+        self.assertContains(js, "handleRazorpayCheckout")
+
+        for role, _label in User.Role.choices:
+            if role == User.Role.ADMIN:
+                user = User.objects.create_superuser(
+                    email="admin-render@example.test", password="StrongPassword123!"
+                )
+            elif role == User.Role.AREA_ADMIN:
+                user = User(
+                    email=f"{role}@render.example.test",
+                    role=role,
+                    is_active=True,
+                )
+                user.set_password("StrongPassword123!")
+                user.save()
+                area = ServiceArea.objects.create(district="Render District")
+                AreaAdminAssignment.objects.create(administrator=user, area=area)
+            else:
+                user = User.objects.create_user(
+                    email=f"{role}@render.example.test",
+                    password="StrongPassword123!",
+                    role=role,
+                    is_active=True,
+                )
+            if role == User.Role.DRIVER:
+                DriverProfile.objects.create(
+                    user=user,
+                    licence_number="DL-RENDER",
+                    licence_type="LMV",
+                    licence_expiry=timezone.localdate() + timedelta(days=365),
+                    licence_document_id="private/render-driver.pdf",
+                    licence_document_format="pdf",
+                    experience_years=1,
+                    service_districts="Ahmedabad",
+                )
+            elif role == User.Role.LAB_OWNER:
+                LabProfile.objects.create(
+                    user=user,
+                    lab_name="Render Lab",
+                    registration_number="LAB-RENDER",
+                    address="Ahmedabad",
+                    service_areas="Ahmedabad",
+                    registration_document_id="private/render-lab.pdf",
+                    registration_document_format="pdf",
+                )
+            with self.subTest(role=role):
+                self.client.force_login(user)
+                if role == User.Role.AREA_ADMIN:
+                    response = self.client.get(reverse("area_admin_dashboard"))
+                else:
+                    response = self.client.get(reverse("role_dashboard", kwargs={"role": role}))
+                self.assertEqual(response.status_code, 200)
+
+
+class VerificationDocumentTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            email="documents@example.test",
+            password="StrongPassword123!",
+            role=User.Role.PHARMA,
+            is_active=True,
+        )
+
+    @override_settings(
+        CLOUDINARY_URL="cloudinary://key:secret@farm",
+        CLOUDINARY_UPLOAD_PRESET="restricted",
+    )
+    @patch(
+        "market.services.cloudinary.config",
+        return_value=SimpleNamespace(api_key="key", api_secret="secret", cloud_name="farm"),
+    )
+    def test_document_upload_signature_is_user_scoped_and_authenticated(self, _cloudinary_config):
+        signed = create_document_upload_signature(self.owner)
+        params = {
+            key: value
+            for key, value in signed.items()
+            if key not in {"api_key", "cloud_name", "signature"}
+        }
+        self.assertEqual(params["folder"], f"innovatefarm/verification/{self.owner.pk}")
+        self.assertEqual(params["type"], "authenticated")
+        self.assertEqual(params["upload_preset"], "restricted")
+        self.assertEqual(
+            signed["signature"],
+            cloudinary.utils.api_sign_request(params, "secret"),
+        )
+
+    @patch(
+        "market.services.cloudinary.api.resource",
+        return_value={
+            "public_id": "innovatefarm/verification/1/licence",
+            "type": "authenticated",
+            "bytes": 1024,
+            "format": "pdf",
+        },
+    )
+    def test_private_asset_must_be_account_scoped_and_within_size_limit(self, cloudinary_resource):
+        document = validate_verification_asset(
+            self.owner,
+            VerificationDocument.Kind.PHARMACY_LICENCE,
+            f"innovatefarm/verification/{self.owner.pk}/licence",
+            "raw",
+            "pdf",
+        )
+        self.assertEqual(document.user, self.owner)
+
+    @patch(
+        "market.services.cloudinary.api.resource",
+        return_value={
+            "public_id": "innovatefarm/verification/1/licence",
+            "type": "authenticated",
+            "bytes": 1024,
+            "format": "pdf",
+        },
+    )
+    def test_document_asset_rejects_files_over_ten_megabytes(self, cloudinary_resource):
+        document = validate_verification_asset(
+            self.owner,
+            VerificationDocument.Kind.PHARMACY_LICENCE,
+            f"innovatefarm/verification/{self.owner.pk}/licence",
+            "raw",
+            "pdf",
+        )
+        self.assertEqual(document.status, VerificationDocument.Status.PENDING)
+        cloudinary_resource.return_value["bytes"] = 10 * 1024 * 1024 + 1
+        with self.assertRaises(ValidationError):
+            validate_verification_asset(
+                self.owner,
+                VerificationDocument.Kind.PHARMACY_LICENCE,
+                f"innovatefarm/verification/{self.owner.pk}/large",
+                "raw",
+                "pdf",
+            )
+
+    @override_settings(CLOUDINARY_URL="cloudinary://key:secret@farm")
+    @patch("cloudinary.utils.private_download_url", return_value="https://media.example/signed-document")
+    @patch("cloudinary.config", return_value=SimpleNamespace(api_key="key", api_secret="secret", cloud_name="farm"))
+    def test_private_download_is_only_available_to_owner_or_staff(self, _config, private_url):
+        document = VerificationDocument.objects.create(
+            user=self.owner,
+            kind=VerificationDocument.Kind.PHARMACY_LICENCE,
+            public_id=f"innovatefarm/verification/{self.owner.pk}/licence",
+            resource_type="raw",
+            file_format="pdf",
+        )
+        other = User.objects.create_user(
+            email="other@example.test", password="StrongPassword123!", role=User.Role.FARMER
+        )
+        self.client.force_login(other)
+        response = self.client.get(
+            reverse("verification_document_download", kwargs={"document_id": document.pk})
+        )
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("verification_document_download", kwargs={"document_id": document.pk})
+        )
+        self.assertRedirects(response, "https://media.example/signed-document", fetch_redirect_response=False)
+        private_url.assert_called_once()
+
+    @override_settings(CLOUDINARY_URL="")
+    def test_private_download_reports_missing_cloudinary_configuration(self):
+        document = VerificationDocument.objects.create(
+            user=self.owner,
+            kind=VerificationDocument.Kind.PHARMACY_LICENCE,
+            public_id=f"innovatefarm/verification/{self.owner.pk}/licence",
+            resource_type="raw",
+            file_format="pdf",
+        )
+        self.client.force_login(self.owner)
+        response = self.client.get(
+            reverse("verification_document_download", kwargs={"document_id": document.pk})
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertContains(response, "temporarily unavailable", status_code=503)
+
+
+class AddedRoleSecurityTests(TestCase):
+    def setUp(self):
+        self.farmer = User.objects.create_user(
+            email="new-role-farmer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            email_verified=True,
+            phone="+919876500001",
+            district="Ahmedabad",
+            pincode="380001",
+        )
+        self.super_admin = User.objects.create_superuser(
+            email="super-admin@example.test",
+            password="StrongPassword123!",
+        )
+
+    def test_public_registration_rejects_both_administrator_roles(self):
+        for role in (User.Role.ADMIN, User.Role.AREA_ADMIN):
+            with self.subTest(role=role):
+                response = self.client.get(reverse("register", kwargs={"role": role}))
+                self.assertEqual(response.status_code, 403)
+        with self.assertRaisesMessage(ValueError, "Administrative accounts"):
+            User.objects.create_user(
+                email="uninvited-area-admin@example.test",
+                password="StrongPassword123!",
+                role=User.Role.AREA_ADMIN,
+            )
+
+    @override_settings(DEBUG=True)
+    def test_demo_command_creates_public_roles_without_privileged_accounts(self):
+        output = StringIO()
+        administrator_count = User.objects.filter(
+            role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN]
+        ).count()
+        call_command("load_demo_data", stdout=output)
+        public_roles = {
+            User.Role.FARMER,
+            User.Role.SHOPKEEPER,
+            User.Role.PHARMA,
+            User.Role.COMPANY,
+            User.Role.WORKER,
+            User.Role.DELIVERY,
+            User.Role.VEHICLE,
+            User.Role.DRIVER,
+            User.Role.LAB_OWNER,
+        }
+        created_roles = set(
+            User.objects.exclude(role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN])
+            .values_list("role", flat=True)
+        )
+        self.assertTrue(public_roles.issubset(created_roles))
+        self.assertEqual(
+            User.objects.filter(role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN]).count(),
+            administrator_count,
+        )
+        self.assertFalse(User.objects.filter(email="admin@example.test").exists())
+        self.assertIn("driver, lab", output.getvalue())
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    @patch("market.views.issue_otp")
+    @patch(
+        "market.views.validate_private_upload",
+        return_value={"public_id": "verified/private/upload.pdf", "format": "pdf"},
+    )
+    @patch("market.views.verify_otp", return_value=True)
+    def test_driver_and_laboratory_registration_reach_verified_dashboards(
+        self, _verify_otp, validate_upload, issue_code
+    ):
+        registrations = {
+            User.Role.DRIVER: {
+                "licence_number": "DL-100",
+                "licence_type": "LMV",
+                "licence_expiry": (timezone.localdate() + timedelta(days=365)).isoformat(),
+                "experience_years": "4",
+                "service_districts": "Ahmedabad",
+                "licence_photo_id": "registrations/nonce/licence",
+                "licence_photo_format": "pdf",
+            },
+            User.Role.LAB_OWNER: {
+                "lab_name": "Verified Soil Lab",
+                "registration_number": "LAB-100",
+                "lab_address": "Ahmedabad, Gujarat",
+                "service_areas": "Ahmedabad",
+                "lab_document_id": "registrations/nonce/accreditation",
+                "lab_document_format": "pdf",
+            },
+        }
+        for role, role_fields in registrations.items():
+            with self.subTest(role=role):
+                if self.client.session.get("_auth_user_id"):
+                    self.client.logout()
+                email = f"{role}@registration.example.test"
+                response = self.client.post(
+                    reverse("register", kwargs={"role": role}),
+                    {
+                        "first_name": "New",
+                        "last_name": "Member",
+                        "email": email,
+                        "phone": "+919876543210",
+                        "district": "Ahmedabad",
+                        "pincode": "380001",
+                        "state": "Gujarat",
+                        "password": "StrongPassword123!",
+                        "password_confirm": "StrongPassword123!",
+                        **role_fields,
+                    },
+                )
+                self.assertRedirects(response, reverse("verify_otp"))
+                user = User.objects.get(email=email)
+                self.assertFalse(user.is_active)
+                self.assertFalse(user.email_verified)
+                if role == User.Role.DRIVER:
+                    self.assertTrue(DriverProfile.objects.filter(user=user, approved=False).exists())
+                else:
+                    self.assertTrue(LabProfile.objects.filter(user=user, approved=False).exists())
+                self.assertEqual(self.client.session["pending_verify_email"], email)
+                response = self.client.post(reverse("verify_otp"), {"code": "123456"}, follow=True)
+                self.assertEqual(response.status_code, 200)
+                user.refresh_from_db()
+                self.assertTrue(user.is_active)
+                self.assertTrue(user.email_verified)
+                self.assertContains(response, "Driver" if role == User.Role.DRIVER else "Laboratory")
+        self.assertEqual(validate_upload.call_count, 2)
+        self.assertEqual(issue_code.call_count, 2)
+
+    def test_driver_expiry_and_overlapping_trip_acceptance_are_rejected(self):
+        driver = User.objects.create_user(
+            email="driver-security@example.test",
+            password="StrongPassword123!",
+            role=User.Role.DRIVER,
+            is_active=True,
+        )
+        profile = DriverProfile.objects.create(
+            user=driver,
+            licence_number="DL-1",
+            licence_type="LMV",
+            licence_expiry=timezone.localdate() - timedelta(days=1),
+            licence_document_id="private/driver.pdf",
+            licence_document_format="pdf",
+            experience_years=3,
+            service_districts="Ahmedabad",
+            approved=True,
+        )
+        requested = DriverTrip.objects.create(
+            driver=profile,
+            requester=self.farmer,
+            pickup_at=timezone.now() + timedelta(days=1),
+            duration_hours=2,
+            pickup_district="Ahmedabad",
+            destination="Anand",
+            agreed_earnings=Decimal("900"),
+        )
+        with self.assertRaisesMessage(ValidationError, "licence has expired"):
+            transition_driver_trip(requested, "accept", driver)
+
+        profile.licence_expiry = timezone.localdate() + timedelta(days=30)
+        profile.save(update_fields=["licence_expiry"])
+        existing = DriverTrip.objects.create(
+            driver=profile,
+            requester=self.farmer,
+            pickup_at=requested.pickup_at + timedelta(hours=1),
+            duration_hours=2,
+            pickup_district="Ahmedabad",
+            destination="Vadodara",
+            agreed_earnings=Decimal("1200"),
+            status=DriverTrip.Status.ACCEPTED,
+        )
+        self.assertEqual(existing.status, DriverTrip.Status.ACCEPTED)
+        with self.assertRaisesMessage(ValidationError, "overlaps another accepted trip"):
+            transition_driver_trip(requested, "accept", driver)
+        requested.refresh_from_db()
+        self.assertEqual(requested.status, DriverTrip.Status.REQUESTED)
+
+    def test_driver_trip_phone_is_visible_only_after_acceptance(self):
+        driver = User.objects.create_user(
+            email="driver-phone@example.test",
+            password="StrongPassword123!",
+            role=User.Role.DRIVER,
+            is_active=True,
+        )
+        profile = DriverProfile.objects.create(
+            user=driver,
+            licence_number="DL-PHONE",
+            licence_type="LMV",
+            licence_expiry=timezone.localdate() + timedelta(days=365),
+            licence_document_id="private/driver-phone.pdf",
+            licence_document_format="pdf",
+            service_districts="Ahmedabad",
+            approved=True,
+        )
+        trip = DriverTrip.objects.create(
+            driver=profile,
+            requester=self.farmer,
+            pickup_at=timezone.now() + timedelta(days=1),
+            duration_hours=1,
+            pickup_district="Ahmedabad",
+            destination="Anand",
+            agreed_earnings=Decimal("700"),
+        )
+        self.client.force_login(driver)
+        url = reverse("role_dashboard", kwargs={"role": User.Role.DRIVER})
+        self.assertEqual(
+            self.client.get(reverse("role_dashboard", kwargs={"role": User.Role.LAB_OWNER})).status_code,
+            403,
+        )
+        self.assertNotContains(self.client.get(url), self.farmer.phone)
+        trip = transition_driver_trip(trip, "accept", driver)
+        self.assertContains(self.client.get(url), self.farmer.phone)
+        trip = transition_driver_trip(trip, "start", driver)
+        trip = transition_driver_trip(trip, "complete", driver)
+        self.assertEqual(trip.status, DriverTrip.Status.COMPLETED)
+        self.assertContains(self.client.get(url), "₹700")
+
+    @patch("market.views._private_cloudinary_download", return_value=HttpResponse("private"))
+    def test_area_admin_cannot_reach_another_area_by_direct_object_id(self, private_download):
+        area_admin = User(
+            email="area-admin@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+            is_staff=False,
+            is_superuser=False,
+        )
+        area_admin.set_password("StrongPassword123!")
+        area_admin.save()
+        assigned_area = ServiceArea.objects.create(district="Ahmedabad")
+        AreaAdminAssignment.objects.create(administrator=area_admin, area=assigned_area)
+        outside_user = User.objects.create_user(
+            email="outside-area@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            district="Surat",
+            pincode="395003",
+        )
+        inside_user = User.objects.create_user(
+            email="inside-area@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            district="Ahmedabad",
+            pincode="380002",
+        )
+        outside_document = VerificationDocument.objects.create(
+            user=outside_user,
+            kind=VerificationDocument.Kind.PHARMACY_LICENCE,
+            public_id="private/outside/licence",
+            resource_type="raw",
+            file_format="pdf",
+        )
+        inside_document = VerificationDocument.objects.create(
+            user=inside_user,
+            kind=VerificationDocument.Kind.PHARMACY_LICENCE,
+            public_id="private/inside/licence",
+            resource_type="raw",
+            file_format="pdf",
+        )
+        self.client.force_login(area_admin)
+        response = self.client.post(
+            reverse("area_admin_user_action", kwargs={"user_id": outside_user.pk}),
+            {"action": "suspend"},
+        )
+        self.assertEqual(response.status_code, 404)
+        outside_download = self.client.get(
+            reverse("verification_document_download", kwargs={"document_id": outside_document.pk})
+        )
+        self.assertEqual(outside_download.status_code, 403)
+        inside_download = self.client.get(
+            reverse("verification_document_download", kwargs={"document_id": inside_document.pk})
+        )
+        self.assertEqual(inside_download.status_code, 200)
+        private_download.assert_called_once_with("private/inside/licence", "pdf", "raw")
+        outside_user.refresh_from_db()
+        self.assertTrue(outside_user.is_active)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_area_admin_complaint_form_posts_with_csrf_protection(self):
+        area_admin = User(
+            email="area-complaints@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+        )
+        area_admin.set_password("StrongPassword123!")
+        area_admin.save()
+        area = ServiceArea.objects.create(district="Ahmedabad")
+        AreaAdminAssignment.objects.create(administrator=area_admin, area=area)
+        complaint = Complaint.objects.create(
+            submitted_by=self.farmer,
+            subject="Delayed order",
+            description="Please help resolve this order issue.",
+            district="Ahmedabad",
+            pincode="380001",
+        )
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(area_admin)
+        response = client.get(reverse("area_admin_dashboard"))
+        csrf_token = re.search(
+            rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+            response.content,
+        ).group(1).decode()
+        response = client.post(
+            reverse("area_admin_complaint_action", kwargs={"complaint_id": complaint.pk}),
+            {
+                "csrfmiddlewaretoken": csrf_token,
+                "status": Complaint.Status.INVESTIGATING,
+                "resolution_note": "We are reviewing the issue.",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        complaint.refresh_from_db()
+        self.assertEqual(complaint.status, Complaint.Status.INVESTIGATING)
+        self.assertEqual(complaint.resolution_note, "We are reviewing the issue.")
+
+    @patch("market.views._private_cloudinary_download", return_value=HttpResponse("private"))
+    def test_lab_report_is_limited_to_farmer_lab_and_super_admin(self, private_download):
+        lab_user = User.objects.create_user(
+            email="lab-report-owner@example.test",
+            password="StrongPassword123!",
+            role=User.Role.LAB_OWNER,
+            is_active=True,
+        )
+        other_farmer = User.objects.create_user(
+            email="other-lab-farmer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+        )
+        lab = LabProfile.objects.create(
+            user=lab_user,
+            lab_name="Private Test Lab",
+            registration_number="LAB-123",
+            address="Ahmedabad",
+            service_areas="Ahmedabad",
+            registration_document_id="private/lab.pdf",
+            registration_document_format="pdf",
+            approved=True,
+        )
+        test = LabTest.objects.create(
+            lab=lab,
+            name="Soil nutrients",
+            category=LabTest.Category.SOIL,
+            description="Soil report",
+            price=Decimal("500"),
+        )
+        booking = LabBooking.objects.create(
+            farmer=self.farmer,
+            lab=lab,
+            test=test,
+            sample_description="Soil sample",
+            amount=Decimal("500"),
+            payment_method=LabBooking.PaymentMethod.COD,
+        )
+        report = LabReport.objects.create(
+            booking=booking,
+            public_id="private/lab-reports/report",
+            file_format="pdf",
+        )
+        url = reverse("lab_report_download", kwargs={"report_id": report.pk})
+        self.client.force_login(other_farmer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.farmer)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(lab_user)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        area_admin = User(
+            email="lab-report-area-admin@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+        )
+        area_admin.set_password("StrongPassword123!")
+        area_admin.save()
+        self.client.force_login(area_admin)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.super_admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(private_download.call_count, 3)
+
+    @override_settings(
+        RAZORPAY_KEY_ID="rzp_test_id",
+        RAZORPAY_KEY_SECRET="razorpay-test-secret",
+        RAZORPAY_WEBHOOK_SECRET="webhook-test-secret",
+    )
+    @patch("market.services.razorpay.Client")
+    def test_lab_payment_uses_database_amount_and_signed_idempotent_webhook(self, client_class):
+        lab_user = User.objects.create_user(
+            email="lab-payment-owner@example.test",
+            password="StrongPassword123!",
+            role=User.Role.LAB_OWNER,
+            is_active=True,
+        )
+        lab = LabProfile.objects.create(
+            user=lab_user,
+            lab_name="Payment Test Lab",
+            registration_number="LAB-PAY",
+            address="Ahmedabad",
+            service_areas="Ahmedabad",
+            registration_document_id="private/lab-payment.pdf",
+            registration_document_format="pdf",
+            approved=True,
+        )
+        test = LabTest.objects.create(
+            lab=lab,
+            name="Water analysis",
+            category=LabTest.Category.WATER,
+            description="Water report",
+            price=Decimal("650"),
+        )
+        booking = LabBooking.objects.create(
+            farmer=self.farmer,
+            lab=lab,
+            test=test,
+            sample_description="Water sample",
+            amount=test.price,
+            payment_method=LabBooking.PaymentMethod.RAZORPAY,
+        )
+        client_class.return_value.order.create.return_value = {"id": "lab_order_650"}
+        payment = create_lab_razorpay_order(booking)
+        client_class.return_value.order.create.assert_called_once_with(
+            {
+                "amount": 65000,
+                "currency": "INR",
+                "receipt": f"lab-{booking.pk}",
+                "notes": {"lab_booking_id": str(booking.pk)},
+            }
+        )
+        verify_lab_razorpay_payment(
+            payment,
+            "lab_order_650",
+            "lab_payment_650",
+            "valid-checkout-signature",
+        )
+        client_class.return_value.utility.verify_payment_signature.assert_called_once_with(
+            {
+                "razorpay_order_id": "lab_order_650",
+                "razorpay_payment_id": "lab_payment_650",
+                "razorpay_signature": "valid-checkout-signature",
+            }
+        )
+        body = json.dumps(
+            {
+                "event": "payment.captured",
+                "payload": {
+                    "payment": {
+                        "entity": {
+                            "id": "lab_payment_650",
+                            "order_id": "lab_order_650",
+                            "amount": 65000,
+                        }
+                    }
+                },
+            }
+        ).encode()
+        signature = hmac.new(
+            b"webhook-test-secret",
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+        url = reverse("razorpay_webhook")
+        headers = {
+            "HTTP_X_RAZORPAY_SIGNATURE": signature,
+            "HTTP_X_RAZORPAY_EVENT_ID": "lab-event-650",
+        }
+        self.assertEqual(
+            self.client.post(url, body, content_type="application/json", **headers).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(url, body, content_type="application/json", **headers).status_code,
+            200,
+        )
+        payment.refresh_from_db()
+        booking.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PAID)
+        self.assertEqual(payment.event_id, "lab-event-650")
+        self.assertEqual(booking.payment_status, Payment.Status.PAID)
+        self.assertEqual(LabPayment.objects.filter(event_id="lab-event-650").count(), 1)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        SITE_URL="https://farm.example.test",
+    )
+    def test_super_admin_invitation_creates_scoped_non_staff_account(self):
+        from django.core import mail
+
+        area = ServiceArea.objects.create(district="Ahmedabad")
+        self.client.force_login(self.super_admin)
+        response = self.client.post(
+            reverse("super_admin_invite"),
+            {"email": "invited-admin@example.test", "areas": [str(area.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        token = re.search(r"/area-admin/invite/([A-Za-z0-9_-]+)/", mail.outbox[0].body).group(1)
+        response = self.client.post(
+            reverse("area_admin_invite_accept", kwargs={"token": token}),
+            {
+                "password": "InvitedStrongPassword987!",
+                "password_confirm": "InvitedStrongPassword987!",
+            },
+        )
+        self.assertRedirects(response, reverse("login"))
+        invited = User.objects.get(email="invited-admin@example.test")
+        self.assertEqual(invited.role, User.Role.AREA_ADMIN)
+        self.assertFalse(invited.is_staff)
+        self.assertFalse(invited.is_superuser)
+        self.assertEqual(list(invited.area_assignments.values_list("area_id", flat=True)), [area.pk])
+        self.assertTrue(AdminAuditLog.objects.filter(action="area_admin_created").exists())
+
+
+@override_settings(RAZORPAY_KEY_ID="rzp_test_id", RAZORPAY_KEY_SECRET="test-secret")
+class PaymentTests(TestCase):
+    def setUp(self):
+        seller = User.objects.create_user(
+            email="seller@example.test", password="StrongPassword123!", role=User.Role.FARMER
+        )
+        buyer = User.objects.create_user(
+            email="buyer@example.test", password="StrongPassword123!", role=User.Role.SHOPKEEPER
+        )
+        self.order = Order.objects.create(
+            listing=Listing.objects.create(
+                seller=seller,
+                title="Payment wheat",
+                description="Wheat",
+                category=Listing.Category.CROPS,
+                price=Decimal("12.34"),
+                quantity=Decimal("10"),
+                unit="kg",
+                district="Surat",
+            ),
+            buyer=buyer,
+            seller=seller,
+            quantity=Decimal("1"),
+            total=Decimal("12.34"),
+            payment_method=Order.PaymentMethod.RAZORPAY,
+        )
+
+    @patch("market.services.razorpay.Client")
+    def test_gateway_order_amount_is_calculated_from_saved_order(self, client_class):
+        client_class.return_value.order.create.return_value = {"id": "order_gateway_1"}
+        payment = create_razorpay_order(self.order)
+        client_class.return_value.order.create.assert_called_once_with(
+            {
+                "amount": 1234,
+                "currency": "INR",
+                "receipt": f"order-{self.order.pk}",
+                "notes": {"order_id": str(self.order.pk)},
+            }
+        )
+        self.assertEqual(payment.amount, self.order.total)
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
+    def test_signed_webhook_is_idempotent_and_checks_amount(self):
+        payment = Payment.objects.create(
+            order=self.order,
+            gateway_order_id="order_server_1",
+            amount=self.order.total,
+        )
+        body = json.dumps(
+            {
+                "event": "payment.captured",
+                "payload": {
+                    "payment": {
+                        "entity": {
+                            "id": "pay_server_1",
+                            "order_id": "order_server_1",
+                            "amount": 1234,
+                        }
+                    }
+                },
+            }
+        ).encode()
+        signature = hmac.new(b"webhook-secret", body, hashlib.sha256).hexdigest()
+        headers = {
+            "HTTP_X_RAZORPAY_SIGNATURE": signature,
+            "HTTP_X_RAZORPAY_EVENT_ID": "evt_1",
+        }
+        url = reverse("razorpay_webhook")
+        self.assertEqual(self.client.post(url, body, content_type="application/json", **headers).status_code, 200)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PAID)
+        self.assertEqual(payment.gateway_payment_id, "pay_server_1")
+        self.assertEqual(self.client.post(url, body, content_type="application/json", **headers).status_code, 200)
+        self.assertEqual(Payment.objects.filter(event_id="evt_1").count(), 1)
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
+    def test_webhook_rejects_invalid_signature(self):
+        response = self.client.post(
+            reverse("razorpay_webhook"),
+            b'{"event":"payment.captured"}',
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE="invalid",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_failed_payment_and_refund_status_are_recorded(self):
+        payment = Payment.objects.create(
+            order=self.order,
+            gateway_order_id="order_failed_1",
+            gateway_payment_id="pay_failed_1",
+            amount=self.order.total,
+        )
+        process_razorpay_webhook(
+            {
+                "event_id": "failed-event",
+                "event": "payment.failed",
+                "payload": {
+                    "payment": {
+                        "entity": {
+                            "id": "pay_failed_1",
+                            "order_id": "order_failed_1",
+                        }
+                    }
+                },
+            }
+        )
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.FAILED)
+        process_razorpay_webhook(
+            {
+                "event_id": "refund-event",
+                "event": "refund.processed",
+                "payload": {"refund": {"entity": {"payment_id": "pay_failed_1"}}},
+            }
+        )
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.REFUNDED)

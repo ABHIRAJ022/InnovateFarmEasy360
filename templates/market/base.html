@@ -1,0 +1,49 @@
+{% load static i18n %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block description %}InnovateFarmEasy360 connects India's farmers, buyers, workers and local service providers.{% endblock %}">
+  <meta name="theme-color" content="#214d36">
+  <title>{% block title %}InnovateFarmEasy360{% endblock %} · InnovateFarmEasy360</title>
+  <link rel="icon" href="{% static 'market/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'market/site.css' %}">
+  <script src="{% static 'market/site.js' %}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">{% trans "Skip to content" %}</a>
+  <header class="site-header">
+    <a class="brand" href="{% url 'home' %}" aria-label="InnovateFarmEasy360 home"><span class="brand-mark" aria-hidden="true">🌱</span><span>InnovateFarmEasy360</span></a>
+    <nav class="top-nav" aria-label="Main navigation">
+      <a href="{% url 'marketplace' %}">{% trans "Marketplace" %}</a>
+      <a href="{% url 'job_board' %}">{% trans "Farm jobs" %}</a>
+      <a href="{% url 'vehicle_board' %}">{% trans "Vehicles" %}</a>
+      <a href="{% url 'driver_board' %}">Drivers</a>
+      <a href="{% url 'lab_board' %}">Labs</a>
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}">{% trans "Dashboard" %}</a>
+        <a href="{% url 'complaint_create' %}">Support</a>
+        <a href="{% url 'notifications' %}">{% trans "Notifications" %}{% if unread_notifications %}<span class="nav-count">{{ unread_notifications }}</span>{% endif %}</a>
+        <form class="inline-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="nav-button" type="submit">{% trans "Sign out" %}</button></form>
+      {% else %}
+        <a href="{% url 'login' %}">{% trans "Sign in" %}</a>
+        <a class="button button-small" href="{% url 'register_roles' %}">{% trans "Join InnovateFarmEasy360" %}</a>
+      {% endif %}
+    </nav>
+    <form class="language-form" action="{% url 'set_language' %}" method="post">{% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}"><label class="sr-only" for="language">{% trans "Language" %}</label><select id="language" name="language" aria-label="{% trans 'Language' %}"><option value="en" {% if LANGUAGE_CODE == "en" %}selected{% endif %}>English</option><option value="hi" {% if LANGUAGE_CODE == "hi" %}selected{% endif %}>हिन्दी</option><option value="gu" {% if LANGUAGE_CODE == "gu" %}selected{% endif %}>ગુજરાતી</option></select><button type="submit">{% trans "Go" %}</button></form>
+  </header>
+  {% if user.is_authenticated %}
+  <nav class="mobile-dock" aria-label="Quick navigation">
+    <a href="{% url 'dashboard' %}"><span aria-hidden="true">⌂</span>{% trans "Home" %}</a><a href="{% url 'marketplace' %}"><span aria-hidden="true">🧺</span>{% trans "Market" %}</a><a href="{% url 'job_board' %}"><span aria-hidden="true">🧑‍🌾</span>{% trans "Jobs" %}</a><a href="{% url 'profile' %}"><span aria-hidden="true">●</span>{% trans "Profile" %}</a>
+  </nav>
+  {% endif %}
+  <main id="main" class="page-shell">
+    {% if messages %}<div class="messages" role="status" aria-live="polite">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer"><div><a class="brand footer-brand" href="{% url 'home' %}">🌱 InnovateFarmEasy360</a><p>{% trans "Stronger connections for India's farming communities." %}</p></div><nav aria-label="{% trans 'Footer' %}"><a href="{% url 'about' %}">{% trans "About" %}</a><a href="{% url 'contact' %}">{% trans "Contact" %}</a><a href="{% url 'privacy' %}">{% trans "Privacy" %}</a><a href="{% url 'terms' %}">{% trans "Terms" %}</a><a href="{% url 'refunds' %}">{% trans "Refunds" %}</a></nav><small>© {% now "Y" %} InnovateFarmEasy360 · {% trans "Built for Bharat" %}</small></footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

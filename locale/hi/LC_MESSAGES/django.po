@@ -1,0 +1,164 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InnovateFarmEasy360 1.0\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Skip to content"
+msgstr "मुख्य सामग्री पर जाएँ"
+
+msgid "Marketplace"
+msgstr "बाज़ार"
+
+msgid "Farm jobs"
+msgstr "खेती के काम"
+
+msgid "Vehicles"
+msgstr "वाहन"
+
+msgid "Dashboard"
+msgstr "डैशबोर्ड"
+
+msgid "Notifications"
+msgstr "सूचनाएँ"
+
+msgid "Sign out"
+msgstr "साइन आउट"
+
+msgid "Sign in"
+msgstr "साइन इन"
+
+msgid "Join InnovateFarmEasy360"
+msgstr "InnovateFarmEasy360 से जुड़ें"
+
+msgid "Language"
+msgstr "भाषा"
+
+msgid "Go"
+msgstr "जाएँ"
+
+msgid "Home"
+msgstr "होम"
+
+msgid "Market"
+msgstr "बाज़ार"
+
+msgid "Jobs"
+msgstr "काम"
+
+msgid "Profile"
+msgstr "प्रोफ़ाइल"
+
+msgid "Stronger connections for India's farming communities."
+msgstr "भारत के कृषि समुदायों के लिए मज़बूत संबंध।"
+
+msgid "About"
+msgstr "हमारे बारे में"
+
+msgid "Contact"
+msgstr "संपर्क"
+
+msgid "Privacy"
+msgstr "गोपनीयता"
+
+msgid "Terms"
+msgstr "नियम"
+
+msgid "Refunds"
+msgstr "धनवापसी"
+
+msgid "Built for Bharat"
+msgstr "भारत के लिए निर्मित"
+
+msgid "Farmer"
+msgstr "किसान"
+
+msgid "Shopkeeper"
+msgstr "दुकानदार"
+
+msgid "Pharma Shop"
+msgstr "कृषि-दवा दुकान"
+
+msgid "Company / Mill / Factory"
+msgstr "कंपनी / मिल / कारखाना"
+
+msgid "Farm Worker"
+msgstr "कृषि श्रमिक"
+
+msgid "Delivery Partner"
+msgstr "डिलीवरी पार्टनर"
+
+msgid "Vehicle Owner"
+msgstr "वाहन मालिक"
+
+msgid "Crops & produce"
+msgstr "फसल और उपज"
+
+msgid "Seeds"
+msgstr "बीज"
+
+msgid "Fertilizer"
+msgstr "उर्वरक"
+
+msgid "Crop protection"
+msgstr "फसल सुरक्षा"
+
+msgid "Animal health"
+msgstr "पशु स्वास्थ्य"
+
+msgid "Equipment & tools"
+msgstr "उपकरण और औज़ार"
+
+msgid "Other"
+msgstr "अन्य"
+
+msgid "Driver"
+msgstr "चालक"
+
+msgid "Laboratory Owner / Manager"
+msgstr "प्रयोगशाला मालिक / प्रबंधक"
+
+msgid "Area Administrator"
+msgstr "क्षेत्र प्रशासक"
+
+msgid "Admin"
+msgstr "प्रशासक"
+
+msgid "Soil testing"
+msgstr "मिट्टी परीक्षण"
+
+msgid "Water testing"
+msgstr "जल परीक्षण"
+
+msgid "Seed testing"
+msgstr "बीज परीक्षण"
+
+msgid "Crop testing"
+msgstr "फसल परीक्षण"
+
+msgid "Requested"
+msgstr "अनुरोधित"
+
+msgid "Accepted"
+msgstr "स्वीकृत"
+
+msgid "Rejected"
+msgstr "अस्वीकृत"
+
+msgid "In progress"
+msgstr "प्रगति में"
+
+msgid "Completed"
+msgstr "पूर्ण"
+
+msgid "Investigating"
+msgstr "जाँच जारी"
+
+msgid "Resolved"
+msgstr "समाधान किया गया"
+
+msgid "Escalated to Super Admin"
+msgstr "मुख्य प्रशासक को भेजा गया"

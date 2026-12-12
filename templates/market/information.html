@@ -1,0 +1,32 @@
+{% extends "market/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<article class="prose-page">
+  <span class="eyebrow">InnovateFarmEasy360</span>
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ body }}</p>
+  {% if title == "About InnovateFarmEasy360" %}
+    <p>Our platform brings together farmers, shopkeepers, licensed agri-medical retailers, processors, farm workers, delivery partners and vehicle owners. Members can discover local listings, coordinate orders and services, and keep their activity in one account.</p>
+    <p>InnovateFarmEasy360 is a connection and marketplace service. Users remain responsible for accurate listings, legal compliance, safe product handling and the terms they agree directly with other members.</p>
+  {% elif title == "Privacy policy" %}
+    <h2>Information we use</h2>
+    <p>We store account details, role and district information, marketplace activity, order records and security events so the service can operate, prevent abuse and support transactions. Passwords are stored as secure hashes. Email codes are hashed and expire after ten minutes.</p>
+    <h2>Sharing and retention</h2>
+    <p>We share contact details only with the other party after an order, job application or vehicle request is accepted. Transaction, payment and security records are retained as needed to operate the service and meet legal obligations. We do not sell personal information.</p>
+    <p>Verification documents are stored as authenticated Cloudinary assets. Access is limited to the submitting account and authorized administrators through short-lived signed downloads. Payment credentials are handled by Razorpay and are not stored by InnovateFarmEasy360.</p>
+    <p>Contact us to request account assistance or ask about your information.</p>
+  {% elif title == "Terms of service" %}
+    <h2>Member responsibilities</h2>
+    <p>Provide truthful account, licence and listing information. Do not list prohibited, counterfeit or unsafe products. Follow applicable Indian laws, including requirements for agricultural inputs, medicines, transport and employment. Protect your sign-in details and report suspected misuse.</p>
+    <h2>Transactions</h2>
+    <p>Members are responsible for confirming quality, quantity, delivery arrangements, taxes and other agreed terms. InnovateFarmEasy360 records order and payment status but does not guarantee a user's claims or make automatic seller payouts.</p>
+    <p>We may restrict accounts or listings to address suspected fraud, safety issues or legal obligations. These terms may be updated as the service changes.</p>
+  {% else %}
+    <h2>Payment and order support</h2>
+    <p>Cash-on-delivery orders are settled directly between the buyer and seller. Online payment records reflect the gateway status. InnovateFarmEasy360 does not make automatic payouts; seller balances are recorded for reconciliation.</p>
+    <p>For a failed or duplicate online payment, contact us with your registered email and order reference. Refund requests are reviewed against the payment provider's records and the order's status. Approved refunds are returned through the original payment method where supported; processing times depend on the payment provider and bank.</p>
+    <p>Contact support promptly if an order is cancelled, not delivered or materially different from its listing. Include relevant order details so we can assist.</p>
+  {% endif %}
+  <p class="fine-print">Last updated: December 2026. For support, use our <a href="{% url 'contact' %}">contact form</a>.</p>
+</article>
+{% endblock %}

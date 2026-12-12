@@ -1,0 +1,5 @@
+{% extends "market/base.html" %}
+{% block title %}Accept area administrator invitation{% endblock %}
+{% block content %}
+<section class="form-panel"><span class="eyebrow">Secure invitation</span><h1>Set your area administrator password</h1><p>This invitation is for {{ email }} and expires in 48 hours.</p><form method="post" class="stack-form">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button button-wide" type="submit">Accept invitation</button></form></section>
+{% endblock %}
