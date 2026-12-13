@@ -1,0 +1,19 @@
+{% load i18n static %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1B5E3A">
+  <title>{% trans "403 Forbidden" %} · InnovateFarmEasy360</title>
+  <link rel="stylesheet" href="{% static 'market/site.css' %}">
+</head>
+<body class="error-layout">
+  <main class="error-page">
+    <h1>{% trans "Access denied" %}</h1>
+    <p>{% trans "You do not have permission to access this page." %}</p>
+    <a class="button" href="/">{% trans "Return home" %}</a>
+  </main>
+</body>
+</html>

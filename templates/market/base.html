@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="{% block description %}{% trans "InnovateFarmEasy360 connects India's farmers, buyers, workers and local service providers." %}{% endblock %}">
-  <meta name="theme-color" content="#214d36">
+  <meta name="theme-color" content="#1B5E3A">
   <title>{% block title %}{% trans "InnovateFarmEasy360" %}{% endblock %} {% trans "· InnovateFarmEasy360" %}</title>
   <link rel="icon" href="{% static 'market/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'market/site.css' %}">
@@ -28,7 +28,12 @@
       {% if user.is_authenticated %}
         {% for item in permitted_navigation %}<a href="{% url item.url_name %}" {% if request.resolver_match.url_name == item.url_name %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
         <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'role_dashboard' or request.resolver_match.url_name == 'area_admin_dashboard' or request.resolver_match.url_name == 'super_admin_dashboard' %}aria-current="page"{% endif %}>{% trans "Dashboard" %}</a>
-        <a href="{% url 'profile' %}" {% if request.resolver_match.url_name == 'profile' %}aria-current="page"{% endif %}>{% trans "Profile" %}</a>
+        {% if account_navigation %}
+          <section class="menu-group" aria-labelledby="account-menu-heading">
+            <h2 id="account-menu-heading">{% trans "My account" %}</h2>
+            {% for item in account_navigation %}<a href="{% url item.url_name %}" {% if request.resolver_match.url_name == item.url_name %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+          </section>
+        {% endif %}
         <a href="{% url 'complaint_create' %}" {% if request.resolver_match.url_name == 'complaint_create' %}aria-current="page"{% endif %}>{% trans "Support" %}</a>
         <a href="{% url 'notifications' %}" {% if request.resolver_match.url_name == 'notifications' %}aria-current="page"{% endif %}>{% trans "Notifications" %}{% if unread_notifications %}<span class="nav-count">{{ unread_notifications }}</span>{% endif %}</a>
         <form class="inline-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="nav-button" type="submit">{% trans "Sign out" %}</button></form>

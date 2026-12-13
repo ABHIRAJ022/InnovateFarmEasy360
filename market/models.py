@@ -165,7 +165,12 @@ class User(AbstractUser):
             }
             return bool(required_brands) and required_brands.issubset(verified_brands)
         if self.role == self.Role.EQUIPMENT_DEALER:
-            return verified_documents.filter(kind=VerificationDocument.Kind.BUSINESS).exists()
+            return verified_documents.filter(
+                kind__in=[
+                    VerificationDocument.Kind.BUSINESS,
+                    VerificationDocument.Kind.BUSINESS_REGISTRATION,
+                ]
+            ).exists()
         return False
 
 
@@ -639,6 +644,16 @@ class VerificationDocument(models.Model):
     class Kind(models.TextChoices):
         PHARMACY_LICENCE = "pharmacy_licence", _("Pharmacy licence")
         BUSINESS = "business", _("Business document")
+        BUSINESS_REGISTRATION = "biz_registration", _("Business registration")
+        GST_CERTIFICATE = "gst_certificate", _("GSTIN certificate")
+        AUTHORISATION = "authorisation", _("Authorisation letter")
+        SHOP_LICENCE = "shop_licence", _("Shop licence")
+        VEHICLE_RC = "vehicle_rc", _("Vehicle RC")
+        VEHICLE_INSURANCE = "vehicle_insurance", _("Vehicle insurance")
+        VEHICLE_PUC = "vehicle_puc", _("Vehicle PUC")
+        DRIVING_LICENCE = "driving_licence", _("Driving licence")
+        ACCREDITATION = "accreditation", _("Accreditation or registration certificate")
+        LAND_RECORD = "land_record", _("Land record (7/12 extract)")
         DEALER_BRAND_AUTH = "dealer_brand_auth", _("Dealer brand authorisation")
         IDENTITY = "identity", _("Identity document")
         OTHER = "other", _("Other document")
@@ -649,8 +664,16 @@ class VerificationDocument(models.Model):
         REJECTED = "rejected", _("Rejected")
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="verification_documents")
+    vehicle = models.ForeignKey(
+        Vehicle,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verification_documents",
+    )
     kind = models.CharField(max_length=20, choices=Kind.choices)
     brand_name = models.CharField(max_length=100, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
     public_id = models.CharField(max_length=255, unique=True)
     resource_type = models.CharField(
         max_length=8,
@@ -961,3 +984,9 @@ class AdminAuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["target_type", "target_id", "created_at"],
+                name="admin_target_history_idx",
+            )
+        ]

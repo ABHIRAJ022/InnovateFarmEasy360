@@ -1,5 +1,21 @@
 # InnovateFarmEasy360 implementation checklist
 
+## Current approval workflow
+- [x] Add a separate OTP-verified Area Admin application, with requested areas and no pre-approval access
+- [x] Keep Super Admin creation separate from public registration
+- [x] Route verified user approvals by assigned district/pincode and escalate unassigned users
+- [x] Block login until approval and provide safe rejected-account correction and resubmission
+- [x] Restrict licence, document, listing and major-edit approval to the Super Admin
+- [x] Keep Area Admin access read-only for in-area documents and listings
+- [x] Provide custom role-scoped dashboards and server-side area/ownership checks
+- [x] Use signed short-lived private document downloads
+- [x] Audit decisions and reject concurrent or stale duplicate decisions
+- [x] Send in-app and email notifications for requests and decisions, including rejection reasons
+- [x] Display item decision history on review pages
+- [x] Add focused workflow tests, migration, and Hindi/Gujarati translations
+- [x] Document the one Super Admin / one Area Admin / one farmer test flow
+- [x] Run final migrations, checks and tests
+
 ## Project foundation
 - [x] Create Django project and application structure
 - [x] Pin Django LTS and add required packages to `requirements.txt`
@@ -60,7 +76,7 @@
 - [x] Build home, About, Contact, Privacy, Terms and Refund Policy pages
 - [x] Implement mobile-first accessible green/earthy UI and responsive navigation
 - [x] Add SEO metadata, favicon, custom 404 and 500 pages
-- [ ] Expand Hindi/Gujarati translation coverage across all forms, dashboards, errors and workflows (basic compiled catalogs are included)
+- [x] Expand Hindi/Gujarati translation coverage across forms, dashboards, errors and workflows; compile catalogs and audit rendered pages
 
 ## Admin, operations and verification
 - [x] Add admin review for accounts, pharma licences, private documents and listings
@@ -76,3 +92,14 @@
 - [x] Run `python manage.py check --deploy` and resolve deployment warnings
 - [x] Verify production startup fails without required `DATABASE_URL`
 - [x] Update checklist to reflect implemented and validated features
+
+## Role-specific account pages
+- [x] Split profile, documents, payout, payments and security into dedicated routes with shared account navigation
+- [x] Limit profile fields and document types to the signed-in role; block administrator business documents and payouts
+- [x] Show each document's missing, pending, approved, rejected-with-reason or expired status; support secure re-upload
+- [x] Require current password for payout changes and notify the account by email and in-app notice
+- [x] Show only the signed-in user's payment, refund and earnings records
+- [x] Redirect `/profile/` and update account/dashboard links
+- [x] Add role, ownership, expiry/licence, payout and private-download tests; localize new strings
+- [x] Document account-page usage and test with Super Admin, Area Admin and farmer accounts
+- [x] Run migrations, Django checks, translation audit and tests

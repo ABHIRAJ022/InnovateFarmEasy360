@@ -11,13 +11,7 @@
           <p>{{ listing.horsepower }} {% trans "HP ·" %} {{ listing.get_condition_display }} · {{ listing.dealer.email }}</p>
           {% if listing.review_reason %}<p>{{ listing.review_reason }}</p>{% endif %}
         </div>
-        <form method="post" action="{% url 'area_admin_dealer_listing_action' 'tractor' listing.id %}">
-          {% csrf_token %}
-          <label class="sr-only" for="tractor-reason-{{ listing.id }}">{% trans "Reason for rejection" %}</label>
-          <input id="tractor-reason-{{ listing.id }}" name="reason" maxlength="500" placeholder="{% trans "Reason required for rejection" %}">
-          <button class="button button-small" name="action" value="approve">{% trans "Approve" %}</button>
-          <button class="button button-small button-danger" name="action" value="reject">{% trans "Reject" %}</button>
-        </form>
+        <p class="empty-state">{% trans "Area Administrators can inspect these records but only the Super Admin can approve them." %}</p>
       </article>
     {% empty %}
       <p class="empty-state">{% trans "No tractor listings need review in your assigned areas." %}</p>
@@ -35,13 +29,7 @@
           <p>{{ listing.dealer.email }} · {{ listing.get_listing_type_display }} · ₹{{ listing.price }}</p>
           {% if listing.review_reason %}<p>{{ listing.review_reason }}</p>{% endif %}
         </div>
-        <form method="post" action="{% url 'area_admin_dealer_listing_action' 'equipment' listing.id %}">
-          {% csrf_token %}
-          <label class="sr-only" for="equipment-reason-{{ listing.id }}">{% trans "Reason for rejection" %}</label>
-          <input id="equipment-reason-{{ listing.id }}" name="reason" maxlength="500" placeholder="{% trans "Reason required for rejection" %}">
-          <button class="button button-small" name="action" value="approve">{% trans "Approve" %}</button>
-          <button class="button button-small button-danger" name="action" value="reject">{% trans "Reject" %}</button>
-        </form>
+        <p class="empty-state">{% trans "Area Administrators can inspect these records but only the Super Admin can approve them." %}</p>
       </article>
     {% empty %}
       <p class="empty-state">{% trans "No equipment listings need review in your assigned areas." %}</p>

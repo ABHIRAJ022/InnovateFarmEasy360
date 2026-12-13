@@ -1,0 +1,21 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Security" %}{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <span class="eyebrow">{{ user.get_role_display }}</span>
+  <h1>{% trans "Account security" %}</h1>
+  <p>{% trans "Change your password or securely sign out of this device." %}</p>
+</section>
+<section class="form-panel">
+  <h2>{% trans "Change password" %}</h2>
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}</div>{% endfor %}
+    <button class="button" type="submit">{% trans "Change password" %}</button>
+  </form>
+  <hr>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="button button-danger" type="submit">{% trans "Sign out" %}</button></form>
+</section>
+{% endblock %}

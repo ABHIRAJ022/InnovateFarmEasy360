@@ -13,6 +13,19 @@ MARKETPLACE_BUYER_ROLES = {
     User.Role.PHARMA,
     User.Role.COMPANY,
 }
+EARNING_ROLES = {
+    User.Role.FARMER,
+    User.Role.SHOPKEEPER,
+    User.Role.PHARMA,
+    User.Role.COMPANY,
+    User.Role.WORKER,
+    User.Role.DELIVERY,
+    User.Role.VEHICLE,
+    User.Role.DRIVER,
+    User.Role.LAB_OWNER,
+    User.Role.TRACTOR_DEALER,
+    User.Role.EQUIPMENT_DEALER,
+}
 
 
 def has_role_access(user, role):

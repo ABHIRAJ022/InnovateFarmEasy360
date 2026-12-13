@@ -1,0 +1,67 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Documents" %}{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <span class="eyebrow">{{ user.get_role_display }}</span>
+  <h1>{% trans "Account documents" %}</h1>
+  <p>{% trans "Documents are private until the Super Admin reviews them. Re-upload a document to submit its latest copy for approval." %}</p>
+</section>
+{% if not cloudinary_configured %}<p class="notice-panel" role="status">{% trans "Document uploads are unavailable because Cloudinary is not configured. You can still view your document statuses." %}</p>{% endif %}
+{% if user.role == "worker" %}
+  <p class="notice-panel">{% trans "No documents are required for your role." %}</p>
+{% else %}
+  <section class="dashboard-section">
+    <h2>{% trans "Required and submitted documents" %}</h2>
+    <div class="content-list">
+      {% for row in document_rows %}
+        <article class="content-card">
+          <div>
+            <span class="pill">
+              {% if row.status == "missing" %}{% trans "Missing" %}
+              {% elif row.status == "pending" %}{% trans "Pending" %}
+              {% elif row.status == "approved" %}{% trans "Approved" %}
+              {% elif row.status == "rejected" %}{% trans "Rejected" %}
+              {% else %}{% trans "Expired" %}{% endif %}
+            </span>
+            <h3>{{ row.label }}{% if row.brand_name %} · {{ row.brand_name }}{% endif %}{% if row.vehicle %} · {{ row.vehicle.registration_number }}{% endif %}</h3>
+            {% if row.optional %}<p>{% trans "Optional" %}</p>{% endif %}
+            {% if row.expires_on %}<p>{% trans "Expires" %}: {{ row.expires_on|date:"d/m/Y" }}</p>{% endif %}
+            {% if row.reason %}<p>{% trans "Reason" %}: {{ row.reason }}</p>{% endif %}
+          </div>
+          {% if row.download_url %}<a class="button button-small button-outline" href="{{ row.download_url }}">{% trans "Open private document" %}</a>{% endif %}
+        </article>
+      {% empty %}
+        {% if user.role == "vehicle" %}
+          <p class="empty-state">{% trans "Add a vehicle before uploading its documents." %} <a href="{% url 'vehicle_create' %}">{% trans "Add a vehicle" %}</a></p>
+        {% else %}
+          <p class="empty-state">{% trans "No documents are required for this role." %}</p>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  {% if has_document_types and user.role != "vehicle" or user.role == "vehicle" and has_vehicles %}
+    <section class="form-panel form-panel-wide">
+      <h2>{% trans "Upload or re-upload a document" %}</h2>
+      <p>{% trans "Choose an allowed document type. Your upload is private and is sent to the Super Admin for review." %}</p>
+      <form method="post" action="{% url 'document_submit' %}" class="stack-form" id="document-form">
+        {% csrf_token %}
+        {{ document_form.public_id }}
+        {{ document_form.resource_type }}
+        {{ document_form.file_format }}
+        <div class="field"><label for="{{ document_form.kind.id_for_label }}">{% trans "Document type" %}</label>{{ document_form.kind }}{{ document_form.kind.errors }}</div>
+        {% if document_form.brand_name %}<div class="field"><label for="{{ document_form.brand_name.id_for_label }}">{% trans "Authorised tractor brand" %}</label>{{ document_form.brand_name }}{{ document_form.brand_name.errors }}</div>{% endif %}
+        {% if document_form.vehicle %}<div class="field"><label for="{{ document_form.vehicle.id_for_label }}">{% trans "Vehicle" %}</label>{{ document_form.vehicle }}{{ document_form.vehicle.errors }}</div>{% endif %}
+        {% if document_form.expires_on %}<div class="field"><label for="{{ document_form.expires_on.id_for_label }}">{% trans "Expiry date (for licences, insurance and PUC)" %}</label>{{ document_form.expires_on }}{{ document_form.expires_on.errors }}</div>{% endif %}
+        <div class="field">
+          <label for="verification-file">{% trans "Choose a document file" %}</label>
+          <input id="verification-file" data-document-file type="file" accept="application/pdf,image/jpeg,image/png,image/webp">
+          <small>{% trans "PDF, JPEG, PNG or WebP, up to 10 MB." %}</small>
+        </div>
+        <button class="button" data-cloudinary-document-upload data-submit-after-upload data-signature-url="{% url 'document_upload_signature' %}" type="button">{% trans "Upload and submit for Super Admin review" %}</button>
+        <span data-upload-status role="status" aria-live="polite"></span>
+      </form>
+    </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

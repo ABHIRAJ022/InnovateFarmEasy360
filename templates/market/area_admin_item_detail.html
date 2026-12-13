@@ -1,0 +1,19 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Area review detail" %}{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide">
+  <a class="back-link" href="{% url 'area_admin_dashboard' %}">{% trans "← Area dashboard" %}</a>
+  <span class="eyebrow">{% trans "Read-only area review" %}</span>
+  <h1>{% trans "Submitted item details" %}</h1>
+  <dl class="detail-list">{% for label,value in details %}<dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd>{% endfor %}</dl>
+  {% if item.image_url %}{% if item.media_type == "video" %}<video class="review-video" controls preload="metadata"><source src="{{ item.image_url }}"></video>{% else %}<img class="review-image" src="{{ item.image_url }}" alt="{% trans "Submitted listing image" %}">{% endif %}{% endif %}
+  {% if item.video_url %}<video class="review-video" controls preload="metadata"><source src="{{ item.video_url }}"></video>{% endif %}
+  {% if photos %}<h2>{% trans "Uploaded photos" %}</h2><div class="media-grid">{% for photo in photos %}<img src="{{ photo }}" alt="{% trans "Submitted listing photo" %}" loading="lazy">{% endfor %}</div>{% endif %}
+  {% if item_kind == "document" %}<p><a class="button button-outline" href="{% url 'verification_document_download' item.id %}">{% trans "Secure download" %}</a></p>{% endif %}
+  {% if item_kind == "tractor" and item.condition == "used" %}<p><a class="button button-outline" href="{% url 'tractor_private_document_download' item.id 'rc' %}">{% trans "Open private RC document" %}</a> <a class="button button-outline" href="{% url 'tractor_private_document_download' item.id 'insurance' %}">{% trans "Open private insurance document" %}</a></p>{% endif %}
+  <p class="empty-state">{% trans "Area Administrators can inspect these records but only the Super Admin can approve them." %}</p>
+  <h2>{% trans "Decision history" %}</h2>
+  <div class="mini-list">{% for event in review_history %}<div><strong>{{ event.action }} · {{ event.created_at|date:"d/m/Y H:i" }}</strong><span>{{ event.actor.email|default:"System" }} · {{ event.summary }}{% if event.details.reason %} · {{ event.details.reason }}{% endif %}</span></div>{% empty %}<p class="empty-state">{% trans "No decisions have been recorded." %}</p>{% endfor %}</div>
+</section>
+{% endblock %}

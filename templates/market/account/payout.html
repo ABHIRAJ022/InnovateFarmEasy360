@@ -1,0 +1,21 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Payout details" %}{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <span class="eyebrow">{{ user.get_role_display }}</span>
+  <h1>{% trans "Payout details" %}</h1>
+  <p>{% trans "Bank and UPI details are encrypted at rest and shown only as masks. Never enter Aadhaar details." %}</p>
+</section>
+<section class="form-panel form-panel-wide">
+  {% if payout_details.bank_account_mask or payout_details.upi_id_mask %}
+    <p>{% trans "Saved details" %}: {% if payout_details.bank_account_mask %}{% trans "Bank" %} {{ payout_details.bank_account_mask }}{% endif %}{% if payout_details.upi_id_mask %} · {% trans "UPI" %} {{ payout_details.upi_id_mask }}{% endif %}</p>
+  {% endif %}
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    <button class="button" type="submit">{% trans "Save encrypted payout details" %}</button>
+  </form>
+</section>
+{% endblock %}

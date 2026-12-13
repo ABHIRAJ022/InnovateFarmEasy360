@@ -566,12 +566,54 @@ def run_audit(output_path: Path | None, baseline: dict[str, object] | None = Non
                 capture(client, language, persona, "verify-otp-alias-signed-in", reverse("verify_otp_alias"))
                 for name, url in (
                     ("dashboard", reverse("dashboard")),
-                    ("profile", reverse("profile")),
+                    ("profile", reverse("account_profile")),
                     ("notifications", reverse("notifications")),
                     ("complaints", reverse("complaint_create")),
                 ):
                     capture(client, language, persona, name, url)
-                capture(client, language, persona, "profile-errors", reverse("profile"), "POST", {})
+                capture(client, language, persona, "profile-errors", reverse("account_profile"), "POST", {})
+                if role not in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
+                    for page, route_name in (
+                        ("account-profile", "account_profile"),
+                        ("account-documents", "account_documents"),
+                        ("account-payments", "account_payments"),
+                        ("account-security", "account_security"),
+                    ):
+                        capture(client, language, persona, page, reverse(route_name))
+                    capture(
+                        client,
+                        language,
+                        persona,
+                        "account-documents-errors",
+                        reverse("document_submit"),
+                        "POST",
+                        {},
+                    )
+                    capture(
+                        client,
+                        language,
+                        persona,
+                        "account-profile-errors",
+                        reverse("account_profile"),
+                        "POST",
+                        {},
+                    )
+                    capture(
+                        client,
+                        language,
+                        persona,
+                        "account-security-errors",
+                        reverse("account_security"),
+                        "POST",
+                        {},
+                    )
+                    capture(
+                        client,
+                        language,
+                        persona,
+                        "account-payout",
+                        reverse("account_payout"),
+                    )
                 with override_settings(DEBUG=False):
                     capture(client, language, persona, "not-found", "/translation-audit-missing/")
                 with override_settings(ROOT_URLCONF=audit_500_urlconf):
@@ -664,12 +706,16 @@ def run_audit(output_path: Path | None, baseline: dict[str, object] | None = Non
             status=EquipmentOrder.Status.ACCEPTED,
         )
         lab_profile = LabProfile.objects.get(user=users[User.Role.LAB_OWNER])
+        lab_profile.approved = True
+        lab_profile.save(update_fields=["approved"])
         lab_test = LabTest.objects.create(
             lab=lab_profile,
             name="Audit Soil Test",
             category=LabTest.Category.SOIL,
             description="Audit-only test description",
             price="500.00",
+            status=Listing.Status.APPROVED,
+            active=True,
         )
         invite_token = secrets.token_urlsafe(32)
         invitation = AdminInvitation.objects.create(

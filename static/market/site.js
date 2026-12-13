@@ -320,6 +320,7 @@ async function handleDocumentUpload(button) {
     ? new Set(["application/pdf"])
     : allowedDocumentMediaTypes;
   if (!form || !fileInput || !validateFile(file, acceptedTypes, status)) return;
+  if (button.hasAttribute("data-submit-after-upload") && !form.reportValidity()) return;
 
   setBusy(button, true);
   showStatus(status, gettext("Preparing a private upload…"));
@@ -335,7 +336,12 @@ async function handleDocumentUpload(button) {
     const resourceTypeInput = form.querySelector(`[name="${resourceTypeField}"]`);
     if (resourceTypeInput) resourceTypeInput.value = asset.resource_type;
     form.querySelector(`[name="${button.dataset.fileFormatField || "file_format"}"]`).value = asset.format;
-    showStatus(status, gettext("Private upload complete. Submit this document for review."));
+    if (button.hasAttribute("data-submit-after-upload")) {
+      showStatus(status, gettext("Private upload complete. Submitting it for review…"));
+      form.requestSubmit();
+    } else {
+      showStatus(status, gettext("Private upload complete. Submit this document for review."));
+    }
   } catch (error) {
     showStatus(status, error.message || gettext("Upload failed. Check your connection and Cloudinary setup."), true);
   } finally {

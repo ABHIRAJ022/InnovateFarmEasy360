@@ -1,0 +1,35 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Profile" %}{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <span class="eyebrow">{{ user.get_role_display }}</span>
+  <h1>{% trans "Account profile" %}</h1>
+  <p>{% trans "Update the contact, language and role-specific details used across your account." %}</p>
+  <p>{% trans "Email" %}: <strong>{{ user.email }}</strong> · {% trans "Account status" %}: {{ user.get_account_status_display }}</p>
+  {% if user.status_reason %}<p>{{ user.status_reason }}</p>{% endif %}
+</section>
+{% if not cloudinary_configured %}<p class="notice-panel" role="status">{% trans "Image uploads are unavailable because Cloudinary is not configured. You can still update your profile details." %}</p>{% endif %}
+<section class="form-panel form-panel-wide">
+  <form method="post" class="stack-form">
+    {% csrf_token %}
+    {% for field in form %}
+      {% if field.name == "profile_photo_url" %}
+        {{ field }}
+      {% elif field.name == "company_logo_url" and user.role == "tractor_dealer" or field.name == "company_logo_url" and user.role == "equipment_dealer" %}
+        <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}<label for="dealer-logo-file">{% trans "Upload dealership logo (JPEG, PNG or WebP)" %}</label><input id="dealer-logo-file" type="file" data-dealer-logo-file accept="image/jpeg,image/png,image/webp"><button class="button button-outline" data-dealer-logo-upload data-signature-url="{% url 'cloudinary_signature' %}" type="button">{% trans "Upload dealership logo" %}</button><span data-upload-status role="status" aria-live="polite"></span></div>
+      {% else %}
+        <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+      {% endif %}
+    {% endfor %}
+    <div class="field">
+      <label for="profile-photo-file">{% trans "Profile photo (optional)" %}</label>
+      <input id="profile-photo-file" data-profile-photo-file type="file" accept="image/jpeg,image/png,image/webp">
+      <small>{% trans "JPEG, PNG or WebP, up to 5 MB." %}</small>
+      <button class="button button-outline" data-profile-photo-upload data-field-name="profile_photo_url" data-signature-url="{% url 'profile_photo_upload_signature' %}" type="button">{% trans "Upload profile photo" %}</button>
+      <span data-upload-status role="status" aria-live="polite"></span>{{ form.profile_photo_url.errors }}
+    </div>
+    <button class="button" type="submit">{% trans "Save profile" %}</button>
+  </form>
+</section>
+{% endblock %}

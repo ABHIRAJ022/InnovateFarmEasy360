@@ -51,14 +51,17 @@ denied rather than bypassing the second step.
 
 Registration collects common contact/location details, language, terms
 acceptance and only the selected role's profile fields. Email verification
-places new accounts into pending approval; until approved, a member can update
-their profile and submit private verification documents only. Super Admins
-invite Area Administrators and assign districts/pincodes plus per-area review
-capabilities. Role groups and Django permissions are provisioned after
-migrations; requests also check account state, ownership and assigned area.
-Area Administrator permissions start empty by default. Existing assignments
-whose permissions came from the previous permissive default are cleared by
-migration; a Super Admin must explicitly grant each capability.
+places new accounts into pending approval; the assigned Area Administrator
+reviews users in covered areas, and the Super Admin handles unassigned areas.
+Until approved, a member cannot sign in; rejected applicants can correct their
+profile or documents and resubmit. People can also apply for Area Admin access
+on the separate application page; verified applications go only to the Super
+Admin, who selects final areas. Nobody can register as Super Admin.
+Role groups and Django permissions are provisioned after migrations; requests
+also check account state, ownership and assigned area. Area Administrator
+permissions start empty by default. Existing assignments whose permissions
+came from the previous permissive default are cleared by migration; a Super
+Admin must explicitly grant each capability.
 
 ### Tractor and equipment dealers
 
@@ -66,10 +69,10 @@ Register at `/register/tractor_dealer/` or `/register/equipment_dealer/`.
 Tractor dealers provide their dealership details and comma-separated brands;
 equipment dealers provide their business details and categories. Both verify
 their email, submit private dealership certificates from their profile, and
-wait for an Area Administrator to approve the account and documents. A tractor
+wait for the Super Admin to approve the account and documents. A tractor
 dealer's badge appears only when every declared brand certificate has been
 verified; equipment dealers need a verified business document. Each listing
-then goes through a separate Area Administrator approval before becoming
+then goes through a separate Super Admin approval before becoming
 public.
 
 Approved farmers can browse `/tractors/` and `/equipment/`, filter the
@@ -86,10 +89,10 @@ To try the roles locally:
 
 1. Register one account for each dealer role, verify both email OTPs, then
    submit the brand certificates/business document through each profile.
-2. Sign in as an Area Administrator assigned to the dealers' districts with
-   `users`, `documents` and `listings` permissions. Approve the dealer accounts,
-   verify the certificates (all tractor brands), then approve each submitted
-   listing. No dealer can approve their own account, document or listing.
+2. The Area Administrator can inspect users and submitted materials for their
+   assigned districts. The Super Admin approves the dealer accounts,
+   certificates (all tractor brands), and each submitted listing. No applicant
+   or owner can approve their own account, document or listing.
 3. Register/approve a farmer. Add new and used tractors and both sale and rent
    equipment listings as the respective dealers; check that drafts/pending
    listings are not public until approved.
@@ -116,11 +119,61 @@ cannot be accepted after expiry. Delivery partners have a database-enforced
 one-active-delivery limit; a laboratory may have at most ten active requests.
 
 Earning members can save bank or UPI payout details after account approval
-from their profile. Values are encrypted using `PAYOUT_ENCRYPTION_KEY` (or
+from `/payout/`; the form requires the current password and emails an
+account notice after a successful change. Values are encrypted using `PAYOUT_ENCRYPTION_KEY` (or
 `SECRET_KEY` when the optional key is unset); only masked values are displayed.
 Set a stable dedicated encryption key before collecting live payout details
 and preserve it when moving or restoring the database. Aadhaar numbers are not
 collected.
+
+### Separate account pages
+
+After signing in, use the account tabs in the hamburger menu:
+
+- `/profile/` edits common contact and language details plus fields for
+  the signed-in role. Licence expiry dates are changed by submitting a new
+  document, not by editing the profile.
+- `/documents/` shows only the current role's documents and their
+  review/expiry status. Uploads go to private Cloudinary storage and remain
+  pending until the Super Admin decision; rejected items show the reason.
+  Vehicle-owner documents are associated with one of that user's vehicles.
+  Farm workers have no required uploads; administrator accounts have no
+  business-document page.
+- `/payout/` is available only to approved earning roles.
+- `/payments/` shows purchases, payments, refunds and recorded
+  earnings belonging to the signed-in account.
+- `/security/` changes the password after confirming the old password and
+  provides a sign-out action.
+
+The previous `/account/profile/`, `/account/documents/`, `/account/payout/`,
+`/account/payments/` and `/account/security/` URLs permanently redirect to
+these short routes. The payment history page at `/payments/` is an exact route
+and does not overlap payment verification or the Razorpay webhook paths.
+
+### Test the account approval flow
+
+1. Apply as an Area Admin from `/area-admin/apply/`, verify the email OTP, and
+   sign out. The application cannot access admin tools or sign in before
+   approval.
+2. Create the Super Admin with `python manage.py createsuperuser`. Sign in and
+   review the Area Admin application in `/super-admin/`; approve it and assign
+   a district/pincode. Use a second browser session for the new Area Admin.
+3. Register a farmer whose district/pincode matches the Area Admin assignment
+   and complete email OTP. Confirm login remains blocked while pending. In the
+   Area Admin dashboard, search and review the farmer, then approve the
+   account.
+4. Sign in as the farmer. Check the role-specific profile, upload an optional
+   land record, and verify that the account page shows it as pending. The Area
+   Admin can inspect it but cannot approve it; the Super Admin approves or
+   rejects it from the review queue. Confirm the farmer sees the decision and
+   rejection reason.
+5. Repeat with a farmer in an unassigned area and confirm the request appears
+   for the Super Admin. Try opening the other-area farmer's review URL while
+   signed in as the Area Admin and confirm access is denied.
+6. For the account pages, also try a document type from another role, a
+   vehicle owned by another user, a payout update with an incorrect password,
+   and a payment history containing another account's records. Each operation
+   must be rejected or return only the signed-in user's data.
 
 ### Development demo accounts
 
@@ -214,14 +267,18 @@ The project follows Vercel's Django guide:
 `STATIC_ROOT`; this application does not require a separate `api/index.py`, a
 Node framework or background workers.
 
-Local development uses Django's static-file finder with `runserver` and stable
-`/static/` URLs, including when a local `.env` sets `DEBUG=False`. Production
-uses Django's standard `StaticFilesStorage`, which keeps template URLs stable
-and does not require a static manifest at runtime.
-Vercel runs `collectstatic --noinput` through `vercel.json`, then publishes the
-files from `STATIC_ROOT` at `/static/` through its CDN. All templates load
-first-party assets using Django's `{% static %}` template tag. Do not copy
-assets into `staticfiles/` manually.
+With `DEBUG=True`, local development uses Django's static-file finders and
+stable `/static/` URLs. With `DEBUG=False` and on Vercel, Django uses
+`ManifestStaticFilesStorage`; `{% static %}` then emits content-hashed URLs so
+browser/CDN caches fetch new CSS and JavaScript after each change. For local
+`DEBUG=False` runs, run `python manage.py collectstatic --noinput` first; the
+local static route serves the collected manifest files from `STATIC_ROOT`.
+
+The `buildCommand` in `vercel.json` runs `python manage.py collectstatic
+--noinput`. Vercel's Django integration also collects static assets when
+`STATIC_ROOT` is configured, and serves the collected files at `/static/`
+through its CDN. All templates load first-party assets with Django's `{%
+static %}` template tag. Do not copy assets into `staticfiles/` manually.
 
 Only when `CODESPACES=true` outside Vercel, settings allow forwarded
 `*.app.github.dev` hosts and origins, localhost on ports 8000, and the HTTPS
@@ -287,34 +344,40 @@ filesystem uploads and background workers are not used.
    overlapping booking is rejected.
 6. Complete a Razorpay test checkout and confirm the signed webhook updates the
    payment record. Verify a bad webhook signature is rejected.
-7. Submit a pharmacy licence document from the profile page and approve it in
-   `/admin/`; verify the resulting pharmacy licence and its listings. Check
-   listings, users, roles, private document review and payment/ledger entries
-   from `/admin/`.
+7. Submit a pharmacy licence document from the profile page. Approve it and
+   the resulting pharmacy listings from the custom `/super-admin/` dashboard;
+   verify that a missing or expired licence blocks pharmacy sales.
 8. As an administrator, record the agreed delivery fee on a completed delivery
    task. Confirm it appears as the delivery partner's recorded earnings; no
    automatic payout is made.
 9. Register a Driver and a Laboratory Owner/Manager, verify each email OTP,
-   then confirm both profiles remain pending until an administrator approves
-   them. Approve a driver, request and accept a future trip, and confirm an
-   expired licence or overlapping trip is rejected.
+   then confirm both profiles remain pending until the Super Admin approves
+   their licences/accreditation. Approve a driver, request and accept a future
+   trip, and confirm an expired licence or overlapping trip is rejected.
 10. Approve a laboratory, add a soil/water/seed/crop test, book it as a farmer,
     move the sample through its statuses, upload a private PDF report and check
     that another farmer receives a forbidden response when requesting its URL.
-11. From the Super Admin dashboard, add a service area and invite an Area
-    Administrator by email. Accept the invitation, verify the admin sees only
-    their assigned area and selected capabilities, and try a direct URL for an
-    out-of-area user; it must return 404 without changing that user's account.
-    Review the audit log.
-    Area Administrators are not Django staff and cannot access `/admin/`.
+11. From the Super Admin dashboard, add a service area and either invite an
+    Area Administrator or review an OTP-verified application. Assign the
+    administrator to the intended areas and capabilities. Verify the admin
+    sees only their assigned area and try a direct URL for an out-of-area user;
+    it must return 404 without changing that user's account. Review decision
+    history and the audit log. Area Administrators are not Django staff.
 12. Sign in as an Area Administrator and confirm that email OTP is required.
-    Verify that a pending account cannot open marketplace or workflow actions,
-    a newly submitted listing is not public until approval, and rejection or
-    suspension without a reason is refused.
-13. Submit approved-role payout details and confirm only masked values are
+    Register a farmer in the admin's assigned area: verify email OTP, confirm
+    the farmer cannot sign in while pending, then approve from the Area Admin
+    dashboard and confirm farmer sign-in succeeds. Register another farmer in
+    an uncovered area and verify the request appears in the Super Admin
+    dashboard. Verify that pending accounts cannot open marketplace/workflow
+    actions and that rejection or suspension without a reason is refused.
+13. Submit a product, vehicle or document and verify it remains private until
+    the Super Admin approves it. Confirm the Area Administrator can inspect
+    items only in assigned areas but cannot approve licences, documents,
+    listings, videos, vehicles, tractors, equipment or lab tests.
+14. Submit approved-role payout details and confirm only masked values are
     displayed; inspect the database to verify account and UPI strings are not
     stored as plaintext. Do not enter Aadhaar details.
-14. As a delivery partner, start two simultaneous claims for the same task and
+15. As a delivery partner, start two simultaneous claims for the same task and
     confirm exactly one partner is assigned. Try to accept a second active
     task and confirm it remains open. Fill a lab's ten active slots and confirm
     an eleventh booking is rejected.
@@ -327,8 +390,17 @@ python manage.py test
 python manage.py check --deploy
 ```
 
+Focused approval checks:
+
+```bash
+DEBUG=True DATABASE_URL=sqlite:////tmp/innovatefarmeasy-approval.sqlite3 \
+  python manage.py test market.tests.ApprovalWorkflowTests
+```
+
 For an isolated local SQLite test run even when `.env` points to Neon, use
-`DEBUG=True DATABASE_URL= python manage.py test`.
+`DEBUG=True DATABASE_URL= EMAIL_HOST_USER=test@example.test python manage.py test`.
+The test email address enables notification paths without requiring SMTP
+credentials; test OTP emails are captured by Django's in-memory test backend.
 
 For the deploy check, use a production-like environment with a strong
 `SECRET_KEY`, `DEBUG=False`, a valid `DATABASE_URL`, and appropriate host and

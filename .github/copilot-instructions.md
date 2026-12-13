@@ -90,3 +90,57 @@ DEPLOYMENT
   RAZORPAY_WEBHOOK_SECRET
 - Write a README with exact steps for Neon migrations, admin creation, GitHub
   push, Vercel deployment and live testing
+
+## Current approval workflow (takes precedence over earlier workflow rules)
+
+Implement this approval workflow in InnovateFarmEasy360. Keep existing data
+and approved accounts.
+
+### Area Admin registration
+- Add a separate "Apply as Area Admin" page with email OTP and requested
+  districts/pincodes.
+- Send the request to the Super Admin dashboard. The applicant has no admin
+  rights and cannot log in until approved.
+- The Super Admin approves, rejects with a reason, and assigns the final areas.
+- Nobody can register as Super Admin.
+
+### User account approval
+- After OTP, route every other role's request to the Area Admin of the user's
+  district/pincode; if no Area Admin covers that area, send it to the Super
+  Admin.
+- Users can log in only after approval. Before then, login shows only Pending
+  or Rejected with the reason and a safe way to correct and resubmit details
+  and documents.
+
+### Licence, document and listing approval
+- Send all licences, documents, products, vehicles, tractors, equipment,
+  laboratory tests, videos and major edits to the Super Admin only.
+- Nothing is public or usable until the Super Admin approves it.
+- Area Admins can view items for their assigned areas but cannot approve them.
+- Driving, pharma sales and lab tests remain blocked until the related licence
+  is approved and unexpired.
+
+### Custom dashboards
+- Do not use Django's `/admin/` for this workflow.
+- Super Admin: pending Area Admin applications, documents, listings and
+  unassigned users; manage admins and areas; see all users, products, orders
+  and complaints.
+- Area Admin: pending users, plus users, products and orders from assigned
+  areas.
+- Both dashboards need counts, search, filters, pagination, detailed review
+  pages with full details/photos/documents, Approve, Reject (reason required),
+  Suspend and decision history.
+- Redirect administrators to their dashboards after login.
+
+### Notifications and security
+- Email and create an in-app notice for every new request and decision.
+- Enforce role, area, ownership and document permissions server-side.
+- Private documents open only through short-lived signed links.
+- Prevent self-approval, audit every decision and prevent concurrent duplicate
+  decisions.
+
+### Verification
+- Add migrations, Hindi and Gujarati translations, and tests for the full
+  approval flow, blocked login and blocked out-of-area access.
+- Run migrations, Django checks and tests; fix errors.
+- Document how to test with one Super Admin, one Area Admin and one farmer.

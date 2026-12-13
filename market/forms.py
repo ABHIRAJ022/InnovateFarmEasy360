@@ -138,6 +138,7 @@ FORM_FIELD_LABELS = {
     "bank_account_name": _("Account holder name"),
     "bank_account_number": _("Bank account number"),
     "upi_id": _("UPI ID"),
+    "current_password": _("Current password"),
     "kind": _("Document type"),
     "brand_name": _("Authorised brand"),
     "public_id": _("Uploaded file"),
@@ -173,11 +174,12 @@ class TranslatableFormMixin:
 ROLE_FIELDS = {
     User.Role.FARMER: ("farm_location", "land_area_acres", "main_crops"),
     User.Role.PHARMA: ("licence_number", "licence_expiry", "business_name"),
-    User.Role.COMPANY: ("business_name", "business_type", "authorised_person", "company_logo_url"),
+    User.Role.COMPANY: ("business_name", "business_type", "authorised_person", "company_logo_url", "gstin"),
     User.Role.SHOPKEEPER: ("business_name", "licence_number", "gstin"),
     User.Role.WORKER: ("skills", "daily_wage", "service_area", "is_available"),
     User.Role.DELIVERY: (
-        "delivery_vehicle_type", "delivery_vehicle_number", "service_area", "licence_number", "is_available",
+        "delivery_vehicle_type", "delivery_vehicle_number", "service_area", "licence_number",
+        "licence_expiry", "is_available",
     ),
     User.Role.VEHICLE: (
         "business_name", "vehicle_type", "vehicle_number", "vehicle_capacity_kg",
@@ -200,6 +202,38 @@ ROLE_FIELDS = {
         "business_name", "authorised_person", "gstin", "dealer_categories",
         "service_area", "company_logo_url",
     ),
+}
+
+ROLE_DOCUMENT_KINDS = {
+    User.Role.FARMER: (VerificationDocument.Kind.LAND_RECORD,),
+    User.Role.SHOPKEEPER: (VerificationDocument.Kind.SHOP_LICENCE, VerificationDocument.Kind.GST_CERTIFICATE),
+    User.Role.PHARMA: (VerificationDocument.Kind.PHARMACY_LICENCE,),
+    User.Role.COMPANY: (
+        VerificationDocument.Kind.BUSINESS_REGISTRATION,
+        VerificationDocument.Kind.GST_CERTIFICATE,
+        VerificationDocument.Kind.AUTHORISATION,
+    ),
+    User.Role.DELIVERY: (
+        VerificationDocument.Kind.DRIVING_LICENCE,
+        VerificationDocument.Kind.VEHICLE_RC,
+        VerificationDocument.Kind.VEHICLE_INSURANCE,
+    ),
+    User.Role.VEHICLE: (
+        VerificationDocument.Kind.VEHICLE_RC,
+        VerificationDocument.Kind.VEHICLE_INSURANCE,
+        VerificationDocument.Kind.VEHICLE_PUC,
+    ),
+    User.Role.DRIVER: (VerificationDocument.Kind.DRIVING_LICENCE,),
+    User.Role.LAB_OWNER: (VerificationDocument.Kind.ACCREDITATION,),
+    User.Role.TRACTOR_DEALER: (
+        VerificationDocument.Kind.DEALER_BRAND_AUTH,
+        VerificationDocument.Kind.GST_CERTIFICATE,
+    ),
+    User.Role.EQUIPMENT_DEALER: (
+        VerificationDocument.Kind.BUSINESS_REGISTRATION,
+        VerificationDocument.Kind.GST_CERTIFICATE,
+    ),
+    User.Role.WORKER: (),
 }
 
 
@@ -289,7 +323,7 @@ class RegistrationForm(TranslatableFormMixin, forms.Form):
                 del self.fields[field]
             else:
                 self.fields[field].required = field not in {
-                    "licence_number", "gstin", "company_logo_url", "vehicle_sale_price",
+                    "licence_number", "licence_expiry", "gstin", "company_logo_url", "vehicle_sale_price",
                 }
         if role == User.Role.TRACTOR_DEALER:
             self.fields["business_name"].label = _("Dealership name")
@@ -325,7 +359,7 @@ class RegistrationForm(TranslatableFormMixin, forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if self.role in {User.Role.DRIVER, User.Role.PHARMA} and cleaned.get("licence_expiry"):
+        if self.role in {User.Role.DRIVER, User.Role.PHARMA, User.Role.DELIVERY} and cleaned.get("licence_expiry"):
             if cleaned["licence_expiry"] < timezone.localdate():
                 self.add_error("licence_expiry", _("The licence must not be expired."))
         if self.role == User.Role.VEHICLE:
@@ -768,6 +802,12 @@ class ProfileForm(TranslatableFormMixin, forms.ModelForm):
             "district", "pincode", "state", "preferred_language", "profile_photo_url",
         }
         allowed = common_fields | set(ROLE_FIELDS.get(self.instance.role, ()))
+        if self.instance.role in {
+            User.Role.PHARMA,
+            User.Role.DELIVERY,
+            User.Role.DRIVER,
+        }:
+            allowed.discard("licence_expiry")
         for field in tuple(self.fields):
             if field not in allowed:
                 del self.fields[field]
@@ -776,6 +816,8 @@ class ProfileForm(TranslatableFormMixin, forms.ModelForm):
             self.fields["address"].label = _("Showroom address")
         elif self.instance.role == User.Role.EQUIPMENT_DEALER:
             self.fields["address"].label = _("Shop address")
+        if "licence_expiry" in self.fields:
+            self.fields["licence_expiry"].widget = forms.DateInput(attrs={"type": "date"})
 
     def clean_company_logo_url(self):
         logo_url = self.cleaned_data.get("company_logo_url", "").strip()
@@ -796,6 +838,7 @@ class ProfileForm(TranslatableFormMixin, forms.ModelForm):
 
 
 class PayoutDetailsForm(TranslatableFormMixin, forms.Form):
+    current_password = forms.CharField(widget=forms.PasswordInput)
     bank_account_name = forms.CharField(max_length=150, required=False)
     bank_account_number = forms.CharField(max_length=34, required=False, widget=forms.PasswordInput)
     ifsc_code = forms.CharField(max_length=11, required=False, min_length=11)
@@ -834,8 +877,13 @@ class PayoutDetailsForm(TranslatableFormMixin, forms.Form):
 
 
 class VerificationDocumentForm(TranslatableFormMixin, forms.Form):
-    kind = forms.ChoiceField(choices=VerificationDocument.Kind.choices)
+    kind = forms.ChoiceField(choices=())
     brand_name = forms.CharField(max_length=100, required=False)
+    vehicle = forms.ModelChoiceField(queryset=Vehicle.objects.none(), required=False)
+    expires_on = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
     public_id = forms.CharField(max_length=255, widget=forms.HiddenInput)
     resource_type = forms.ChoiceField(
         choices=[("image", _("Image")), ("raw", _("Document"))],
@@ -846,19 +894,53 @@ class VerificationDocumentForm(TranslatableFormMixin, forms.Form):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
-        if user and user.role == User.Role.TRACTOR_DEALER:
-            self.fields["kind"].choices = [
-                (VerificationDocument.Kind.DEALER_BRAND_AUTH, _("Brand authorisation certificate"))
-            ]
-        elif user and user.role == User.Role.EQUIPMENT_DEALER:
-            self.fields["kind"].choices = [
-                (VerificationDocument.Kind.BUSINESS, _("Equipment dealership document"))
-            ]
+        allowed_kinds = ROLE_DOCUMENT_KINDS.get(user.role, ()) if user else ()
+        if user and user.role in {User.Role.SHOPKEEPER, User.Role.TRACTOR_DEALER, User.Role.EQUIPMENT_DEALER} and not user.gstin:
+            allowed_kinds = tuple(
+                kind for kind in allowed_kinds
+                if kind != VerificationDocument.Kind.GST_CERTIFICATE
+            )
+        if user and user.role == User.Role.DELIVERY and not (
+            user.delivery_vehicle_type or user.delivery_vehicle_number
+        ):
+            allowed_kinds = tuple(
+                kind for kind in allowed_kinds
+                if kind not in {
+                    VerificationDocument.Kind.VEHICLE_RC,
+                    VerificationDocument.Kind.VEHICLE_INSURANCE,
+                }
+            )
+        labels = dict(VerificationDocument.Kind.choices)
+        self.fields["kind"].choices = [(kind, labels[kind]) for kind in allowed_kinds]
+        if user and user.role == User.Role.VEHICLE:
+            self.fields["vehicle"].queryset = Vehicle.objects.filter(owner=user).order_by("registration_number")
+            self.fields["vehicle"].required = True
+        else:
+            del self.fields["vehicle"]
         if not (user and user.role == User.Role.TRACTOR_DEALER):
             del self.fields["brand_name"]
 
     def clean(self):
         cleaned = super().clean()
+        kind = cleaned.get("kind")
+        expiry_required = {
+            VerificationDocument.Kind.PHARMACY_LICENCE,
+            VerificationDocument.Kind.DRIVING_LICENCE,
+            VerificationDocument.Kind.VEHICLE_INSURANCE,
+            VerificationDocument.Kind.VEHICLE_PUC,
+        }
+        expires_on = cleaned.get("expires_on")
+        if kind in expiry_required and not expires_on:
+            self.add_error("expires_on", _("Enter the document expiry date."))
+        elif expires_on and expires_on < timezone.localdate():
+            self.add_error("expires_on", _("This document must not be expired."))
+        if (
+            self.user
+            and self.user.role == User.Role.VEHICLE
+            and kind in ROLE_DOCUMENT_KINDS.get(User.Role.VEHICLE, ())
+            and not cleaned.get("vehicle")
+        ):
+            self.add_error("vehicle", _("Choose one of your vehicles."))
         if (
             self.user
             and self.user.role == User.Role.TRACTOR_DEALER

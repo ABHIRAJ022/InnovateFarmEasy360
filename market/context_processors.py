@@ -1,7 +1,8 @@
 from django.utils.translation import gettext_lazy as _
 
+from .forms import ROLE_DOCUMENT_KINDS
 from .models import User
-from .permissions import MARKETPLACE_BUYER_ROLES, has_role_access
+from .permissions import EARNING_ROLES, MARKETPLACE_BUYER_ROLES, has_role_access
 
 
 ROLE_NAVIGATION = (
@@ -26,6 +27,25 @@ def _permitted_navigation(user):
     ]
 
 
+def _account_navigation(user):
+    if not user.is_authenticated or user.account_status != User.AccountStatus.APPROVED:
+        return []
+    items = [
+        {"url_name": "account_profile", "label": _("Profile")},
+    ]
+    if ROLE_DOCUMENT_KINDS.get(user.role):
+        items.append({"url_name": "account_documents", "label": _("Documents")})
+    if user.role in EARNING_ROLES:
+        items.append({"url_name": "account_payout", "label": _("Payout details")})
+    items.extend(
+        [
+            {"url_name": "account_payments", "label": _("Payments and earnings")},
+            {"url_name": "account_security", "label": _("Security")},
+        ]
+    )
+    return items
+
+
 def notifications(request):
     unread_count = 0
     if request.user.is_authenticated:
@@ -33,4 +53,5 @@ def notifications(request):
     return {
         "unread_notifications": unread_count,
         "permitted_navigation": _permitted_navigation(request.user),
+        "account_navigation": _account_navigation(request.user),
     }

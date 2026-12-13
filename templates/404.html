@@ -1,26 +1,20 @@
-{% load i18n %}
+{% load i18n static %}
 <!doctype html>
 <html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#214d36">
+  <meta name="theme-color" content="#1B5E3A">
   <title>{% trans "Page not found · InnovateFarmEasy360" %}</title>
-  <style>
-    {% trans ":root { color-scheme: light; font-family: system-ui, sans-serif; color: #26332b; background: #f7f5eb; }
-    body { display: grid; min-height: 100vh; margin: 0; place-items: center; }
-    main { width: min(90vw, 36rem); padding: 2rem; border: 1px solid #dfe5da; border-radius: 1rem; background: #fffefa; text-align: center; }
-    h1 { color: #173b2a; }
-    a { display: inline-block; padding: .8rem 1rem; border-radius: .6rem; color: white; background: #214d36; font-weight: 700; text-decoration: none; }" %}
-  </style>
+  <link rel="stylesheet" href="{% static 'market/site.css' %}">
 </head>
-<body>
-  <main>
-    <p aria-hidden="true">🌾</p>
+<body class="error-layout">
+  <main class="error-page">
+    <p class="error-art" aria-hidden="true">🌾</p>
     <h1>{% trans "We couldn't find that page" %}</h1>
     <p>{% trans "The link may have changed, or the page may have moved." %}</p>
-    <a href="/">{% trans "Return home" %}</a>
+    <a class="button" href="/">{% trans "Return home" %}</a>
   </main>
 </body>
 </html>
