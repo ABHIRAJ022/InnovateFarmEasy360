@@ -1,25 +1,26 @@
+{% load i18n %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#214d36">
-  <title>Something went wrong · InnovateFarmEasy360</title>
+  <title>{% trans "Something went wrong · InnovateFarmEasy360" %}</title>
   <style>
-    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #26332b; background: #f7f5eb; }
+    {% trans ":root { color-scheme: light; font-family: system-ui, sans-serif; color: #26332b; background: #f7f5eb; }
     body { display: grid; min-height: 100vh; margin: 0; place-items: center; }
     main { width: min(90vw, 36rem); padding: 2rem; border: 1px solid #dfe5da; border-radius: 1rem; background: #fffefa; text-align: center; }
     h1 { color: #173b2a; }
-    a { display: inline-block; padding: .8rem 1rem; border-radius: .6rem; color: white; background: #214d36; font-weight: 700; text-decoration: none; }
+    a { display: inline-block; padding: .8rem 1rem; border-radius: .6rem; color: white; background: #214d36; font-weight: 700; text-decoration: none; }" %}
   </style>
 </head>
 <body>
   <main>
     <p aria-hidden="true">🌱</p>
-    <h1>We hit a temporary problem</h1>
-    <p>Your information is safe. Please try again in a moment.</p>
-    <a href="/">Return home</a>
+    <h1>{% trans "We hit a temporary problem" %}</h1>
+    <p>{% trans "Your information is safe. Please try again in a moment." %}</p>
+    <a href="/">{% trans "Return home" %}</a>
   </main>
 </body>
 </html>

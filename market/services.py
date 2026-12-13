@@ -1,7 +1,11 @@
 import hashlib
 import hmac
 import logging
+import re
 import secrets
+import base64
+from collections.abc import Callable
+from urllib.parse import urlsplit
 from smtplib import SMTPException
 from datetime import timedelta
 from decimal import Decimal
@@ -11,13 +15,16 @@ import cloudinary.api
 import cloudinary.exceptions
 import cloudinary.utils
 import razorpay
+from cryptography.fernet import Fernet
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.translation import gettext as _, gettext_noop as N_
+from django.utils.translation import override
 
 from .models import (
     Listing,
@@ -31,12 +38,14 @@ from .models import (
     Order,
     OTPChallenge,
     Payment,
+    PayoutDetails,
     SellerLedger,
     User,
     VerificationDocument,
     VehicleBooking,
     Vehicle,
 )
+from .permissions import MARKETPLACE_BUYER_ROLES
 
 logger = logging.getLogger(__name__)
 OTP_EXPIRY = timedelta(minutes=10)
@@ -44,26 +53,108 @@ OTP_COOLDOWN = timedelta(seconds=60)
 OTP_HOURLY_LIMIT = 5
 
 
+def _localized_notification(message):
+    patterns = (
+        (r"New order for (?P<listing>.+)\.", _("New order for %(listing)s.")),
+        (r"New trip request from (?P<requester>.+)\.", _("New trip request from %(requester)s.")),
+        (r"Driver trip request status: (?P<status>.+)\.", _("Driver trip request status: %(status)s.")),
+        (r"New laboratory booking for (?P<test>.+)\.", _("New laboratory booking for %(test)s.")),
+        (r"Cash payment recorded for laboratory booking #(?P<booking>\d+)\.", _("Cash payment recorded for laboratory booking #%(booking)s.")),
+        (r"Laboratory booking #(?P<booking>\d+): (?P<status>.+)\.", _("Laboratory booking #%(booking)s: %(status)s.")),
+        (r"The report for laboratory booking #(?P<booking>\d+) is ready\.", _("The report for laboratory booking #%(booking)s is ready.")),
+        (r"Laboratory booking #(?P<booking>\d+) was completed by the farmer\.", _("Laboratory booking #%(booking)s was completed by the farmer.")),
+        (r"Your account status was updated by the area administrator\.", _("Your account status was updated by the area administrator.")),
+        (r"Your (?P<document>.+) was (?P<action>\w+)d\.", _("Your %(document)s was %(action)s.")),
+        (r"Your listing '(?P<title>.+)' was (?P<action>\w+)d after review\.", _("Your listing '%(title)s' was %(action)s after review.")),
+        (r"Your (?P<kind>.+) listing was (?P<action>\w+)d after area review\.", _("Your %(kind)s listing was %(action)s after area review.")),
+        (r"Your vehicle listing was (?P<action>\w+)d\.", _("Your vehicle listing was %(action)s.")),
+        (r"Your (?P<role>.+) profile was (?P<action>\w+)d by an area administrator\.", _("Your %(role)s profile was %(action)s by an area administrator.")),
+        (r"Your complaint '(?P<subject>.+)' status is (?P<status>.+)\.", _("Your complaint '%(subject)s' status is %(status)s.")),
+        (r"New (?P<kind>.+) for (?P<listing>.+)\.", _("New %(kind)s for %(listing)s.")),
+        (r"Tractor request status: (?P<status>.+)\.", _("Tractor request status: %(status)s.")),
+        (r"New equipment (?P<kind>.+) request\.", _("New equipment %(kind)s request.")),
+        (r"Equipment order status: (?P<status>.+)\.", _("Equipment order status: %(status)s.")),
+        (r"Order #(?P<order>\d+) status: (?P<status>.+)\.", _("Order #%(order)s status: %(status)s.")),
+        (r"(?P<applicant>.+) applied for (?P<job>.+)\.", _("%(applicant)s applied for %(job)s.")),
+        (r"The positions for (?P<job>.+) have been filled\.", _("The positions for %(job)s have been filled.")),
+        (r"You were selected for (?P<job>.+)\.", _("You were selected for %(job)s.")),
+        (r"A farmer made an offer for (?P<requirement>.+)\.", _("A farmer made an offer for %(requirement)s.")),
+        (r"Your offer for (?P<requirement>.+) was accepted\.", _("Your offer for %(requirement)s was accepted.")),
+        (r"Bulk order #(?P<order>\d+) status: (?P<status>.+)\.", _("Bulk order #%(order)s status: %(status)s.")),
+        (r"A vehicle booking was requested for (?P<time>.+)\.", _("A vehicle booking was requested for %(time)s.")),
+        (r"Your vehicle booking was (?P<status>.+)\.", _("Your vehicle booking was %(status)s.")),
+        (r"You received a (?P<rating>\d+)-star review\.", _("You received a %(rating)s-star review.")),
+        (r"Payment received for laboratory booking #(?P<booking>\d+)\.", _("Payment received for laboratory booking #%(booking)s.")),
+    )
+    for pattern, template in patterns:
+        match = re.fullmatch(pattern, message)
+        if match:
+            values = match.groupdict()
+            if "action" in values:
+                values["action"] = {
+                    "approve": _("approved"),
+                    "verify": _("verified"),
+                    "reject": _("rejected"),
+                    "suspend": _("suspended"),
+                    "activate": _("restored"),
+                    "accept": _("accepted"),
+                    "complete": _("completed"),
+                }.get(values["action"], values["action"])
+            return template % values
+    if message == "A delivery partner accepted your order.":
+        return _("A delivery partner accepted your order.")
+    if message == "Your order has been delivered.":
+        return _("Your order has been delivered.")
+    return _(message)
+
+
 class ServiceError(Exception):
     pass
 
 
-def notify(user, message, url="/dashboard/"):
-    notification = Notification.objects.create(recipient=user, message=message, url=url)
-    if settings.EMAIL_HOST_USER:
-        try:
-            send_mail(
-                "InnovateFarmEasy360 notification",
-                message,
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
-            )
-        except (OSError, SMTPException):
-            logger.exception("Could not email notification to user %s", user.pk)
-    else:
-        logger.warning("Email notification skipped because EMAIL_HOST_USER is not configured.")
+def notify(user, message: str | Callable[[], str], url="/dashboard/"):
+    with override(user.preferred_language):
+        if callable(message):
+            message = message()
+        message = _localized_notification(str(message))
+        notification = Notification.objects.create(recipient=user, message=message, url=url)
+        if settings.EMAIL_HOST_USER:
+            try:
+                send_mail(
+                    _("InnovateFarmEasy360 notification"),
+                    message,
+                    settings.DEFAULT_FROM_EMAIL,
+                    [user.email],
+                    fail_silently=False,
+                )
+            except (OSError, SMTPException):
+                logger.exception("Could not email notification to user %s", user.pk)
+        else:
+            logger.warning("Email notification skipped because EMAIL_HOST_USER is not configured.")
     return notification
+
+
+def save_encrypted_payout_details(user, cleaned_data):
+    key_material = settings.PAYOUT_ENCRYPTION_KEY or settings.SECRET_KEY
+    cipher = Fernet(base64.urlsafe_b64encode(hashlib.sha256(key_material.encode()).digest()))
+    payout, _created = PayoutDetails.objects.get_or_create(user=user)
+    if cleaned_data.get("bank_account_number"):
+        bank_data = "\n".join(
+            [
+                cleaned_data["bank_account_name"].strip(),
+                cleaned_data["bank_account_number"].strip(),
+                cleaned_data["ifsc_code"].strip().upper(),
+            ]
+        )
+        payout.bank_details_encrypted = cipher.encrypt(bank_data.encode()).decode()
+        payout.bank_account_mask = f"****{cleaned_data['bank_account_number'][-4:]}"
+    if cleaned_data.get("upi_id"):
+        upi_id = cleaned_data["upi_id"].strip()
+        local, domain = upi_id.split("@", 1)
+        payout.upi_id_encrypted = cipher.encrypt(upi_id.encode()).decode()
+        payout.upi_id_mask = f"{local[:1]}{'*' * max(len(local) - 1, 2)}@{domain}"
+    payout.save()
+    return payout
 
 
 def issue_otp(email, purpose, ip_address):
@@ -72,16 +163,16 @@ def issue_otp(email, purpose, ip_address):
     hour_ago = now - timedelta(hours=1)
     sent = OTPChallenge.objects.filter(created_at__gte=hour_ago)
     if sent.filter(email__iexact=email).count() >= OTP_HOURLY_LIMIT:
-        raise ServiceError("Too many codes requested for this email. Try again later.")
+        raise ServiceError(_("Too many codes requested for this email. Try again later."))
     if ip_address and sent.filter(ip_address=ip_address).count() >= OTP_HOURLY_LIMIT * 3:
-        raise ServiceError("Too many codes requested from this network. Try again later.")
+        raise ServiceError(_("Too many codes requested from this network. Try again later."))
     recent = (
         OTPChallenge.objects.filter(email__iexact=email, purpose=purpose, created_at__gte=now - OTP_COOLDOWN)
         .order_by("-created_at")
         .first()
     )
     if recent:
-        raise ServiceError("Please wait 60 seconds before requesting another code.")
+        raise ServiceError(_("Please wait 60 seconds before requesting another code."))
     code = f"{secrets.randbelow(1_000_000):06d}"
     challenge = OTPChallenge.objects.create(
         email=email,
@@ -91,17 +182,21 @@ def issue_otp(email, purpose, ip_address):
         expires_at=now + OTP_EXPIRY,
     )
     try:
-        send_mail(
-            "Your InnovateFarmEasy360 verification code",
-            f"Your verification code is {code}. It expires in 10 minutes and can be used once.",
-            settings.DEFAULT_FROM_EMAIL,
-            [email],
-            fail_silently=False,
-        )
+        recipient = User.objects.filter(email__iexact=email).only("preferred_language").first()
+        language = recipient.preferred_language if recipient else "en"
+        with override(language):
+            send_mail(
+                _("Your InnovateFarmEasy360 verification code"),
+                _("Your verification code is %(code)s. It expires in 10 minutes and can be used once.")
+                % {"code": code},
+                settings.DEFAULT_FROM_EMAIL,
+                [email],
+                fail_silently=False,
+            )
     except (OSError, SMTPException) as error:
         challenge.delete()
         logger.exception("Could not send OTP email")
-        raise ServiceError("We could not send the email. Check the email configuration and try again.") from error
+        raise ServiceError(_("We could not send the email. Check the email configuration and try again.")) from error
     return challenge
 
 
@@ -145,26 +240,42 @@ def otp_failure_status(email, purpose):
 
 
 def create_order(*, listing_id, buyer, quantity, payment_method):
+    if buyer.role not in MARKETPLACE_BUYER_ROLES:
+        raise ValidationError(_("This account role cannot place marketplace orders."))
     quantity = Order._meta.get_field("quantity").clean(quantity, None)
     if quantity <= 0:
-        raise ValidationError("Quantity must be greater than zero.")
+        raise ValidationError(_("Quantity must be greater than zero."))
     payment_method = Order._meta.get_field("payment_method").clean(payment_method, None)
     with transaction.atomic():
         listing = (
             Listing.objects.select_for_update()
-            .filter(pk=listing_id, active=True)
+            .filter(
+                pk=listing_id,
+                active=True,
+                status=Listing.Status.APPROVED,
+                seller__account_status=User.AccountStatus.APPROVED,
+            )
             .exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False)
+            .exclude(
+                Q(seller__role=User.Role.PHARMA)
+                & (
+                    Q(seller__licence_expiry__isnull=True)
+                    | Q(seller__licence_expiry__lt=timezone.localdate())
+                )
+            )
             .first()
         )
         if not listing:
-            raise ValidationError("This listing is no longer available.")
+            raise ValidationError(_("This listing is no longer available."))
+        if buyer.role == User.Role.COMPANY and listing.seller.role != User.Role.FARMER:
+            raise ValidationError(_("Companies can place marketplace orders for farmer produce."))
         if listing.seller_id == buyer.pk:
-            raise ValidationError("You cannot purchase your own listing.")
+            raise ValidationError(_("You cannot purchase your own listing."))
         changed = Listing.objects.filter(pk=listing.pk, active=True, quantity__gte=quantity).update(
             quantity=F("quantity") - quantity
         )
         if changed != 1:
-            raise ValidationError("There is not enough stock for that quantity.")
+            raise ValidationError(_("There is not enough stock for that quantity."))
         total = Order._meta.get_field("total").clean(
             (listing.price * quantity).quantize(Decimal("0.01")),
             None,
@@ -178,7 +289,7 @@ def create_order(*, listing_id, buyer, quantity, payment_method):
             payment_method=payment_method,
         )
         SellerLedger.objects.create(order=order, seller=listing.seller, amount_owed=total)
-        notify(listing.seller, f"New order for {listing.title}.", "/dashboard/")
+        notify(listing.seller, lambda: f"New order for {listing.title}.", "/dashboard/")
         return order
 
 
@@ -195,7 +306,7 @@ def rollback_unpaid_order(order):
 
 def create_razorpay_order(order):
     if not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET:
-        raise ServiceError("Razorpay is not configured. Choose cash on delivery or contact the site administrator.")
+        raise ServiceError(_("Razorpay is not configured. Choose cash on delivery or contact the site administrator."))
     client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
     amount = int(order.total * 100)
     response = client.order.create(
@@ -216,9 +327,9 @@ def create_razorpay_order(order):
 
 def verify_razorpay_payment(payment, razorpay_order_id, razorpay_payment_id, signature):
     if not settings.RAZORPAY_KEY_SECRET:
-        raise ServiceError("Razorpay payment verification is not configured.")
+        raise ServiceError(_("Razorpay payment verification is not configured."))
     if payment.gateway_order_id != razorpay_order_id:
-        raise ValidationError("The payment does not match this order.")
+        raise ValidationError(_("The payment does not match this order."))
     client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
     try:
         client.utility.verify_payment_signature(
@@ -229,7 +340,7 @@ def verify_razorpay_payment(payment, razorpay_order_id, razorpay_payment_id, sig
             }
         )
     except razorpay.errors.SignatureVerificationError as error:
-        raise ValidationError("Payment signature verification failed.") from error
+        raise ValidationError(_("Payment signature verification failed.")) from error
     with transaction.atomic():
         locked = Payment.objects.select_for_update().get(pk=payment.pk)
         if locked.status == Payment.Status.PAID:
@@ -265,7 +376,7 @@ def process_razorpay_webhook(payload):
         payment = Payment.objects.filter(gateway_order_id=entity.get("order_id")).first()
         lab_payment = LabPayment.objects.filter(gateway_order_id=entity.get("order_id")).first()
     if not event_id or not (payment or lab_payment):
-        raise ValidationError("Webhook is missing its event or matching payment identifier.")
+        raise ValidationError(_("Webhook is missing its event or matching payment identifier."))
     if lab_payment and not payment:
         with transaction.atomic():
             lab_payment = LabPayment.objects.select_for_update().select_related("booking").get(pk=lab_payment.pk)
@@ -274,7 +385,7 @@ def process_razorpay_webhook(payload):
             lab_payment.event_id = event_id
             if event_type == "payment.captured":
                 if entity.get("amount") != int(lab_payment.amount * 100):
-                    raise ValidationError("Captured amount does not match the recorded lab booking amount.")
+                    raise ValidationError(_("Captured amount does not match the recorded lab booking amount."))
                 lab_payment.status = Payment.Status.PAID
                 lab_payment.gateway_payment_id = payment_id
             elif event_type == "payment.failed":
@@ -294,7 +405,7 @@ def process_razorpay_webhook(payload):
         if event_type == "payment.captured":
             expected_amount = int(payment.amount * 100)
             if entity.get("amount") != expected_amount:
-                raise ValidationError("Captured amount does not match the recorded order amount.")
+                raise ValidationError(_("Captured amount does not match the recorded order amount."))
             payment.status = Payment.Status.PAID
             payment.gateway_payment_id = payment_id
         elif event_type == "payment.failed":
@@ -309,9 +420,13 @@ def process_razorpay_webhook(payload):
 def approve_vehicle_booking(booking):
     with transaction.atomic():
         booking = VehicleBooking.objects.select_for_update().get(pk=booking.pk)
-        Vehicle.objects.select_for_update().get(pk=booking.vehicle_id)
+        vehicle = Vehicle.objects.select_for_update().get(pk=booking.vehicle_id)
         if booking.status != VehicleBooking.Status.REQUESTED:
-            raise ValidationError("This booking has already been processed.")
+            raise ValidationError(_("This booking has already been processed."))
+        if booking.expires_at <= timezone.now():
+            raise ValidationError(_("This booking request has expired."))
+        if not vehicle.documents_valid:
+            raise ValidationError(_("Current insurance and PUC are required to accept bookings."))
         existing = VehicleBooking.objects.filter(
             vehicle=booking.vehicle,
             status=VehicleBooking.Status.APPROVED,
@@ -321,42 +436,44 @@ def approve_vehicle_booking(booking):
         for current in existing:
             current_end = current.pickup_at + timedelta(hours=float(current.duration_hours))
             if start < current_end and current.pickup_at < end:
-                raise ValidationError("This vehicle is already booked during that time.")
+                raise ValidationError(_("This vehicle is already booked during that time."))
         booking.status = VehicleBooking.Status.APPROVED
         booking.save(update_fields=["status"])
         return booking
 
 
-def create_upload_signature():
+def create_upload_signature(user):
     if not settings.CLOUDINARY_URL:
-        raise ServiceError("Cloudinary is not configured.")
+        raise ServiceError(_("Cloudinary is not configured."))
     if not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError("Configure a restricted Cloudinary upload preset before uploading media.")
+        raise ServiceError(_("Configure a restricted Cloudinary upload preset before uploading media."))
     timestamp = int(timezone.now().timestamp())
+    folder = f"innovatefarm/{user.pk}/dealer-media"
     params = {
         "timestamp": timestamp,
-        "folder": "innovatefarm",
+        "folder": folder,
         "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
         "allowed_formats": "jpg,jpeg,png,webp,mp4,webm",
     }
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
-        raise ServiceError("Cloudinary credentials are incomplete.")
+        raise ServiceError(_("Cloudinary credentials are incomplete."))
     signature = cloudinary.utils.api_sign_request(params, config.api_secret)
     return {
         **params,
         "signature": signature,
         "api_key": config.api_key,
         "cloud_name": config.cloud_name,
+        "folder": folder,
     }
 
 
 def create_document_upload_signature(user):
     if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError("Configure Cloudinary and a restricted upload preset before submitting documents.")
+        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before submitting documents."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
-        raise ServiceError("Cloudinary credentials are incomplete.")
+        raise ServiceError(_("Cloudinary credentials are incomplete."))
     timestamp = int(timezone.now().timestamp())
     params = {
         "timestamp": timestamp,
@@ -375,12 +492,12 @@ def create_document_upload_signature(user):
 
 def create_registration_upload_signature(nonce):
     if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError("Configure Cloudinary and a restricted upload preset before uploading documents.")
+        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before uploading documents."))
     if not nonce or len(nonce) < 32 or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in nonce):
-        raise ValidationError("Registration upload session is invalid. Reload the page and try again.")
+        raise ValidationError(_("Registration upload session is invalid. Reload the page and try again."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
-        raise ServiceError("Cloudinary credentials are incomplete.")
+        raise ServiceError(_("Cloudinary credentials are incomplete."))
     timestamp = int(timezone.now().timestamp())
     params = {
         "timestamp": timestamp,
@@ -397,13 +514,79 @@ def create_registration_upload_signature(nonce):
     }
 
 
+def _create_profile_photo_signature(folder):
+    if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
+        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before uploading a profile photo."))
+    config = cloudinary.config()
+    if not config.api_key or not config.api_secret or not config.cloud_name:
+        raise ServiceError(_("Cloudinary credentials are incomplete."))
+    timestamp = int(timezone.now().timestamp())
+    params = {
+        "timestamp": timestamp,
+        "folder": folder,
+        "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
+        "allowed_formats": "jpg,jpeg,png,webp",
+    }
+    return {
+        **params,
+        "signature": cloudinary.utils.api_sign_request(params, config.api_secret),
+        "api_key": config.api_key,
+        "cloud_name": config.cloud_name,
+    }
+
+
+def create_registration_profile_photo_signature(nonce):
+    if not nonce or len(nonce) < 32 or any(
+        char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in nonce
+    ):
+        raise ValidationError(_("Registration upload session is invalid. Reload the page and try again."))
+    return _create_profile_photo_signature(f"innovatefarmeasy360/registrations/{nonce}/profile")
+
+
+def create_profile_photo_signature(user):
+    return _create_profile_photo_signature(f"innovatefarm/{user.pk}/profile-photo")
+
+
+def validate_profile_photo_url(url, expected_folder):
+    parsed = urlsplit(url)
+    config = cloudinary.config()
+    if (
+        parsed.scheme != "https"
+        or not config.cloud_name
+        or parsed.hostname != "res.cloudinary.com"
+        or not parsed.path.startswith(f"/{config.cloud_name}/image/upload/")
+    ):
+        raise ValidationError(_("Choose a profile photo uploaded to your Cloudinary account."))
+    path = parsed.path.split("/image/upload/", 1)[1]
+    segments = path.split("/")
+    if segments and segments[0].startswith("v") and segments[0][1:].isdigit():
+        segments.pop(0)
+    if not segments or ".." in segments:
+        raise ValidationError(_("The uploaded profile photo is not valid."))
+    filename = segments.pop()
+    public_id = "/".join([*segments, filename.rsplit(".", 1)[0]])
+    if not public_id.startswith(f"{expected_folder}/"):
+        raise ValidationError(_("The uploaded profile photo is not valid for this account."))
+    try:
+        asset = cloudinary.api.resource(public_id, resource_type="image", type="upload")
+    except cloudinary.exceptions.Error as error:
+        raise ValidationError(_("The uploaded profile photo could not be verified.")) from error
+    if (
+        asset.get("bytes", 0) > 5 * 1024 * 1024
+        or asset.get("format", "").lower() not in {"jpg", "jpeg", "png", "webp"}
+        or asset.get("secure_url") != url
+    ):
+        raise ValidationError(_("Choose an unmodified JPEG, PNG or WebP profile photo under 5 MB."))
+    return asset["secure_url"]
+
+
 def validate_private_upload(public_id, expected_folder, file_format, allowed_formats):
     if (
         not public_id.startswith(f"{expected_folder}/")
         or ".." in public_id.split("/")
         or file_format.lower() not in allowed_formats
     ):
-        raise ValidationError("The uploaded private file is not valid for this submission.")
+        raise ValidationError(_("The uploaded private file is not valid for this submission."))
     try:
         asset = cloudinary.api.resource(public_id, resource_type="raw", type="authenticated")
     except cloudinary.exceptions.Error:
@@ -411,25 +594,25 @@ def validate_private_upload(public_id, expected_folder, file_format, allowed_for
             asset = cloudinary.api.resource(public_id, resource_type="image", type="authenticated")
         except cloudinary.exceptions.Error as error:
             logger.exception("Could not verify private Cloudinary upload")
-            raise ServiceError("We could not verify the uploaded file. Please upload it again.") from error
+            raise ServiceError(_("We could not verify the uploaded file. Please upload it again.")) from error
     if (
         asset.get("public_id") != public_id
         or asset.get("type") != "authenticated"
         or asset.get("bytes", 0) > 10 * 1024 * 1024
         or asset.get("format", "").lower() not in allowed_formats
     ):
-        raise ValidationError("The uploaded file exceeds the supported type or 10 MB size limit.")
+        raise ValidationError(_("The uploaded file exceeds the supported type or 10 MB size limit."))
     return asset
 
 
 def create_lab_report_upload_signature(user, booking):
     if booking.lab.user_id != user.pk:
-        raise ValidationError("Only the laboratory for this booking can upload its report.")
+        raise ValidationError(_("Only the laboratory for this booking can upload its report."))
     if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError("Configure Cloudinary and a restricted upload preset before uploading reports.")
+        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before uploading reports."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
-        raise ServiceError("Cloudinary credentials are incomplete.")
+        raise ServiceError(_("Cloudinary credentials are incomplete."))
     timestamp = int(timezone.now().timestamp())
     folder = f"innovatefarmeasy360/lab-reports/{booking.lab_id}/{booking.pk}"
     params = {
@@ -450,7 +633,7 @@ def create_lab_report_upload_signature(user, booking):
 
 def create_lab_razorpay_order(booking):
     if not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET:
-        raise ServiceError("Razorpay is not configured. Choose cash or contact the laboratory.")
+        raise ServiceError(_("Razorpay is not configured. Choose cash or contact the laboratory."))
     client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
     result = client.order.create(
         {
@@ -470,9 +653,9 @@ def create_lab_razorpay_order(booking):
 
 def verify_lab_razorpay_payment(payment, order_id, payment_id, signature):
     if not settings.RAZORPAY_KEY_SECRET:
-        raise ServiceError("Razorpay payment verification is not configured.")
+        raise ServiceError(_("Razorpay payment verification is not configured."))
     if payment.gateway_order_id != order_id:
-        raise ValidationError("The payment does not match this laboratory booking.")
+        raise ValidationError(_("The payment does not match this laboratory booking."))
     client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
     try:
         client.utility.verify_payment_signature(
@@ -483,7 +666,7 @@ def verify_lab_razorpay_payment(payment, order_id, payment_id, signature):
             }
         )
     except razorpay.errors.SignatureVerificationError as error:
-        raise ValidationError("Payment signature verification failed.") from error
+        raise ValidationError(_("Payment signature verification failed.")) from error
     with transaction.atomic():
         locked = LabPayment.objects.select_for_update().select_related("booking").get(pk=payment.pk)
         if locked.status != Payment.Status.PAID:
@@ -500,24 +683,22 @@ def transition_driver_trip(trip, action, actor):
         profile = DriverProfile.objects.select_for_update().get(pk=trip.driver_id)
         locked = DriverTrip.objects.select_for_update().select_related("requester", "vehicle").get(pk=trip.pk)
         if actor.pk != profile.user_id:
-            raise ValidationError("Only the assigned driver can update this trip.")
+            raise ValidationError(_("Only the assigned driver can update this trip."))
         if action == "accept":
             if not profile.approved or not profile.is_available:
-                raise ValidationError("Your driver profile must be approved and available.")
+                raise ValidationError(_("Your driver profile must be approved and available."))
             if profile.licence_expiry < timezone.localdate():
-                raise ValidationError("Your driving licence has expired and cannot be used to accept trips.")
+                raise ValidationError(_("Your driving licence has expired and cannot be used to accept trips."))
+            if locked.expires_at <= timezone.now():
+                raise ValidationError(_("This trip request has expired."))
             if locked.status != DriverTrip.Status.REQUESTED:
-                raise ValidationError("This trip request has already been processed.")
-            start = locked.pickup_at
-            end = start + timedelta(hours=float(locked.duration_hours))
+                raise ValidationError(_("This trip request has already been processed."))
             active = DriverTrip.objects.filter(
                 driver=profile,
                 status__in=[DriverTrip.Status.ACCEPTED, DriverTrip.Status.IN_PROGRESS],
             ).exclude(pk=locked.pk)
-            for other in active:
-                other_end = other.pickup_at + timedelta(hours=float(other.duration_hours))
-                if start < other_end and other.pickup_at < end:
-                    raise ValidationError("This trip overlaps another accepted trip.")
+            if active.exists():
+                raise ValidationError(_("This trip overlaps another accepted trip; the driver already has an active trip."))
             locked.status = DriverTrip.Status.ACCEPTED
         elif action == "reject" and locked.status == DriverTrip.Status.REQUESTED:
             locked.status = DriverTrip.Status.REJECTED
@@ -526,11 +707,13 @@ def transition_driver_trip(trip, action, actor):
         elif action == "complete" and locked.status == DriverTrip.Status.IN_PROGRESS:
             locked.status = DriverTrip.Status.COMPLETED
         else:
-            raise ValidationError("This trip status cannot be changed that way.")
+            raise ValidationError(_("This trip status cannot be changed that way."))
         locked.save(update_fields=["status", "updated_at"])
         return locked
 
-def validate_verification_asset(user, kind, public_id, resource_type, file_format):
+def validate_verification_asset(
+    user, kind, public_id, resource_type, file_format, brand_name=""
+):
     folder = f"innovatefarm/verification/{user.pk}/"
     if (
         not public_id.startswith(folder)
@@ -539,7 +722,7 @@ def validate_verification_asset(user, kind, public_id, resource_type, file_forma
         or resource_type not in {"image", "raw"}
         or file_format.lower() not in {"pdf", "jpg", "jpeg", "png", "webp"}
     ):
-        raise ValidationError("The uploaded document is not a supported file for this account.")
+        raise ValidationError(_("The uploaded document is not a supported file for this account."))
     try:
         asset = cloudinary.api.resource(
             public_id,
@@ -548,17 +731,31 @@ def validate_verification_asset(user, kind, public_id, resource_type, file_forma
         )
     except cloudinary.exceptions.Error as error:
         logger.exception("Could not verify uploaded document in Cloudinary")
-        raise ServiceError("We could not verify the uploaded file. Please upload it again.") from error
+        raise ServiceError(_("We could not verify the uploaded file. Please upload it again.")) from error
     if (
         asset.get("public_id") != public_id
         or asset.get("type") != "authenticated"
         or asset.get("bytes", 0) > 10 * 1024 * 1024
         or asset.get("format", "").lower() not in {"pdf", "jpg", "jpeg", "png", "webp"}
     ):
-        raise ValidationError("The uploaded document exceeds allowed type or size limits.")
+        raise ValidationError(_("The uploaded document exceeds allowed type or size limits."))
+    if kind == VerificationDocument.Kind.DEALER_BRAND_AUTH:
+        authorised_brands = {
+            brand.strip().casefold()
+            for brand in user.dealer_brands.split(",")
+            if brand.strip()
+        }
+        if (
+            user.role != User.Role.TRACTOR_DEALER
+            or brand_name.strip().casefold() not in authorised_brands
+        ):
+            raise ValidationError(_("Choose one of the tractor brands on your dealer profile."))
+    elif brand_name:
+        raise ValidationError(_("Only a brand authorisation document can name a brand."))
     return VerificationDocument.objects.create(
         user=user,
         kind=kind,
+        brand_name=brand_name.strip(),
         public_id=public_id,
         resource_type=resource_type,
         file_format=asset["format"].lower(),

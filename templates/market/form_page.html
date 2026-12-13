@@ -1,9 +1,10 @@
 {% extends "market/base.html" %}
+{% load i18n %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <section class="form-panel form-panel-wide">
-  <a class="back-link" href="{% url 'dashboard' %}">← Dashboard</a>
-  <span class="eyebrow">InnovateFarmEasy360 workspace</span>
+  <a class="back-link" href="{% url 'dashboard' %}">{% trans "← Dashboard" %}</a>
+  <span class="eyebrow">{% trans "InnovateFarmEasy360 workspace" %}</span>
   <h1>{{ title }}</h1>
   <form method="post" class="stack-form" id="workspace-form">
     {% csrf_token %}
@@ -18,14 +19,14 @@
     {% endfor %}
     {% if title == "Create a listing" or title == "Update listing and stock" %}
       <div class="field upload-field">
-        <label for="media-upload">Upload a listing photo or short video</label>
+        <label for="media-upload">{% trans "Upload a listing photo or short video" %}</label>
         <input id="media-upload" data-listing-media-file type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
-        <small>JPEG, PNG, WebP, MP4 or WebM, up to 10 MB. Uploads go directly to Cloudinary.</small>
-        <button class="button button-outline button-small" data-cloudinary-listing-upload data-signature-url="{% url 'cloudinary_signature' %}" type="button">Upload selected media</button>
+        <small>{% trans "JPEG, PNG, WebP, MP4 or WebM, up to 10 MB. Uploads go directly to Cloudinary." %}</small>
+        <button class="button button-outline button-small" data-cloudinary-listing-upload data-signature-url="{% url 'cloudinary_signature' %}" type="button">{% trans "Upload selected media" %}</button>
         <span data-upload-status role="status" aria-live="polite"></span>
       </div>
     {% endif %}
-    <button class="button" type="submit">Save</button>
+    <button class="button" type="submit">{% trans "Save" %}</button>
   </form>
 </section>
 {% endblock %}

@@ -1,0 +1,31 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% load static %}
+{% block title %}{% blocktrans with order_id=order.id %}Invoice for order #{{ order_id }}{% endblocktrans %}{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide">
+  <div class="section-heading">
+    <div><span class="eyebrow">{% trans "InnovateFarmEasy360" %}</span><h1>{% trans "Order invoice #" %}{{ order.id }}</h1></div>
+    <img src="{% static 'market/favicon.svg' %}" width="48" height="48" alt="{% trans "InnovateFarmEasy360" %}">
+  </div>
+  {% if order.seller.role == "company" and order.seller.company_logo_url %}
+    <p><img src="{{ order.seller.company_logo_url }}" alt="{% blocktrans with name=order.seller.business_name %}{{ name }} logo{% endblocktrans %}" width="120" loading="lazy"></p>
+  {% endif %}
+  <p>{% trans "Status:" %} <strong>{{ order.get_status_display }}</strong> {% trans "· Issued" %} {{ order.created_at|date:"d/m/Y" }}</p>
+  <div class="mini-list">
+    <div><strong>{% trans "Product" %}</strong><span>{{ order.listing.title }}</span></div>
+    <div><strong>{% trans "Seller" %}</strong><span>{{ order.seller.business_name|default:order.seller.get_full_name|default:order.seller.email }}</span></div>
+    <div><strong>{% trans "Buyer" %}</strong><span>{{ order.buyer.get_full_name|default:order.buyer.email }}</span></div>
+    <div><strong>{% trans "Quantity" %}</strong><span>{{ order.quantity }} {{ order.listing.unit }}</span></div>
+    <div><strong>{% trans "Unit price" %}</strong><span>₹{{ order.listing.price }}</span></div>
+    <div><strong>{% trans "Total" %}</strong><span>₹{{ order.total }}</span></div>
+    <div><strong>{% trans "Payment" %}</strong><span>{{ order.get_payment_method_display }} · {% for payment in order.payments.all %}{{ payment.get_status_display }}{% empty %}{{ order.get_status_display }}{% endfor %}</span></div>
+  </div>
+  {% if order.status != "placed" and order.status != "cancelled" %}
+    <p>{% trans "Seller contact:" %} {{ order.seller.phone }} {% trans "· Buyer contact:" %} {{ order.buyer.phone }}</p>
+  {% else %}
+    <p>{% trans "Contact details become available to the buyer and seller after order acceptance." %}</p>
+  {% endif %}
+  <button class="button button-outline" type="button" onclick="window.print()">{% trans "Print invoice" %}</button>
+</section>
+{% endblock %}

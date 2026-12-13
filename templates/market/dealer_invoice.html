@@ -1,0 +1,22 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Dealer order record" %}{% endblock %}
+{% block content %}
+<article class="form-panel form-panel-wide invoice-panel">
+  <header class="invoice-header">
+    <div><span class="brand-mark" aria-hidden="true">🌱</span><strong>{% trans "InnovateFarmEasy360" %}</strong></div>
+    {% if dealer.company_logo_url %}<img class="dealer-logo" src="{{ dealer.company_logo_url }}" alt="{% blocktrans with name=dealer.business_name %}{{ name }} logo{% endblocktrans %}">{% endif %}
+  </header>
+  <span class="eyebrow">{% if kind == "tractor" %}{% trans "Tractor booking record" %}{% else %}{% trans "Equipment order record" %}{% endif %}</span>
+  <h1>{{ dealer.business_name }}</h1>
+  <p>{% trans "Record" %} #{{ record.id }} · {{ record.created_at|date:"d/m/Y" }}</p>
+  {% if kind == "tractor" %}
+    <dl class="invoice-details"><dt>{% trans "Tractor" %}</dt><dd>{{ record.listing.brand }} {{ record.listing.model_name }} · {{ record.listing.horsepower }} {% trans "HP ·" %} {{ record.listing.year }}</dd><dt>{% trans "Status" %}</dt><dd>{{ record.get_status_display }}</dd><dt>{% trans "Quoted price" %}</dt><dd>₹{{ record.quoted_price }}</dd><dt>{% trans "Booking deposit" %}</dt><dd>₹{{ record.booking_deposit }} · {% if record.deposit_received %}{% trans "Received" %}{% else %}{% trans "Not yet recorded as received" %}{% endif %}</dd><dt>{% trans "Farmer" %}</dt><dd>{{ record.farmer.get_full_name|default:record.farmer.email }} · {{ record.farmer.phone }}</dd><dt>{% trans "Dealer" %}</dt><dd>{{ dealer.authorised_person }} · {{ dealer.phone }}</dd></dl>
+    <p class="fine-print">{% trans "This is a booking/sale record, not a tax invoice or proof of full payment. Tractor purchases are not charged online." %}</p>
+  {% else %}
+    <dl class="invoice-details"><dt>{% trans "Equipment" %}</dt><dd>{{ record.listing.get_category_display }} · {{ record.listing.brand }} {{ record.listing.model_name }}</dd><dt>{% trans "Order status" %}</dt><dd>{{ record.get_status_display }}</dd><dt>{% trans "Quantity" %}</dt><dd>{{ record.quantity }}</dd><dt>{% trans "Unit price" %}</dt><dd>₹{{ record.unit_price }}</dd><dt>{% trans "Total" %}</dt><dd>₹{{ record.total }}</dd>{% if record.listing.listing_type == "rent" %}<dt>{% trans "Rental period" %}</dt><dd>{{ record.rental_start }} – {{ record.rental_end }}</dd><dt>{% trans "Refundable deposit" %}</dt><dd>₹{{ record.deposit_total }}</dd>{% endif %}<dt>{% trans "Buyer" %}</dt><dd>{{ record.buyer.get_full_name|default:record.buyer.email }} · {{ record.buyer.phone }}</dd><dt>{% trans "Dealer" %}</dt><dd>{{ dealer.authorised_person }} · {{ dealer.phone }}</dd></dl>
+    <p class="fine-print">{% trans "This order record confirms the dealer's accepted order details. It is not proof of payment." %}</p>
+  {% endif %}
+  <button class="button button-outline" type="button" onclick="window.print()">{% trans "Print record" %}</button>
+</article>
+{% endblock %}

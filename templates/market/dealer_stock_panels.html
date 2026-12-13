@@ -1,0 +1,33 @@
+{% load i18n %}
+{% if user.role == "tractor_dealer" %}
+<section class="dashboard-section">
+  <h2>{% trans "Manage tractor stock" %}</h2>
+  <div class="mini-list">
+    {% for listing in tractor_listings %}
+      <form method="post" action="{% url 'dealer_stock_update' 'tractor' listing.id %}" class="inline-stock-form">
+        {% csrf_token %}
+        <strong>{{ listing.brand }} {{ listing.model_name }} · {{ listing.get_status_display }}</strong>
+        <label for="tractor-stock-{{ listing.id }}">{% trans "Available stock" %}</label>
+        <input id="tractor-stock-{{ listing.id }}" name="stock" type="number" min="0" max="32767" value="{{ listing.stock }}" required>
+        <button class="button button-small" type="submit">{% trans "Update stock" %}</button>
+      </form>
+    {% empty %}<p class="empty-state">{% trans "Submit a tractor listing before managing stock." %}</p>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if user.role == "equipment_dealer" %}
+<section class="dashboard-section">
+  <h2>{% trans "Manage equipment stock" %}</h2>
+  <div class="mini-list">
+    {% for listing in equipment_listings %}
+      <form method="post" action="{% url 'dealer_stock_update' 'equipment' listing.id %}" class="inline-stock-form">
+        {% csrf_token %}
+        <strong>{{ listing.brand }} {{ listing.model_name }} · {{ listing.get_status_display }}</strong>
+        <label for="equipment-stock-{{ listing.id }}">{% trans "Available quantity" %}</label>
+        <input id="equipment-stock-{{ listing.id }}" name="stock" type="number" min="0" max="32767" value="{{ listing.stock }}" required>
+        <button class="button button-small" type="submit">{% trans "Update stock" %}</button>
+      </form>
+    {% empty %}<p class="empty-state">{% trans "Submit an equipment listing before managing stock." %}</p>{% endfor %}
+  </div>
+</section>
+{% endif %}

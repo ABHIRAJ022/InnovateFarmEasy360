@@ -1,0 +1,28 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Equipment and tools" %}{% endblock %}
+{% block content %}
+<section class="page-intro"><span class="eyebrow">{% trans "Approved equipment dealers" %}</span><h1>{% trans "Farm equipment and tools" %}</h1><p>{% trans "Find equipment for sale or rent from approved local dealers." %}</p></section>
+<form method="get" class="filter-panel">
+  <div class="field"><label for="equipment-brand">{% trans "Brand" %}</label><input id="equipment-brand" name="brand" value="{{ filters.brand }}" maxlength="100"></div>
+  <div class="field"><label for="equipment-category">{% trans "Category" %}</label><select id="equipment-category" name="category"><option value="">{% trans "Any" %}</option>{% for value,label in categories %}<option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="equipment-type">{% trans "Sale or rent" %}</label><select id="equipment-type" name="type"><option value="">{% trans "Any" %}</option><option value="sale" {% if filters.type == "sale" %}selected{% endif %}>{% trans "For sale" %}</option><option value="rent" {% if filters.type == "rent" %}selected{% endif %}>{% trans "For rent" %}</option></select></div>
+  <div class="field"><label for="equipment-hp">{% trans "Compatible tractor HP" %}</label><input id="equipment-hp" name="hp" value="{{ filters.hp }}" maxlength="30"></div>
+  <div class="field"><label for="equipment-district">{% trans "District" %}</label><input id="equipment-district" name="district" value="{{ filters.district }}" maxlength="80"></div>
+  <div class="field"><label for="equipment-min-price">{% trans "Minimum price" %}</label><input id="equipment-min-price" type="number" min="0" step="0.01" name="min_price" value="{{ filters.min_price }}"></div>
+  <div class="field"><label for="equipment-max-price">{% trans "Maximum price" %}</label><input id="equipment-max-price" type="number" min="0" step="0.01" name="max_price" value="{{ filters.max_price }}"></div>
+  <button class="button" type="submit">{% trans "Search equipment" %}</button>
+</form>
+<section class="listing-grid">
+  {% for item in listings %}
+    <article class="listing-card">
+      {% if item.photos %}<img class="listing-image" src="{{ item.photos.0 }}" alt="{{ item.get_category_display }} {{ item.model_name }}">{% else %}<div class="listing-placeholder" aria-hidden="true">🛠️</div>{% endif %}
+      <div class="listing-card-body"><div class="trust-row"><span class="pill">{{ item.get_category_display }} · {{ item.get_listing_type_display }}</span>{% if item.dealer.dealer_verified %}<span class="status status-good">{% trans "Verified dealer" %}</span>{% endif %}</div>
+      <h2>{{ item.brand }} {{ item.model_name }}</h2><p>{{ item.specifications }}</p><p>{{ item.district }} · {% if item.compatible_tractor_hp %}{% trans "Tractor" %} {{ item.compatible_tractor_hp }} {% trans "HP ·" %} {% endif %}{{ item.stock }} {% trans "available" %}</p><p class="price">₹{{ item.price }}{% if item.listing_type == "rent" %} / {% trans "rental period" %}{% endif %}</p>{% if item.deposit %}<p>{% trans "Refundable deposit" %}: ₹{{ item.deposit }}</p>{% endif %}
+      {% if item.dealer.company_logo_url %}<img class="dealer-logo" src="{{ item.dealer.company_logo_url }}" alt="{% blocktrans with name=item.dealer.business_name %}{{ name }} logo{% endblocktrans %}">{% endif %}<p class="fine-print">{{ item.dealer.business_name }} · <span class="brand-mark" aria-hidden="true">🌱</span> {% trans "InnovateFarmEasy360" %}</p>
+      {% if user.is_authenticated and user.role == "farmer" and user.account_status == "approved" %}<form method="post" action="{% url 'equipment_order_create' item.id %}" class="stack-form">{% csrf_token %}<div class="field"><label for="equipment-quantity-{{ item.id }}">{% trans "Quantity" %}</label><input id="equipment-quantity-{{ item.id }}" name="quantity" type="number" min="1" max="{{ item.stock }}" value="1" required></div>{% if item.listing_type == "rent" %}<div class="field"><label for="rental-start-{{ item.id }}">{% trans "Rental starts" %}</label><input id="rental-start-{{ item.id }}" name="rental_start" type="datetime-local" required></div><div class="field"><label for="rental-end-{{ item.id }}">{% trans "Rental ends" %}</label><input id="rental-end-{{ item.id }}" name="rental_end" type="datetime-local" required></div>{% endif %}<button class="button" type="submit">{% if item.listing_type == "rent" %}{% trans "Request rental" %}{% else %}{% trans "Request to buy" %}{% endif %}</button></form>{% elif not user.is_authenticated %}<a class="button button-small" href="{% url 'login' %}">{% trans "Sign in to request" %}</a>{% endif %}
+      </div>
+    </article>
+  {% empty %}<p class="empty-state">{% trans "No approved equipment matches these filters." %}</p>{% endfor %}
+</section>
+{% endblock %}

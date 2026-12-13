@@ -1,12 +1,13 @@
 {% extends "market/base.html" %}
+{% load i18n %}
 {% load static %}
-{% block title %}Complete payment{% endblock %}
+{% block title %}{% trans "Complete payment" %}{% endblock %}
 {% block content %}
 <section class="form-panel">
-  <span class="eyebrow">Secure checkout</span>
-  <h1>Pay for order #{{ order.id }}</h1>
-  <p>Amount due: <strong class="price">₹{{ payment.amount }}</strong></p>
-  <p>Your payment is processed securely by Razorpay. InnovateFarmEasy360 does not store your card or bank credentials.</p>
+  <span class="eyebrow">{% trans "Secure checkout" %}</span>
+  <h1>{% trans "Pay for order #" %}{{ order.id }}</h1>
+  <p>{% trans "Amount due:" %} <strong class="price">₹{{ payment.amount }}</strong></p>
+  <p>{% trans "Your payment is processed securely by Razorpay. InnovateFarmEasy360 does not store your card or bank credentials." %}</p>
   <button
     id="pay-button"
     class="button button-wide"
@@ -16,9 +17,9 @@
     data-amount="{{ payment.amount|floatformat:2|cut:'.' }}"
     data-order-id="{{ payment.gateway_order_id }}"
     data-description="Order #{{ order.id }}"
-  >Continue to Razorpay</button>
+  >{% trans "Continue to Razorpay" %}</button>
   <span data-payment-status role="status" aria-live="polite"></span>
-  <a class="text-link" href="{% url 'dashboard' %}">Review this order later</a>
+  <a class="text-link" href="{% url 'dashboard' %}">{% trans "Review this order later" %}</a>
   <form id="verify-payment" method="post" action="{% url 'payment_verify' payment.id %}">
     {% csrf_token %}
     <input type="hidden" name="razorpay_order_id">

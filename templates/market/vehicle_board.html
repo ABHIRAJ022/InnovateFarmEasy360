@@ -1,3 +1,36 @@
 {% extends "market/base.html" %}
-{% block title %}Farm vehicles{% endblock %}
-{% block content %}<section class="page-intro"><span class="eyebrow">Move produce and equipment</span><h1>Vehicles near you</h1><p>Request transport from local vehicle owners.</p>{% if user.is_authenticated and user.role == "vehicle" %}<a class="button button-small" href="{% url 'vehicle_create' %}">＋ Add a vehicle</a>{% endif %}</section><form class="filter-panel compact-filter" method="get"><div class="field"><label for="district">District</label><input id="district" name="district" value="{{ request.GET.district }}" placeholder="Search district"></div><button class="button" type="submit">Find vehicles</button></form><div class="listing-grid">{% for vehicle in vehicles %}<article class="content-card vehicle-card"><span class="vehicle-icon" aria-hidden="true">🚜</span><div><span class="pill">{{ vehicle.district }}</span><h2>{{ vehicle.vehicle_type }}</h2><p>Capacity {{ vehicle.capacity_kg }} kg · ₹{{ vehicle.rate_per_km }}/km</p>{% if user.is_authenticated and user != vehicle.owner %}<form method="post" action="{% url 'vehicle_request' vehicle.id %}" class="stack-form">{% csrf_token %}<div class="field"><label for="when-{{ vehicle.id }}">Pickup time</label><input id="when-{{ vehicle.id }}" name="pickup_at" type="datetime-local" required></div><div class="field"><label for="pickup-{{ vehicle.id }}">Pickup district</label><input id="pickup-{{ vehicle.id }}" name="pickup_district" maxlength="80" required></div><div class="field"><label for="destination-{{ vehicle.id }}">Destination</label><input id="destination-{{ vehicle.id }}" name="destination" maxlength="180" required></div><div class="field"><label for="distance-{{ vehicle.id }}">Estimated distance (km)</label><input id="distance-{{ vehicle.id }}" name="distance_km" type="number" min="1" step="0.1" required></div><div class="field"><label for="duration-{{ vehicle.id }}">Estimated booking duration (hours)</label><input id="duration-{{ vehicle.id }}" name="duration_hours" type="number" min="0.25" step="0.25" value="1" required></div><button class="button button-small" type="submit">Request booking</button></form>{% elif not user.is_authenticated %}<a class="button button-small" href="{% url 'login' %}">Sign in to request</a>{% endif %}</div></article>{% empty %}<p class="empty-state">No vehicles found in this district.</p>{% endfor %}</div>{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Farm vehicles" %}{% endblock %}
+{% block content %}
+<section class="page-intro"><span class="eyebrow">{% trans "Move produce and equipment" %}</span><h1>{% trans "Vehicles near you" %}</h1><p>{% trans "Browse vehicles approved for sale or rent by local owners." %}</p>{% if user.is_authenticated and user.role == "vehicle" %}<a class="button button-small" href="{% url 'vehicle_create' %}">{% trans "＋ Add a vehicle" %}</a>{% endif %}</section>
+<form class="filter-panel compact-filter" method="get"><div class="field"><label for="district">{% trans "District" %}</label><input id="district" name="district" value="{{ request.GET.district }}" placeholder="{% trans "Search district" %}"></div><button class="button" type="submit">{% trans "Find vehicles" %}</button></form>
+<div class="listing-grid">
+  {% for vehicle in vehicles %}
+    <article class="content-card vehicle-card">
+      <span class="vehicle-icon" aria-hidden="true">🚜</span>
+      <div>
+        <span class="pill">{{ vehicle.district }} {% trans "· For" %} {{ vehicle.get_listing_type_display|lower }}</span>
+        <h2>{{ vehicle.vehicle_type }}</h2>
+        {% for photo in vehicle.photos %}<img src="{{ photo }}" alt="{{ vehicle.vehicle_type }} photo" width="160" loading="lazy">{% endfor %}
+        {% if vehicle.video_url %}<video controls preload="metadata"><source src="{{ vehicle.video_url }}"><span>{% trans "Your browser does not support video." %}</span></video>{% endif %}
+        <p>{% trans "Capacity" %} {{ vehicle.capacity_kg }} {% trans "kg" %}{% if vehicle.listing_type == "rent" %} · ₹{{ vehicle.rate_per_km }}{% trans "/km" %}{% else %} {% trans "· Asking price ₹" %}{{ vehicle.sale_price }}{% endif %}</p>
+        {% if user.is_authenticated and user.role == "farmer" and user != vehicle.owner and vehicle.listing_type == "rent" %}
+          <form method="post" action="{% url 'vehicle_request' vehicle.id %}" class="stack-form">
+            {% csrf_token %}
+            <div class="field"><label for="when-{{ vehicle.id }}">{% trans "Pickup time" %}</label><input id="when-{{ vehicle.id }}" name="pickup_at" type="datetime-local" required></div>
+            <div class="field"><label for="pickup-{{ vehicle.id }}">{% trans "Pickup district" %}</label><input id="pickup-{{ vehicle.id }}" name="pickup_district" maxlength="80" required></div>
+            <div class="field"><label for="destination-{{ vehicle.id }}">{% trans "Destination" %}</label><input id="destination-{{ vehicle.id }}" name="destination" maxlength="180" required></div>
+            <div class="field"><label for="distance-{{ vehicle.id }}">{% trans "Estimated distance (km)" %}</label><input id="distance-{{ vehicle.id }}" name="distance_km" type="number" min="1" step="0.1" required></div>
+            <div class="field"><label for="duration-{{ vehicle.id }}">{% trans "Estimated booking duration (hours)" %}</label><input id="duration-{{ vehicle.id }}" name="duration_hours" type="number" min="0.25" step="0.25" value="1" required></div>
+            <button class="button button-small" type="submit">{% trans "Request booking" %}</button>
+          </form>
+        {% elif not user.is_authenticated %}
+          <a class="button button-small" href="{% url 'login' %}">{% trans "Sign in to browse" %}</a>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <p class="empty-state">{% trans "No vehicles found in this district." %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% load i18n %}
+{% if area_permissions.listings %}
+<section class="dashboard-section">
+  <h2>{% trans "Tractor dealer listings" %}</h2>
+  <div class="content-list">
+    {% for listing in tractor_dealer_listings %}
+      <article class="content-card">
+        <div>
+          <span class="pill">{{ listing.get_status_display }} · {{ listing.district }}</span>
+          <h3>{{ listing.brand }} {{ listing.model_name }}</h3>
+          <p>{{ listing.horsepower }} {% trans "HP ·" %} {{ listing.get_condition_display }} · {{ listing.dealer.email }}</p>
+          {% if listing.review_reason %}<p>{{ listing.review_reason }}</p>{% endif %}
+        </div>
+        <form method="post" action="{% url 'area_admin_dealer_listing_action' 'tractor' listing.id %}">
+          {% csrf_token %}
+          <label class="sr-only" for="tractor-reason-{{ listing.id }}">{% trans "Reason for rejection" %}</label>
+          <input id="tractor-reason-{{ listing.id }}" name="reason" maxlength="500" placeholder="{% trans "Reason required for rejection" %}">
+          <button class="button button-small" name="action" value="approve">{% trans "Approve" %}</button>
+          <button class="button button-small button-danger" name="action" value="reject">{% trans "Reject" %}</button>
+        </form>
+      </article>
+    {% empty %}
+      <p class="empty-state">{% trans "No tractor listings need review in your assigned areas." %}</p>
+    {% endfor %}
+  </div>
+</section>
+<section class="dashboard-section">
+  <h2>{% trans "Equipment dealer listings" %}</h2>
+  <div class="content-list">
+    {% for listing in equipment_dealer_listings %}
+      <article class="content-card">
+        <div>
+          <span class="pill">{{ listing.get_status_display }} · {{ listing.district }}</span>
+          <h3>{{ listing.get_category_display }} · {{ listing.model_name }}</h3>
+          <p>{{ listing.dealer.email }} · {{ listing.get_listing_type_display }} · ₹{{ listing.price }}</p>
+          {% if listing.review_reason %}<p>{{ listing.review_reason }}</p>{% endif %}
+        </div>
+        <form method="post" action="{% url 'area_admin_dealer_listing_action' 'equipment' listing.id %}">
+          {% csrf_token %}
+          <label class="sr-only" for="equipment-reason-{{ listing.id }}">{% trans "Reason for rejection" %}</label>
+          <input id="equipment-reason-{{ listing.id }}" name="reason" maxlength="500" placeholder="{% trans "Reason required for rejection" %}">
+          <button class="button button-small" name="action" value="approve">{% trans "Approve" %}</button>
+          <button class="button button-small button-danger" name="action" value="reject">{% trans "Reject" %}</button>
+        </form>
+      </article>
+    {% empty %}
+      <p class="empty-state">{% trans "No equipment listings need review in your assigned areas." %}</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if area_permissions.documents %}
+<section class="dashboard-section">
+  <h2>{% trans "Dealer authorisation certificates" %}</h2>
+  <div class="mini-list">
+    {% for document in documents %}
+      {% if document.kind == "dealer_brand_auth" or document.kind == "business" and document.user.role == "equipment_dealer" %}
+        <div>
+          <strong>{{ document.user.business_name }} · {% if document.brand_name %}{{ document.brand_name }} {% trans "authorisation" %}{% else %}{% trans "business document" %}{% endif %}</strong>
+          <span>{{ document.user.district }} · {{ document.get_status_display }}</span>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

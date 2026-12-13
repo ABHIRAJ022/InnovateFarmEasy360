@@ -16,14 +16,16 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
-from django.db.models import F, Q, Sum
+from django.db import IntegrityError, OperationalError, connection, transaction
+from django.db.models import Exists, F, Q, Sum
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _, gettext_lazy as _lazy, gettext_noop as N_
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.i18n import set_language as django_set_language
 
 from .forms import (
     AdminInvitationForm,
@@ -32,7 +34,11 @@ from .forms import (
     BulkRequirementForm,
     ComplaintActionForm,
     ComplaintForm,
+    DealerStockForm,
     DriverTripRequestForm,
+    EquipmentListingForm,
+    EquipmentOrderActionForm,
+    EquipmentOrderForm,
     ForgotPasswordForm,
     FarmerOfferForm,
     JobForm,
@@ -42,9 +48,13 @@ from .forms import (
     PasswordSetForm,
     ListingForm,
     LoginForm,
+    PayoutDetailsForm,
     ProfileForm,
     RegistrationForm,
     ReviewForm,
+    TractorEnquiryActionForm,
+    TractorEnquiryForm,
+    TractorListingForm,
     VehicleForm,
     VerificationDocumentForm,
 )
@@ -58,6 +68,8 @@ from .models import (
     DeliveryTask,
     DriverProfile,
     DriverTrip,
+    EquipmentListing,
+    EquipmentOrder,
     FarmerOffer,
     Job,
     JobApplication,
@@ -75,6 +87,8 @@ from .models import (
     ServiceArea,
     SellerLedger,
     User,
+    TractorEnquiry,
+    TractorListing,
     Vehicle,
     VehicleBooking,
     VerificationDocument,
@@ -88,6 +102,7 @@ from .services import (
     create_document_upload_signature,
     issue_otp,
     notify,
+    save_encrypted_payout_details,
     otp_failure_status,
     process_razorpay_webhook,
     rollback_unpaid_order,
@@ -99,16 +114,23 @@ from .services import (
     create_lab_report_upload_signature,
     create_lab_razorpay_order,
     validate_private_upload,
+    create_profile_photo_signature,
+    create_registration_profile_photo_signature,
+    validate_profile_photo_url,
     verify_lab_razorpay_payment,
     transition_driver_trip,
 )
 from .permissions import (
+    MARKETPLACE_BUYER_ROLES,
+    area_admin_can,
     area_admin_scopes,
     area_scope_query,
+    has_role_access,
     is_super_admin,
     object_matches_area,
     record_admin_action,
     require_super_admin,
+    user_serves_district,
 )
 
 logger = logging.getLogger(__name__)
@@ -123,8 +145,23 @@ ROLE_ROUTES = {
     User.Role.VEHICLE: "vehicle",
     User.Role.DRIVER: "driver",
     User.Role.LAB_OWNER: "lab",
+    User.Role.TRACTOR_DEALER: "tractor-dealer",
+    User.Role.EQUIPMENT_DEALER: "equipment-dealer",
     User.Role.AREA_ADMIN: "area-admin",
     User.Role.ADMIN: "admin",
+}
+EARNING_ROLES = {
+    User.Role.FARMER,
+    User.Role.SHOPKEEPER,
+    User.Role.PHARMA,
+    User.Role.COMPANY,
+    User.Role.WORKER,
+    User.Role.DELIVERY,
+    User.Role.VEHICLE,
+    User.Role.DRIVER,
+    User.Role.LAB_OWNER,
+    User.Role.TRACTOR_DEALER,
+    User.Role.EQUIPMENT_DEALER,
 }
 SELLER_ROLES = {
     User.Role.FARMER,
@@ -132,10 +169,42 @@ SELLER_ROLES = {
     User.Role.PHARMA,
     User.Role.COMPANY,
 }
+DEALER_ROLES = {User.Role.TRACTOR_DEALER, User.Role.EQUIPMENT_DEALER}
+MEDIA_UPLOAD_ROLES = SELLER_ROLES | DEALER_ROLES
 
 
 def client_ip(request):
     return request.META.get("REMOTE_ADDR")
+
+
+def signed_in_destination(user):
+    if user.account_status != User.AccountStatus.APPROVED:
+        return redirect("profile")
+    return redirect("dashboard")
+
+
+def apply_preferred_language(response, user):
+    language = user.preferred_language
+    if language in dict(settings.LANGUAGES):
+        response.set_cookie(
+            settings.LANGUAGE_COOKIE_NAME,
+            language,
+            max_age=settings.LANGUAGE_COOKIE_AGE,
+            path=settings.LANGUAGE_COOKIE_PATH,
+            domain=settings.LANGUAGE_COOKIE_DOMAIN,
+            secure=settings.LANGUAGE_COOKIE_SECURE,
+            httponly=settings.LANGUAGE_COOKIE_HTTPONLY,
+            samesite=settings.LANGUAGE_COOKIE_SAMESITE,
+        )
+    return response
+
+
+def set_language_preference(request):
+    response = django_set_language(request)
+    language = request.POST.get("language", "")
+    if request.user.is_authenticated and language in dict(settings.LANGUAGES):
+        UserModel.objects.filter(pk=request.user.pk).update(preferred_language=language)
+    return response
 
 
 def role_required(*roles):
@@ -143,7 +212,10 @@ def role_required(*roles):
         @wraps(view)
         @login_required
         def guarded(request, *args, **kwargs):
-            if request.user.role not in roles and not request.user.is_superuser:
+            if (
+                request.user.account_status != User.AccountStatus.APPROVED
+                or not any(has_role_access(request.user, role) for role in roles)
+            ):
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 
@@ -154,8 +226,17 @@ def role_required(*roles):
 
 def home(request):
     listings = (
-        Listing.objects.filter(active=True, quantity__gt=0)
+        Listing.objects.filter(
+            active=True,
+            quantity__gt=0,
+            status=Listing.Status.APPROVED,
+            seller__account_status=User.AccountStatus.APPROVED,
+        )
         .exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False)
+        .exclude(
+            Q(seller__role=User.Role.PHARMA)
+            & (Q(seller__licence_expiry__isnull=True) | Q(seller__licence_expiry__lt=timezone.localdate()))
+        )
         .select_related("seller")[:6]
     )
     return render(request, "market/home.html", {"listings": listings})
@@ -163,10 +244,10 @@ def home(request):
 
 def information_page(request, page):
     pages = {
-        "about": ("About InnovateFarmEasy360", "A trusted digital marketplace connecting India's farming communities."),
-        "privacy": ("Privacy policy", "We use account and transaction data only to operate and protect InnovateFarmEasy360."),
-        "terms": ("Terms of service", "Use accurate listings, honour accepted orders, and follow applicable Indian laws."),
-        "refunds": ("Refund policy", "Refunds are reviewed against payment status and the order's recorded outcome."),
+        "about": (_("About InnovateFarmEasy360"), _("A trusted digital marketplace connecting India's farming communities.")),
+        "privacy": (_("Privacy policy"), _("We use account and transaction data only to operate and protect InnovateFarmEasy360.")),
+        "terms": (_("Terms of service"), _("Use accurate listings, honour accepted orders, and follow applicable Indian laws.")),
+        "refunds": (_("Refund policy"), _("Refunds are reviewed against payment status and the order's recorded outcome.")),
     }
     title, body = pages[page]
     return render(request, "market/information.html", {"title": title, "body": body})
@@ -179,9 +260,9 @@ def contact(request):
         email = request.POST.get("email", "").strip()[:254]
         message = request.POST.get("message", "").strip()
         if not name or not email or not message or len(message) > 4000:
-            messages.error(request, "Please provide your name, email and a message under 4,000 characters.")
+            messages.error(request, _("Please provide your name, email and a message under 4,000 characters."))
         elif not settings.EMAIL_HOST_USER:
-            messages.error(request, "Contact email is not configured yet. Please try again later.")
+            messages.error(request, _("Contact email is not configured yet. Please try again later."))
         else:
             from django.core.mail import send_mail
 
@@ -195,18 +276,22 @@ def contact(request):
                 )
             except (OSError, SMTPException):
                 logger.exception("Contact form email delivery failed")
-                messages.error(request, "We could not deliver your message. Please try again later.")
+                messages.error(request, _("We could not deliver your message. Please try again later."))
             else:
-                messages.success(request, "Your message has been sent.")
+                messages.success(request, _("Your message has been sent."))
                 return redirect("contact")
     return render(request, "market/contact.html")
 
 
 def register(request, role):
+    if request.user.is_authenticated:
+        return signed_in_destination(request.user)
     valid_roles = {
         User.Role.FARMER, User.Role.SHOPKEEPER, User.Role.PHARMA, User.Role.COMPANY,
         User.Role.WORKER, User.Role.DELIVERY, User.Role.VEHICLE, User.Role.DRIVER,
         User.Role.LAB_OWNER,
+        User.Role.TRACTOR_DEALER,
+        User.Role.EQUIPMENT_DEALER,
     }
     if role not in valid_roles:
         raise PermissionDenied
@@ -218,6 +303,15 @@ def register(request, role):
     form = RegistrationForm(form_data, role=role)
     if request.method == "POST" and form.is_valid():
         uploaded_asset = None
+        profile_photo_url = form.cleaned_data["profile_photo_url"]
+        if profile_photo_url:
+            try:
+                validate_profile_photo_url(
+                    profile_photo_url,
+                    f"innovatefarmeasy360/registrations/{upload_nonce}/profile",
+                )
+            except (ServiceError, ValidationError) as error:
+                form.add_error("profile_photo_url", str(error))
         if role in {User.Role.DRIVER, User.Role.LAB_OWNER}:
             public_id = (
                 form.cleaned_data["licence_photo_id"]
@@ -263,9 +357,24 @@ def register(request, role):
                             registration_document_id=uploaded_asset["public_id"],
                             registration_document_format=uploaded_asset["format"].lower(),
                         )
+                    elif role == User.Role.VEHICLE:
+                        Vehicle.objects.create(
+                            owner=user,
+                            vehicle_type=form.cleaned_data["vehicle_type"],
+                            registration_number=form.cleaned_data["vehicle_number"],
+                            capacity_kg=form.cleaned_data["vehicle_capacity_kg"],
+                            rate_per_km=form.cleaned_data["vehicle_rate_per_km"],
+                            district=user.district,
+                            listing_type=form.cleaned_data["vehicle_listing_type"],
+                            sale_price=form.cleaned_data.get("vehicle_sale_price"),
+                            insurance_expiry=form.cleaned_data["vehicle_insurance_expiry"],
+                            puc_expiry=form.cleaned_data["vehicle_puc_expiry"],
+                            status=Vehicle.Status.PENDING,
+                            active=False,
+                        )
                 issue_otp(user.email, OTPChallenge.Purpose.VERIFY, client_ip(request))
             except IntegrityError:
-                messages.error(request, "An account already uses this email.")
+                messages.error(request, _("An account already uses this email."))
             except ServiceError as error:
                 if "user" in locals():
                     request.session["pending_verify_email"] = user.email
@@ -274,28 +383,37 @@ def register(request, role):
                         f"{error} You can request another code from the verification page.",
                     )
                     return redirect("verify_otp")
-                messages.error(request, "We could not start email verification. Please try again.")
+                messages.error(request, _("We could not start email verification. Please try again."))
             else:
                 request.session.pop("registration_upload_nonce", None)
                 request.session["pending_verify_email"] = user.email
-                messages.success(request, "Check your email for the six-digit activation code.")
+                messages.success(request, _("Check your email for the six-digit activation code."))
                 return redirect("verify_otp")
     return render(
         request,
         "market/register.html",
-        {"form": form, "role": role, "upload_nonce": upload_nonce},
+        {
+            "form": form,
+            "role": role,
+            "role_label": dict(User.Role.choices)[role],
+            "upload_nonce": upload_nonce,
+        },
     )
 
 
 @require_POST
 def registration_upload_signature(request):
-    if request.POST.get("role") not in {User.Role.DRIVER, User.Role.LAB_OWNER}:
+    role = request.POST.get("role")
+    if role not in {User.Role.DRIVER, User.Role.LAB_OWNER, "profile_photo"}:
         raise PermissionDenied
     nonce = request.session.get("registration_upload_nonce")
     if not nonce:
         raise PermissionDenied
     try:
-        signature = create_registration_upload_signature(nonce)
+        if role == "profile_photo":
+            signature = create_registration_profile_photo_signature(nonce)
+        else:
+            signature = create_registration_upload_signature(nonce)
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=503)
     return JsonResponse(signature)
@@ -303,48 +421,75 @@ def registration_upload_signature(request):
 
 @require_http_methods(["GET", "POST"])
 def verify_otp_view(request):
-    email = request.session.get("pending_verify_email")
+    if request.user.is_authenticated:
+        return signed_in_destination(request.user)
+    admin_login_email = request.session.get("pending_admin_login_email")
+    email = admin_login_email or request.session.get("pending_verify_email")
+    purpose = (
+        OTPChallenge.Purpose.ADMIN_LOGIN if admin_login_email else OTPChallenge.Purpose.VERIFY
+    )
     if not email:
         return redirect("register_roles")
     if request.method == "POST":
         code = request.POST.get("code", "").strip()
         if not (len(code) == 6 and code.isdigit()):
-            messages.error(request, "Enter the six-digit code.")
-        elif verify_otp(email, OTPChallenge.Purpose.VERIFY, code):
+            messages.error(request, _("Enter the six-digit code."))
+        elif verify_otp(email, purpose, code):
             user = get_object_or_404(UserModel, email__iexact=email)
+            if admin_login_email:
+                if (
+                    user.role not in {User.Role.ADMIN, User.Role.AREA_ADMIN}
+                    or user.account_status != User.AccountStatus.APPROVED
+                ):
+                    request.session.pop("pending_admin_login_email", None)
+                    raise PermissionDenied
+                request.session.pop("pending_admin_login_email", None)
+                request.session["admin_otp_verified"] = True
+                login(request, user, backend="market.auth.EmailBackend")
+                return apply_preferred_language(redirect("dashboard"), user)
             user.email_verified = True
             user.is_active = True
             user.save(update_fields=["email_verified", "is_active"])
             del request.session["pending_verify_email"]
             login(request, user, backend="market.auth.EmailBackend")
-            return redirect("dashboard")
+            return apply_preferred_language(signed_in_destination(user), user)
         else:
-            status = otp_failure_status(email, OTPChallenge.Purpose.VERIFY)
+            status = otp_failure_status(email, purpose)
             if status == "expired":
-                messages.error(request, "That code has expired or was already used. Request a new code.")
+                messages.error(request, _("That code has expired or was already used. Request a new code."))
             elif status == "locked":
-                messages.error(request, "Too many incorrect codes. Request a new code to continue.")
+                messages.error(request, _("Too many incorrect codes. Request a new code to continue."))
             else:
-                messages.error(request, "That code is incorrect. Check it and try again.")
-    return render(request, "market/verify_otp.html", {"email": email})
+                messages.error(request, _("That code is incorrect. Check it and try again."))
+    return render(
+        request,
+        "market/verify_otp.html",
+        {"email": email, "is_admin_login": bool(admin_login_email)},
+    )
 
 
 @require_POST
 def resend_otp(request):
-    email = request.session.get("pending_verify_email")
+    admin_login_email = request.session.get("pending_admin_login_email")
+    email = admin_login_email or request.session.get("pending_verify_email")
     if not email:
         return redirect("register_roles")
     try:
-        issue_otp(email, OTPChallenge.Purpose.VERIFY, client_ip(request))
+        purpose = (
+            OTPChallenge.Purpose.ADMIN_LOGIN if admin_login_email else OTPChallenge.Purpose.VERIFY
+        )
+        issue_otp(email, purpose, client_ip(request))
     except ServiceError as error:
         messages.error(request, str(error))
     else:
-        messages.success(request, "A new code has been emailed.")
+        messages.success(request, _("A new code has been emailed."))
     return redirect("verify_otp")
 
 
 @require_http_methods(["GET", "POST"])
 def login_view(request):
+    if request.user.is_authenticated:
+        return signed_in_destination(request.user)
     form_data = request.POST if request.method == "POST" else None
     form = LoginForm(form_data)
     if request.method == "POST" and form.is_valid():
@@ -355,14 +500,23 @@ def login_view(request):
             ip_address=client_ip(request)
         ).count() >= 20
         if blocked:
-            messages.error(request, "Too many failed sign-in attempts. Try again later.")
+            messages.error(request, _("Too many failed sign-in attempts. Try again later."))
         else:
             user = authenticate(request, email=email, password=form.cleaned_data["password"])
             LoginAttempt.objects.create(email=email, ip_address=client_ip(request), successful=bool(user))
             if user:
+                if user.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
+                    try:
+                        issue_otp(email, OTPChallenge.Purpose.ADMIN_LOGIN, client_ip(request))
+                    except ServiceError as error:
+                        messages.error(request, str(error))
+                        return render(request, "market/login.html", {"form": form})
+                    else:
+                        request.session["pending_admin_login_email"] = user.email
+                        return redirect("verify_otp")
                 login(request, user)
-                return redirect("dashboard")
-            messages.error(request, "Email or password is incorrect, or the account is not verified.")
+                return apply_preferred_language(signed_in_destination(user), user)
+            messages.error(request, _("Email or password is incorrect, or the account is not verified."))
     return render(request, "market/login.html", {"form": form})
 
 
@@ -386,9 +540,9 @@ def forgot_password(request):
             except ServiceError as error:
                 messages.error(request, str(error))
             else:
-                messages.success(request, "If the account exists, a reset code has been sent.")
+                messages.success(request, _("If the account exists, a reset code has been sent."))
         else:
-            messages.success(request, "If the account exists, a reset code has been sent.")
+            messages.success(request, _("If the account exists, a reset code has been sent."))
         return redirect("reset_password")
     return render(request, "market/forgot_password.html", {"form": form})
 
@@ -404,9 +558,9 @@ def resend_password_otp(request):
         except ServiceError as error:
             messages.error(request, str(error))
         else:
-            messages.success(request, "If the account exists, a new reset code has been sent.")
+            messages.success(request, _("If the account exists, a new reset code has been sent."))
     else:
-        messages.success(request, "If the account exists, a new reset code has been sent.")
+        messages.success(request, _("If the account exists, a new reset code has been sent."))
     return redirect("reset_password")
 
 
@@ -421,30 +575,30 @@ def reset_password(request):
         confirm = request.POST.get("password_confirm", "")
         user = UserModel.objects.filter(email__iexact=email, is_active=True).first()
         if len(password) < 10:
-            messages.error(request, "Use a password with at least 10 characters.")
+            messages.error(request, _("Use a password with at least 10 characters."))
         elif password != confirm:
-            messages.error(request, "Passwords do not match.")
+            messages.error(request, _("Passwords do not match."))
         else:
             try:
                 validate_password(password, user)
             except ValidationError as error:
-                messages.error(request, " ".join(error.messages))
+                messages.error(request, _(" ").join(error.messages))
             else:
                 if not (len(code) == 6 and code.isdigit()):
-                    messages.error(request, "Enter the six-digit code from your email.")
+                    messages.error(request, _("Enter the six-digit code from your email."))
                 elif not user or not verify_otp(email, OTPChallenge.Purpose.RESET, code):
                     status = otp_failure_status(email, OTPChallenge.Purpose.RESET)
                     if status == "expired":
-                        messages.error(request, "That code has expired or was already used. Request a new code.")
+                        messages.error(request, _("That code has expired or was already used. Request a new code."))
                     elif status == "locked":
-                        messages.error(request, "Too many incorrect codes. Request a new code to continue.")
+                        messages.error(request, _("Too many incorrect codes. Request a new code to continue."))
                     else:
-                        messages.error(request, "That code is incorrect. Check it and try again.")
+                        messages.error(request, _("That code is incorrect. Check it and try again."))
                 else:
                     user.set_password(password)
                     user.save(update_fields=["password"])
                     del request.session["reset_email"]
-                    messages.success(request, "Your password was reset. Sign in with the new password.")
+                    messages.success(request, _("Your password was reset. Sign in with the new password."))
                     return redirect("login")
     return render(
         request,
@@ -454,6 +608,8 @@ def reset_password(request):
 
 
 def register_roles(request):
+    if request.user.is_authenticated:
+        return signed_in_destination(request.user)
     roles = [
         (key, label)
         for key, label in User.Role.choices
@@ -464,6 +620,8 @@ def register_roles(request):
 
 @login_required
 def dashboard(request):
+    if request.user.account_status != User.AccountStatus.APPROVED:
+        return redirect("profile")
     if request.user.role == User.Role.AREA_ADMIN:
         return redirect("area_admin_dashboard")
     return redirect("role_dashboard", role=ROLE_ROUTES.get(request.user.role, "farmer"))
@@ -471,22 +629,60 @@ def dashboard(request):
 
 @login_required
 def role_dashboard(request, role):
+    if request.user.account_status != User.AccountStatus.APPROVED:
+        return redirect("profile")
     if request.user.role == User.Role.AREA_ADMIN:
         return redirect("area_admin_dashboard")
-    if role not in {ROLE_ROUTES.get(request.user.role), request.user.role} and not request.user.is_superuser:
+    if (
+        role not in {ROLE_ROUTES.get(request.user.role), request.user.role}
+        or not has_role_access(request.user, request.user.role)
+    ):
         raise PermissionDenied
     user = request.user
+    EquipmentOrder.objects.filter(
+        status=EquipmentOrder.Status.REQUESTED,
+        expires_at__lte=timezone.now(),
+    ).update(status=EquipmentOrder.Status.EXPIRED)
+    TractorEnquiry.objects.filter(
+        status=TractorEnquiry.Status.REQUESTED,
+        expires_at__lte=timezone.now(),
+    ).update(status=TractorEnquiry.Status.EXPIRED)
+    available_delivery_area = Q(pk__in=[])
+    for district in user.service_area.split(","):
+        if district.strip():
+            available_delivery_area |= Q(order__listing__district__iexact=district.strip())
+    delivery_tasks = DeliveryTask.objects.filter(
+        Q(partner=user)
+        | (
+            Q(
+                status=DeliveryTask.Status.OPEN,
+                expires_at__gt=timezone.now(),
+                partner__isnull=True,
+            )
+            & available_delivery_area
+        )
+    )
+    tractor_enquiries = TractorEnquiry.objects.filter(
+        Q(listing__dealer=user) | Q(farmer=user)
+    ).select_related("listing", "listing__dealer", "farmer")
+    equipment_orders = EquipmentOrder.objects.filter(
+        Q(listing__dealer=user) | Q(buyer=user)
+    ).select_related("listing", "listing__dealer", "buyer")
     context = {
         "orders": Order.objects.filter(Q(buyer=user) | Q(seller=user)).select_related(
             "listing", "buyer", "seller"
         )[:8],
         "listings": Listing.objects.filter(seller=user)[:6],
+        "tractor_listings": TractorListing.objects.filter(dealer=user),
+        "equipment_listings": EquipmentListing.objects.filter(dealer=user),
+        "tractor_enquiries": tractor_enquiries,
+        "equipment_orders": equipment_orders,
         "jobs": Job.objects.filter(farmer=user).prefetch_related("applications")[:6],
         "applications": JobApplication.objects.filter(worker=user).select_related("job")[:6],
         "vehicles": Vehicle.objects.filter(owner=user)[:6],
         "bookings": VehicleBooking.objects.filter(Q(requester=user) | Q(vehicle__owner=user))
         .select_related("vehicle", "requester")[:6],
-        "tasks": DeliveryTask.objects.filter(Q(partner=user) | Q(status=DeliveryTask.Status.OPEN))
+        "tasks": delivery_tasks
         .select_related("order", "order__listing", "order__buyer", "order__seller")[:8],
         "driver_profile": DriverProfile.objects.filter(user=user).first(),
         "driver_trips": DriverTrip.objects.filter(
@@ -551,6 +747,7 @@ def driver_board(request):
         is_available=True,
         licence_expiry__gte=timezone.localdate(),
         user__is_active=True,
+        user__account_status=User.AccountStatus.APPROVED,
     ).select_related("user")
     district = request.GET.get("district", "").strip()[:80]
     if district:
@@ -568,6 +765,7 @@ def driver_trip_request(request, driver_id):
         is_available=True,
         licence_expiry__gte=timezone.localdate(),
         user__is_active=True,
+        user__account_status=User.AccountStatus.APPROVED,
     )
     form = DriverTripRequestForm(
         request.POST if request.method == "POST" else None,
@@ -578,17 +776,25 @@ def driver_trip_request(request, driver_id):
         trip.driver = driver
         trip.requester = request.user
         if trip.pickup_at <= timezone.now():
-            form.add_error("pickup_at", "Choose a future pickup time.")
+            form.add_error("pickup_at", _("Choose a future pickup time."))
         elif trip.pickup_district.casefold() not in {
             district.strip().casefold() for district in driver.service_districts.split(",")
         }:
-            form.add_error("pickup_district", "This driver does not serve the selected district.")
+            form.add_error("pickup_district", _("This driver does not serve the selected district."))
         else:
             trip.save()
-            notify(driver.user, f"New trip request from {request.user.get_full_name() or request.user.email}.")
-            messages.success(request, "Trip request sent to the driver.")
+            notify(driver.user, lambda: f"New trip request from {request.user.get_full_name() or request.user.email}.")
+            messages.success(request, _("Trip request sent to the driver."))
             return redirect("dashboard")
-    return render(request, "market/form_page.html", {"form": form, "title": f"Request {driver.user.get_full_name() or 'driver'}"})
+    return render(
+        request,
+        "market/form_page.html",
+        {
+            "form": form,
+            "title": _("Request a trip with %(driver)s")
+            % {"driver": driver.user.get_full_name() or _("driver")},
+        },
+    )
 
 
 @role_required(User.Role.DRIVER)
@@ -599,10 +805,13 @@ def driver_trip_action(request, trip_id):
     try:
         updated = transition_driver_trip(trip, action, request.user)
     except ValidationError as error:
-        messages.error(request, "; ".join(error.messages))
+        messages.error(request, _("; ").join(error.messages))
     else:
-        notify(updated.requester, f"Driver trip request status: {updated.get_status_display()}.")
-        messages.success(request, f"Trip marked {updated.get_status_display().lower()}.")
+        notify(updated.requester, lambda: f"Driver trip request status: {updated.get_status_display()}.")
+        messages.success(
+            request,
+            _("Trip marked %(status)s.") % {"status": updated.get_status_display().lower()},
+        )
     return redirect("dashboard")
 
 
@@ -612,7 +821,7 @@ def driver_availability(request):
     profile = get_object_or_404(DriverProfile, user=request.user)
     profile.is_available = request.POST.get("available") == "true"
     profile.save(update_fields=["is_available"])
-    messages.success(request, "Driver availability updated.")
+    messages.success(request, _("Driver availability updated."))
     return redirect("dashboard")
 
 
@@ -638,7 +847,11 @@ def driver_licence_download(request, driver_id):
 
 
 def lab_board(request):
-    labs = LabProfile.objects.filter(approved=True, user__is_active=True).select_related("user")
+    labs = LabProfile.objects.filter(
+        approved=True,
+        user__is_active=True,
+        user__account_status=User.AccountStatus.APPROVED,
+    ).select_related("user")
     district = request.GET.get("district", "").strip()[:80]
     category = request.GET.get("category", "")
     if district:
@@ -662,9 +875,9 @@ def lab_test_create(request):
         test = form.save(commit=False)
         test.lab = lab
         test.save()
-        messages.success(request, "Laboratory test and price added.")
+        messages.success(request, _("Laboratory test and price added."))
         return redirect("dashboard")
-    return render(request, "market/form_page.html", {"form": form, "title": "Add a laboratory test"})
+    return render(request, "market/form_page.html", {"form": form, "title": _("Add a laboratory test")})
 
 
 @role_required(User.Role.FARMER)
@@ -676,16 +889,44 @@ def lab_booking_create(request, test_id):
         active=True,
         lab__approved=True,
         lab__user__is_active=True,
+        lab__user__account_status=User.AccountStatus.APPROVED,
     )
     form = LabBookingForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        booking = form.save(commit=False)
-        booking.farmer = request.user
-        booking.lab = test.lab
-        booking.test = test
-        booking.amount = test.price
-        booking.save()
-        notify(test.lab.user, f"New laboratory booking for {test.name}.")
+        try:
+            with transaction.atomic():
+                locked_lab = LabProfile.objects.select_for_update().get(pk=test.lab_id)
+                active_statuses = [
+                    LabBooking.Status.REQUESTED,
+                    LabBooking.Status.CONFIRMED,
+                    LabBooking.Status.SAMPLE_RECEIVED,
+                    LabBooking.Status.PROCESSING,
+                    LabBooking.Status.REPORT_READY,
+                ]
+                active_count = LabBooking.objects.filter(
+                    lab=locked_lab,
+                    status__in=active_statuses,
+                    expires_at__gt=timezone.now(),
+                ).count()
+                if active_count >= 10:
+                    raise ValidationError(_("This laboratory has reached its limit of 10 active requests."))
+                booking = form.save(commit=False)
+                booking.farmer = request.user
+                booking.lab = locked_lab
+                booking.test = test
+                booking.amount = test.price
+                booking.save()
+        except ValidationError as error:
+            form.add_error(None, error)
+            return render(
+                request,
+                "market/form_page.html",
+                {
+                    "form": form,
+                    "title": _("Book %(test)s · ₹%(price)s") % {"test": test.name, "price": test.price},
+                },
+            )
+        notify(test.lab.user, lambda: f"New laboratory booking for {test.name}.")
         if booking.payment_method == LabBooking.PaymentMethod.RAZORPAY:
             try:
                 payment = create_lab_razorpay_order(booking)
@@ -703,12 +944,15 @@ def lab_booking_create(request, test_id):
                 "market/lab_payment_checkout.html",
                 {"booking": booking, "payment": payment, "razorpay_key": settings.RAZORPAY_KEY_ID},
             )
-        messages.success(request, "Laboratory booking requested. Pay cash at the lab.")
+        messages.success(request, _("Laboratory booking requested. Pay cash at the lab."))
         return redirect("dashboard")
     return render(
         request,
         "market/form_page.html",
-        {"form": form, "title": f"Book {test.name} · ₹{test.price}"},
+        {
+            "form": form,
+            "title": _("Book %(test)s · ₹%(price)s") % {"test": test.name, "price": test.price},
+        },
     )
 
 
@@ -721,13 +965,21 @@ def lab_booking_update(request, booking_id):
         lab__user=request.user,
     )
     action = request.POST.get("action", "")
+    if (
+        booking.status == LabBooking.Status.REQUESTED
+        and booking.expires_at <= timezone.now()
+    ):
+        booking.status = LabBooking.Status.CANCELLED
+        booking.save(update_fields=["status", "updated_at"])
+        messages.error(request, _("This unaccepted laboratory request has expired."))
+        return redirect("dashboard")
     if action == "cash_paid":
         if booking.payment_method != LabBooking.PaymentMethod.COD:
             raise PermissionDenied
         booking.payment_status = Payment.Status.PAID
         booking.save(update_fields=["payment_status", "updated_at"])
-        notify(booking.farmer, f"Cash payment recorded for laboratory booking #{booking.pk}.")
-        messages.success(request, "Cash payment recorded.")
+        notify(booking.farmer, lambda: f"Cash payment recorded for laboratory booking #{booking.pk}.")
+        messages.success(request, _("Cash payment recorded."))
         return redirect("dashboard")
     transitions = {
         LabBooking.Status.REQUESTED: LabBooking.Status.CONFIRMED,
@@ -739,8 +991,8 @@ def lab_booking_update(request, booking_id):
     booking.status = action
     booking.sample_status = booking.get_status_display()
     booking.save(update_fields=["status", "sample_status", "updated_at"])
-    notify(booking.farmer, f"Laboratory booking #{booking.pk}: {booking.get_status_display()}.")
-    messages.success(request, "Sample status updated.")
+    notify(booking.farmer, lambda: f"Laboratory booking #{booking.pk}: {booking.get_status_display()}.")
+    messages.success(request, _("Sample status updated."))
     return redirect("dashboard")
 
 
@@ -770,7 +1022,7 @@ def lab_report_submit(request, booking_id):
     )
     form = LabReportForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Upload a PDF report before submitting.")
+        messages.error(request, _("Upload a PDF report before submitting."))
         return redirect("dashboard")
     folder = f"innovatefarmeasy360/lab-reports/{booking.lab_id}/{booking.pk}"
     try:
@@ -785,15 +1037,15 @@ def lab_report_submit(request, booking_id):
             defaults={"public_id": asset["public_id"], "file_format": asset["format"].lower()},
         )
         if not created:
-            raise ValidationError("A report has already been submitted for this booking.")
+            raise ValidationError(_("A report has already been submitted for this booking."))
     except (ServiceError, ValidationError, IntegrityError) as error:
         messages.error(request, str(error))
     else:
         booking.status = LabBooking.Status.REPORT_READY
         booking.sample_status = "Report ready"
         booking.save(update_fields=["status", "sample_status", "updated_at"])
-        notify(booking.farmer, f"The report for laboratory booking #{booking.pk} is ready.")
-        messages.success(request, "Private report submitted to the farmer.")
+        notify(booking.farmer, lambda: f"The report for laboratory booking #{booking.pk} is ready.")
+        messages.success(request, _("Private report submitted to the farmer."))
     return redirect("dashboard")
 
 
@@ -808,8 +1060,8 @@ def lab_booking_complete(request, booking_id):
     )
     booking.status = LabBooking.Status.COMPLETED
     booking.save(update_fields=["status", "updated_at"])
-    notify(booking.lab.user, f"Laboratory booking #{booking.pk} was completed by the farmer.")
-    messages.success(request, "Laboratory service marked complete.")
+    notify(booking.lab.user, lambda: f"Laboratory booking #{booking.pk} was completed by the farmer.")
+    messages.success(request, _("Laboratory service marked complete."))
     return redirect("dashboard")
 
 
@@ -863,7 +1115,7 @@ def complaint_create(request):
         complaint.district = request.user.district
         complaint.pincode = request.user.pincode
         complaint.save()
-        messages.success(request, "Your complaint has been submitted.")
+        messages.success(request, _("Your complaint has been submitted."))
         return redirect("complaint_create")
     complaints = Complaint.objects.filter(submitted_by=request.user)[:10]
     return render(request, "market/complaints.html", {"form": form, "complaints": complaints})
@@ -874,14 +1126,29 @@ def area_admin_dashboard(request):
     scopes = area_admin_scopes(request.user)
     users = UserModel.objects.filter(area_scope_query(scopes)).exclude(
         role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN]
-    ).order_by("email")[:40]
+    ).order_by("email")[:40] if area_admin_can(request.user, "users") else UserModel.objects.none()
     documents = VerificationDocument.objects.filter(
         area_scope_query(scopes, "user__district", "user__pincode")
-    ).select_related("user")[:40]
-    listings = Listing.objects.filter(area_scope_query(scopes)).select_related("seller")[:40]
-    complaints = Complaint.objects.filter(area_scope_query(scopes)).select_related("submitted_by")[:40]
-    drivers = DriverProfile.objects.filter(area_scope_query(scopes, "user__district", "user__pincode")).select_related("user")
-    labs = LabProfile.objects.filter(area_scope_query(scopes, "user__district", "user__pincode")).select_related("user")
+    ).select_related("user")[:40] if area_admin_can(request.user, "documents") else VerificationDocument.objects.none()
+    listings = Listing.objects.filter(
+        area_scope_query(scopes, "district", "seller__pincode")
+    ).select_related("seller")[:40] if area_admin_can(request.user, "listings") else Listing.objects.none()
+    tractor_dealer_listings = TractorListing.objects.filter(
+        area_scope_query(scopes, "district", "dealer__pincode")
+    ).select_related("dealer")[:40] if area_admin_can(request.user, "listings") else TractorListing.objects.none()
+    equipment_dealer_listings = EquipmentListing.objects.filter(
+        area_scope_query(scopes, "district", "dealer__pincode")
+    ).select_related("dealer")[:40] if area_admin_can(request.user, "listings") else EquipmentListing.objects.none()
+    vehicles = Vehicle.objects.filter(
+        area_scope_query(scopes, "district", "owner__pincode")
+    ).select_related("owner")[:40] if area_admin_can(request.user, "listings") else Vehicle.objects.none()
+    complaints = Complaint.objects.filter(area_scope_query(scopes)).select_related("submitted_by")[:40] if area_admin_can(request.user, "complaints") else Complaint.objects.none()
+    drivers = DriverProfile.objects.filter(area_scope_query(scopes, "user__district", "user__pincode")).select_related("user") if area_admin_can(request.user, "professionals") else DriverProfile.objects.none()
+    labs = LabProfile.objects.filter(area_scope_query(scopes, "user__district", "user__pincode")).select_related("user") if area_admin_can(request.user, "professionals") else LabProfile.objects.none()
+    orders = Order.objects.filter(
+        area_scope_query(scopes, "listing__district", "buyer__pincode")
+        | area_scope_query(scopes, "listing__district", "seller__pincode")
+    ).select_related("listing", "buyer", "seller")[:40] if area_admin_can(request.user, "orders") else Order.objects.none()
     return render(
         request,
         "market/area_admin_dashboard.html",
@@ -890,9 +1157,20 @@ def area_admin_dashboard(request):
             "users": users,
             "documents": documents,
             "listings": listings,
+            "tractor_dealer_listings": tractor_dealer_listings,
+            "equipment_dealer_listings": equipment_dealer_listings,
+            "vehicles": vehicles,
             "complaints": complaints,
             "drivers": drivers,
             "labs": labs,
+            "orders": orders,
+            "area_permissions": {
+                capability: area_admin_can(request.user, capability)
+                for capability in (
+                    "users", "documents", "listings", "professionals",
+                    "complaints", "orders", "videos",
+                )
+            },
             "complaint_status_choices": Complaint.Status.choices,
         },
     )
@@ -901,30 +1179,52 @@ def area_admin_dashboard(request):
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_user_action(request, user_id):
+    if not area_admin_can(request.user, "users"):
+        raise PermissionDenied
     scopes = area_admin_scopes(request.user)
     target = get_object_or_404(UserModel.objects.filter(area_scope_query(scopes)), pk=user_id)
     if target.is_staff or target.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
         raise PermissionDenied
     action = request.POST.get("action")
+    reason = request.POST.get("reason", "").strip()[:500]
     if action == "verify":
         target.email_verified = True
         target.save(update_fields=["email_verified"])
-    elif action == "suspend":
+    elif action == "approve":
+        if not target.email_verified:
+            messages.error(request, _("Verify the user's email before approving the account."))
+            return redirect("area_admin_dashboard")
+        target.account_status = User.AccountStatus.APPROVED
+        target.status_reason = ""
+        target.is_active = True
+        target.save(update_fields=["account_status", "status_reason", "is_active"])
+    elif action in {"reject", "suspend"}:
+        if not reason:
+            messages.error(request, _("A reason is required to reject or suspend an account."))
+            return redirect("area_admin_dashboard")
+        target.account_status = (
+            User.AccountStatus.REJECTED if action == "reject" else User.AccountStatus.SUSPENDED
+        )
+        target.status_reason = reason
         target.is_active = False
-        target.save(update_fields=["is_active"])
+        target.save(update_fields=["account_status", "status_reason", "is_active"])
     elif action == "activate":
         target.is_active = True
-        target.save(update_fields=["is_active"])
+        target.account_status = User.AccountStatus.APPROVED
+        target.status_reason = ""
+        target.save(update_fields=["is_active", "account_status", "status_reason"])
     else:
         raise PermissionDenied
     record_admin_action(request.user, f"user_{action}", target, f"Area admin {action}d user {target.email}", request)
-    notify(target, f"Your account status was updated by the area administrator.")
+    notify(target, lambda: "Your account status was updated by the area administrator.")
     return redirect("area_admin_dashboard")
 
 
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_document_action(request, document_id):
+    if not area_admin_can(request.user, "documents"):
+        raise PermissionDenied
     scopes = area_admin_scopes(request.user)
     document = get_object_or_404(
         VerificationDocument.objects.select_related("user").filter(
@@ -935,60 +1235,188 @@ def area_admin_document_action(request, document_id):
     action = request.POST.get("action")
     if action not in {"verify", "reject"}:
         raise PermissionDenied
+    review_note = request.POST.get("reason", "").strip()[:500]
+    if action == "reject" and not review_note:
+        messages.error(request, _("A reason is required to reject a document."))
+        return redirect("area_admin_dashboard")
     document.status = (
         VerificationDocument.Status.VERIFIED
         if action == "verify"
         else VerificationDocument.Status.REJECTED
     )
     document.reviewer = request.user
+    document.review_note = review_note
     document.reviewed_at = timezone.now()
-    document.save(update_fields=["status", "reviewer", "reviewed_at"])
+    document.save(update_fields=["status", "reviewer", "review_note", "reviewed_at"])
     if document.kind == VerificationDocument.Kind.PHARMACY_LICENCE and document.user.role == User.Role.PHARMA:
         document.user.licence_verified = action == "verify"
         document.user.save(update_fields=["licence_verified"])
     record_admin_action(request.user, f"document_{action}", document, f"Area admin {action}d document #{document.pk}", request)
-    notify(document.user, f"Your {document.get_kind_display().lower()} was {action}d.")
+    notify(document.user, lambda: f"Your {document.get_kind_display().lower()} was {action}d.")
     return redirect("area_admin_dashboard")
 
 
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_listing_action(request, listing_id):
-    scopes = area_admin_scopes(request.user)
-    listing = get_object_or_404(Listing.objects.filter(area_scope_query(scopes)), pk=listing_id)
+    listing = get_object_or_404(
+        Listing.objects.filter(area_scope_query(area_admin_scopes(request.user))),
+        pk=listing_id,
+    )
+    if listing.seller_id == request.user.pk:
+        raise PermissionDenied
+    capability = "videos" if listing.media_type == Listing.MediaType.VIDEO else "listings"
+    if not area_admin_can(request.user, capability):
+        raise PermissionDenied
     action = request.POST.get("action")
     if action not in {"verify", "reject"}:
         raise PermissionDenied
+    review_reason = request.POST.get("reason", "").strip()[:500]
+    if action == "reject" and not review_reason:
+        messages.error(request, _("A reason is required to reject a listing."))
+        return redirect("area_admin_dashboard")
     listing.verified = action == "verify"
     listing.active = action == "verify"
-    listing.save(update_fields=["verified", "active"])
+    listing.status = (
+        Listing.Status.APPROVED if action == "verify" else Listing.Status.REJECTED
+    )
+    listing.review_reason = review_reason
+    listing.save(update_fields=["verified", "active", "status", "review_reason"])
     record_admin_action(request.user, f"listing_{action}", listing, f"Area admin {action}d listing #{listing.pk}", request)
-    notify(listing.seller, f"Your listing '{listing.title}' was {action}d after review.")
+    notify(listing.seller, lambda: f"Your listing '{listing.title}' was {action}d after review.")
+    return redirect("area_admin_dashboard")
+
+
+@role_required(User.Role.AREA_ADMIN)
+@require_POST
+def area_admin_dealer_listing_action(request, kind, listing_id):
+    if not area_admin_can(request.user, "listings"):
+        raise PermissionDenied
+    scopes = area_admin_scopes(request.user)
+    if kind == "tractor":
+        model = TractorListing
+        queryset = model.objects.filter(
+            area_scope_query(scopes, "district", "dealer__pincode")
+        ).select_related("dealer")
+    elif kind == "equipment":
+        model = EquipmentListing
+        queryset = model.objects.filter(
+            area_scope_query(scopes, "district", "dealer__pincode")
+        ).select_related("dealer")
+    else:
+        raise Http404
+    listing = get_object_or_404(queryset, pk=listing_id)
+    if listing.dealer_id == request.user.pk:
+        raise PermissionDenied
+    action = request.POST.get("action")
+    reason = request.POST.get("reason", "").strip()[:500]
+    if action not in {"approve", "reject"}:
+        raise PermissionDenied
+    if action == "reject" and not reason:
+        messages.error(request, _("A reason is required to reject a dealer listing."))
+        return redirect("area_admin_dashboard")
+    if action == "approve" and listing.dealer.account_status != User.AccountStatus.APPROVED:
+        messages.error(request, _("Approve the dealer account before approving its listing."))
+        return redirect("area_admin_dashboard")
+    listing.status = (
+        Listing.Status.APPROVED if action == "approve" else Listing.Status.REJECTED
+    )
+    listing.active = action == "approve"
+    listing.review_reason = "" if action == "approve" else reason
+    listing.save(update_fields=["status", "active", "review_reason"])
+    record_admin_action(
+        request.user,
+        f"{kind}_listing_{action}",
+        listing,
+        f"Area admin {action}d {kind} listing #{listing.pk}",
+        request,
+        {"reason": reason},
+    )
+    notify(listing.dealer, lambda: f"Your {kind} listing was {action}d after area review.")
+    return redirect("area_admin_dashboard")
+
+
+@role_required(User.Role.AREA_ADMIN)
+@require_POST
+def area_admin_vehicle_action(request, vehicle_id):
+    if not area_admin_can(request.user, "listings"):
+        raise PermissionDenied
+    scopes = area_admin_scopes(request.user)
+    vehicle = get_object_or_404(
+        Vehicle.objects.filter(area_scope_query(scopes)).select_related("owner"),
+        pk=vehicle_id,
+    )
+    if vehicle.owner_id == request.user.pk:
+        raise PermissionDenied
+    action = request.POST.get("action")
+    reason = request.POST.get("reason", "").strip()[:500]
+    if action not in {"verify", "reject"}:
+        raise PermissionDenied
+    if action == "reject" and not reason:
+        messages.error(request, _("A reason is required to reject a vehicle listing."))
+        return redirect("area_admin_dashboard")
+    if action == "verify" and (
+        vehicle.owner.account_status != User.AccountStatus.APPROVED
+        or not vehicle.documents_valid
+    ):
+        messages.error(request, _("Approve the owner and verify current insurance and PUC before approval."))
+        return redirect("area_admin_dashboard")
+    vehicle.status = (
+        Vehicle.Status.APPROVED if action == "verify" else Vehicle.Status.REJECTED
+    )
+    vehicle.active = action == "verify"
+    vehicle.review_reason = "" if action == "verify" else reason
+    vehicle.save(update_fields=["status", "active", "review_reason"])
+    record_admin_action(
+        request.user,
+        f"vehicle_{action}",
+        vehicle,
+        f"Area admin {action}d vehicle listing #{vehicle.pk}",
+        request,
+    )
+    notify(vehicle.owner, lambda: f"Your vehicle listing was {action}d.")
     return redirect("area_admin_dashboard")
 
 
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_professional_action(request, user_id):
+    if not area_admin_can(request.user, "professionals"):
+        raise PermissionDenied
     scopes = area_admin_scopes(request.user)
     target_user = get_object_or_404(UserModel.objects.filter(area_scope_query(scopes)), pk=user_id)
     action = request.POST.get("action")
     if action not in {"approve", "reject"}:
         raise PermissionDenied
+    reason = request.POST.get("reason", "").strip()[:500]
+    if action == "reject" and not reason:
+        messages.error(request, _("A reason is required to reject a professional profile."))
+        return redirect("area_admin_dashboard")
+    if action == "approve" and not target_user.email_verified:
+        messages.error(request, _("Verify the user's email before approving the profile."))
+        return redirect("area_admin_dashboard")
     driver = DriverProfile.objects.filter(user=target_user).first()
     lab = LabProfile.objects.filter(user=target_user).first()
     if driver:
         driver.approved = action == "approve"
-        driver.save(update_fields=["approved"])
+        driver.review_reason = reason
+        driver.save(update_fields=["approved", "review_reason"])
         target = driver
         label = "driver"
     elif lab:
         lab.approved = action == "approve"
-        lab.save(update_fields=["approved"])
+        lab.review_reason = reason
+        lab.save(update_fields=["approved", "review_reason"])
         target = lab
         label = "laboratory"
     else:
         raise PermissionDenied
+    target_user.account_status = (
+        User.AccountStatus.APPROVED if action == "approve" else User.AccountStatus.REJECTED
+    )
+    target_user.status_reason = "" if action == "approve" else reason
+    target_user.is_active = action == "approve"
+    target_user.save(update_fields=["account_status", "status_reason", "is_active"])
     record_admin_action(
         request.user,
         f"{label}_{action}",
@@ -996,14 +1424,27 @@ def area_admin_professional_action(request, user_id):
         f"Area admin {action}d {label} profile for {target_user.email}",
         request,
     )
-    notify(target_user, f"Your {label} profile was {action}d by an area administrator.")
-    messages.success(request, f"{label.title()} profile {action}d.")
+    profile_label = _lazy("Driver") if label == "driver" else _lazy("Laboratory")
+    notify(
+        target_user,
+        lambda: f"Your {profile_label.lower()} profile was {action}d by an area administrator.",
+    )
+    messages.success(
+        request,
+        _("%(profile)s profile %(status)s.")
+        % {
+            "profile": _("Driver") if label == "driver" else _("Laboratory"),
+            "status": _("approved") if action == "approve" else _("rejected"),
+        },
+    )
     return redirect("area_admin_dashboard")
 
 
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_complaint_action(request, complaint_id):
+    if not area_admin_can(request.user, "complaints"):
+        raise PermissionDenied
     scopes = area_admin_scopes(request.user)
     complaint = get_object_or_404(Complaint.objects.filter(area_scope_query(scopes)), pk=complaint_id)
     form = ComplaintActionForm(request.POST, instance=complaint)
@@ -1016,9 +1457,12 @@ def area_admin_complaint_action(request, complaint_id):
             updated.assigned_admin = request.user
         updated.save()
         record_admin_action(request.user, "complaint_updated", complaint, f"Area admin updated complaint #{complaint.pk}", request)
-        notify(complaint.submitted_by, f"Your complaint '{complaint.subject}' status is {complaint.get_status_display()}.")
+        notify(
+            complaint.submitted_by,
+            lambda: f"Your complaint '{complaint.subject}' status is {complaint.get_status_display()}.",
+        )
     else:
-        messages.error(request, "Enter a valid complaint status and note.")
+        messages.error(request, _("Enter a valid complaint status and note."))
     return redirect("area_admin_dashboard")
 
 
@@ -1030,7 +1474,7 @@ def super_admin_complaint_action(request, complaint_id):
     status = request.POST.get("status")
     note = request.POST.get("resolution_note", "").strip()
     if status not in Complaint.Status.values or len(note) > 4000:
-        messages.error(request, "Choose a valid complaint status and note.")
+        messages.error(request, _("Choose a valid complaint status and note."))
         return redirect("super_admin_dashboard")
     complaint.status = status
     complaint.resolution_note = note
@@ -1038,13 +1482,29 @@ def super_admin_complaint_action(request, complaint_id):
     complaint.assigned_admin = None
     complaint.save(update_fields=["status", "resolution_note", "escalated", "assigned_admin", "updated_at"])
     record_admin_action(request.user, "complaint_managed", complaint, f"Super Admin updated complaint #{complaint.pk}", request)
-    notify(complaint.submitted_by, f"Your complaint '{complaint.subject}' status is {complaint.get_status_display()}.")
+    notify(
+        complaint.submitted_by,
+        lambda: f"Your complaint '{complaint.subject}' status is {complaint.get_status_display()}.",
+    )
     return redirect("super_admin_dashboard")
 
 
 @login_required
 def super_admin_dashboard(request):
     require_super_admin(request.user)
+    admins = list(
+        UserModel.objects.filter(role=User.Role.AREA_ADMIN)
+        .prefetch_related("area_assignments__area")
+    )
+    permission_labels = dict(AdminInvitationForm.permission_choices)
+    for administrator in admins:
+        for assignment in administrator.area_assignments.all():
+            permissions = assignment.permissions if isinstance(assignment.permissions, list) else []
+            assignment.permission_labels = [
+                permission_labels[permission]
+                for permission in permissions
+                if permission in permission_labels
+            ]
     return render(
         request,
         "market/super_admin_dashboard.html",
@@ -1052,7 +1512,7 @@ def super_admin_dashboard(request):
             "invite_form": AdminInvitationForm(),
             "area_form": AreaScopeForm(),
             "reassignment_form": AdminReassignmentForm(),
-            "admins": UserModel.objects.filter(role=User.Role.AREA_ADMIN).prefetch_related("area_assignments__area"),
+            "admins": admins,
             "areas": ServiceArea.objects.order_by("district", "pincode"),
             "complaints": Complaint.objects.select_related("submitted_by")[:20],
             "audit_logs": AdminAuditLog.objects.select_related("actor")[:50],
@@ -1074,7 +1534,7 @@ def super_admin_invite(request):
     require_super_admin(request.user)
     form = AdminInvitationForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Enter a new email and select at least one service area.")
+        messages.error(request, _("Enter a new email and select at least one service area."))
         return redirect("super_admin_dashboard")
     token = secrets.token_urlsafe(40)
     invite = AdminInvitation.objects.create(
@@ -1082,6 +1542,7 @@ def super_admin_invite(request):
         token_hash=hashlib.sha256(token.encode()).hexdigest(),
         invited_by=request.user,
         expires_at=timezone.now() + timedelta(days=2),
+        permissions=form.cleaned_data["permissions"],
     )
     invite.areas.set(form.cleaned_data["areas"])
     invite_url = f"{settings.SITE_URL}{reverse('area_admin_invite_accept', kwargs={'token': token})}"
@@ -1098,10 +1559,13 @@ def super_admin_invite(request):
     except (OSError, SMTPException):
         invite.delete()
         logger.exception("Could not send Area Administrator invitation")
-        messages.error(request, "Invitation email could not be sent. Check SMTP settings and try again.")
+        messages.error(request, _("Invitation email could not be sent. Check SMTP settings and try again."))
     else:
         record_admin_action(request.user, "area_admin_invited", invite, f"Invited {invite.email} as area administrator", request)
-        messages.success(request, f"Invitation sent to {invite.email}.")
+        messages.success(
+            request,
+            _("Invitation sent to %(email)s.") % {"email": invite.email},
+        )
     return redirect("super_admin_dashboard")
 
 
@@ -1123,7 +1587,7 @@ def area_admin_invite_accept(request, token):
                     expires_at__gt=timezone.now(),
                 )
                 if UserModel.objects.filter(email__iexact=invite.email).exists():
-                    messages.error(request, "An account already uses this email. Contact the Super Admin.")
+                    messages.error(request, _("An account already uses this email. Contact the Super Admin."))
                 else:
                     administrator = UserModel(
                         email=invite.email,
@@ -1137,7 +1601,11 @@ def area_admin_invite_accept(request, token):
                     administrator.save()
                     AreaAdminAssignment.objects.bulk_create(
                         [
-                            AreaAdminAssignment(administrator=administrator, area=area)
+                            AreaAdminAssignment(
+                                administrator=administrator,
+                                area=area,
+                                permissions=invite.permissions,
+                            )
                             for area in invite.areas.all()
                         ]
                     )
@@ -1159,10 +1627,10 @@ def area_admin_invite_accept(request, token):
         except AdminInvitation.DoesNotExist:
             raise Http404("This invitation has expired or was already accepted.")
         except IntegrityError:
-            messages.error(request, "This invitation could not be accepted. Contact the Super Admin.")
+            messages.error(request, _("This invitation could not be accepted. Contact the Super Admin."))
         else:
             if invite.accepted_at:
-                messages.success(request, "Invitation accepted. Sign in to your area administrator dashboard.")
+                messages.success(request, _("Invitation accepted. Sign in to your area administrator dashboard."))
                 return redirect("login")
     return render(request, "market/area_admin_invite.html", {"form": form, "email": invite.email})
 
@@ -1175,9 +1643,9 @@ def super_admin_area_save(request):
     if form.is_valid():
         area = form.save()
         record_admin_action(request.user, "service_area_created", area, f"Created service area {area}", request)
-        messages.success(request, "Service area added.")
+        messages.success(request, _("Service area added."))
     else:
-        messages.error(request, "Enter a district or pincode for this area.")
+        messages.error(request, _("Enter a district or pincode for this area."))
     return redirect("super_admin_dashboard")
 
 
@@ -1191,26 +1659,54 @@ def super_admin_admin_update(request):
         if administrator.is_superuser or administrator.role != User.Role.AREA_ADMIN:
             raise PermissionDenied
         old_areas = list(administrator.area_assignments.select_related("area").values_list("area__district", "area__pincode"))
+        old_permissions = list(
+            administrator.area_assignments.values_list("permissions", flat=True)
+        )
+        active = form.cleaned_data["active"]
+        reason = form.cleaned_data["reason"].strip()
+        if not active and administrator.is_active and not reason:
+            messages.error(request, _("A reason is required to suspend an Area Administrator."))
+            return redirect("super_admin_dashboard")
+        if active and not administrator.email_verified:
+            raise PermissionDenied
         with transaction.atomic():
             AreaAdminAssignment.objects.filter(administrator=administrator).delete()
             assignments = [
-                AreaAdminAssignment(administrator=administrator, area=area)
+                AreaAdminAssignment(
+                    administrator=administrator,
+                    area=area,
+                    permissions=form.cleaned_data["permissions"],
+                )
                 for area in form.cleaned_data["areas"]
             ]
             AreaAdminAssignment.objects.bulk_create(assignments)
-            administrator.is_active = form.cleaned_data["active"]
-            administrator.save(update_fields=["is_active"])
+            administrator.is_active = active
+            administrator.account_status = (
+                User.AccountStatus.APPROVED if active else User.AccountStatus.SUSPENDED
+            )
+            administrator.status_reason = "" if active else reason
+            administrator.save(update_fields=["is_active", "account_status", "status_reason"])
         record_admin_action(
             request.user,
             "area_admin_reassigned",
             administrator,
             f"Updated area access for {administrator.email}",
             request,
-            {"previous_areas": old_areas, "new_areas": [str(area) for area in form.cleaned_data["areas"]], "active": administrator.is_active},
+            {
+                "previous_areas": old_areas,
+                "new_areas": [str(area) for area in form.cleaned_data["areas"]],
+                "previous_permissions": old_permissions,
+                "new_permissions": form.cleaned_data["permissions"],
+                "active": administrator.is_active,
+                "reason": reason if not active else "",
+            },
         )
-        messages.success(request, f"Area administrator {administrator.email} updated.")
+        messages.success(
+            request,
+            _("Area administrator %(email)s updated.") % {"email": administrator.email},
+        )
     else:
-        messages.error(request, "Choose an area administrator and valid area assignments.")
+        messages.error(request, _("Choose an area administrator and valid area assignments."))
     return redirect("super_admin_dashboard")
 
 
@@ -1218,15 +1714,52 @@ def super_admin_admin_update(request):
 def profile(request):
     form = ProfileForm(request.POST if request.method == "POST" else None, instance=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Your profile has been updated.")
-        return redirect("profile")
+        photo_url = form.cleaned_data["profile_photo_url"]
+        if photo_url and photo_url != request.user.profile_photo_url:
+            try:
+                validate_profile_photo_url(
+                    photo_url,
+                    f"innovatefarm/{request.user.pk}/profile-photo",
+                )
+            except (ServiceError, ValidationError) as error:
+                form.add_error("profile_photo_url", str(error))
+        if form.is_valid():
+            form.save()
+            messages.success(request, _("Your profile has been updated."))
+            return apply_preferred_language(redirect("profile"), request.user)
     documents = request.user.verification_documents.select_related("reviewer").all()
     return render(
         request,
         "market/profile.html",
-        {"form": form, "documents": documents, "document_form": VerificationDocumentForm()},
+        {
+            "form": form,
+            "documents": documents,
+            "document_form": VerificationDocumentForm(user=request.user),
+            "can_manage_payout": (
+                request.user.role in EARNING_ROLES
+                and request.user.account_status == User.AccountStatus.APPROVED
+            ),
+            "payout_details": getattr(request.user, "payout_details", None),
+            "payout_form": PayoutDetailsForm(),
+        },
     )
+
+
+@login_required
+@require_POST
+def payout_details_save(request):
+    if (
+        request.user.role not in EARNING_ROLES
+        or request.user.account_status != User.AccountStatus.APPROVED
+    ):
+        raise PermissionDenied
+    form = PayoutDetailsForm(request.POST)
+    if form.is_valid():
+        save_encrypted_payout_details(request.user, form.cleaned_data)
+        messages.success(request, _("Your payout details were securely saved."))
+    else:
+        messages.error(request, _("Enter complete bank or UPI payout details."))
+    return redirect("profile")
 
 
 @login_required
@@ -1241,10 +1774,20 @@ def document_upload_signature(request):
 
 @login_required
 @require_POST
+def profile_photo_upload_signature(request):
+    try:
+        signature = create_profile_photo_signature(request.user)
+    except ServiceError as error:
+        return JsonResponse({"error": str(error)}, status=503)
+    return JsonResponse(signature)
+
+
+@login_required
+@require_POST
 def document_submit(request):
-    form = VerificationDocumentForm(request.POST)
+    form = VerificationDocumentForm(request.POST, user=request.user)
     if not form.is_valid():
-        messages.error(request, "Upload a supported document before submitting it for review.")
+        messages.error(request, _("Upload a supported document before submitting it for review."))
         return redirect("profile")
     try:
         document = validate_verification_asset(
@@ -1253,13 +1796,18 @@ def document_submit(request):
             form.cleaned_data["public_id"],
             form.cleaned_data["resource_type"],
             form.cleaned_data["file_format"],
+            form.cleaned_data.get("brand_name", ""),
         )
     except IntegrityError:
-        messages.error(request, "This document has already been submitted.")
+        messages.error(request, _("This document has already been submitted."))
     except (ServiceError, ValidationError) as error:
         messages.error(request, str(error))
     else:
-        messages.success(request, f"{document.get_kind_display()} submitted for administrator review.")
+        messages.success(
+            request,
+            _("%(document)s submitted for administrator review.")
+            % {"document": document.get_kind_display()},
+        )
     return redirect("profile")
 
 
@@ -1284,8 +1832,512 @@ def verification_document_download(request, document_id):
     )
 
 
+@role_required(User.Role.TRACTOR_DEALER)
+@require_http_methods(["GET", "POST"])
+def tractor_listing_create(request):
+    form = TractorListingForm(request.POST or None, dealer=request.user)
+    if request.method == "POST" and form.is_valid():
+        if form.cleaned_data["condition"] == TractorListing.Condition.USED:
+            try:
+                for id_field, format_field in (
+                    ("rc_document_id", "rc_document_format"),
+                    ("insurance_document_id", "insurance_document_format"),
+                ):
+                    asset = validate_private_upload(
+                        form.cleaned_data[id_field],
+                        f"innovatefarm/verification/{request.user.pk}",
+                        form.cleaned_data[format_field],
+                        {"pdf", "jpg", "jpeg", "png", "webp"},
+                    )
+                    resource_field = id_field.replace("_document_id", "_document_resource_type")
+                    if (
+                        form.cleaned_data[resource_field] not in {"raw", "image"}
+                        or form.cleaned_data[resource_field] != asset.get("resource_type")
+                    ):
+                        raise ValidationError(_("Choose a supported private document type."))
+            except (ServiceError, ValidationError) as error:
+                form.add_error(None, str(error))
+            else:
+                listing = form.save(commit=False)
+                listing.dealer = request.user
+                listing.status = Listing.Status.PENDING
+                listing.active = False
+                listing.save()
+                messages.success(request, _("Tractor listing submitted for area review."))
+                return redirect("dashboard")
+        else:
+            listing = form.save(commit=False)
+            listing.dealer = request.user
+            listing.status = Listing.Status.PENDING
+            listing.active = False
+            listing.save()
+            messages.success(request, _("Tractor listing submitted for area review."))
+            return redirect("dashboard")
+    return render(request, "market/dealer_listing_form.html", {
+        "form": form,
+        "title": _("List a tractor"),
+        "kind": "tractor",
+    })
+
+
+@role_required(User.Role.EQUIPMENT_DEALER)
+@require_http_methods(["GET", "POST"])
+def equipment_listing_create(request):
+    form = EquipmentListingForm(request.POST or None, dealer=request.user)
+    if request.method == "POST" and form.is_valid():
+        listing = form.save(commit=False)
+        listing.dealer = request.user
+        listing.status = Listing.Status.PENDING
+        listing.active = False
+        listing.save()
+        messages.success(request, _("Equipment listing submitted for area review."))
+        return redirect("dashboard")
+    return render(request, "market/dealer_listing_form.html", {
+        "form": form,
+        "title": _("List farm equipment"),
+        "kind": "equipment",
+    })
+
+
+def _dealer_price_filter(queryset, request):
+    for query_key, lookup, label in (
+        ("min_price", "price__gte", _("minimum")),
+        ("max_price", "price__lte", _("maximum")),
+    ):
+        raw_price = request.GET.get(query_key, "").strip()
+        if not raw_price:
+            continue
+        try:
+            price = Decimal(raw_price)
+        except (InvalidOperation, ValueError):
+            messages.error(
+                request,
+                _("Enter a valid %(label)s price.") % {"label": label},
+            )
+            continue
+        if not price.is_finite() or price < 0:
+            messages.error(
+                request,
+                _("Enter a valid %(label)s price.") % {"label": label},
+            )
+            continue
+        queryset = queryset.filter(**{lookup: price})
+    return queryset
+
+
+def tractor_board(request):
+    TractorEnquiry.objects.filter(
+        status=TractorEnquiry.Status.REQUESTED,
+        expires_at__lte=timezone.now(),
+    ).update(status=TractorEnquiry.Status.EXPIRED)
+    listings = TractorListing.objects.filter(
+        active=True,
+        status=Listing.Status.APPROVED,
+        dealer__account_status=User.AccountStatus.APPROVED,
+    ).select_related("dealer")
+    brand = request.GET.get("brand", "").strip()[:100]
+    condition = request.GET.get("type", "").strip()
+    district = request.GET.get("district", "").strip()[:80]
+    search = request.GET.get("q", "").strip()[:100]
+    if brand:
+        listings = listings.filter(brand__icontains=brand)
+    if condition in TractorListing.Condition.values:
+        listings = listings.filter(condition=condition)
+    if district:
+        listings = listings.filter(district__icontains=district)
+    if search:
+        listings = listings.filter(Q(brand__icontains=search) | Q(model_name__icontains=search))
+    for query_key, lookup in (("min_hp", "horsepower__gte"), ("max_hp", "horsepower__lte")):
+        raw_hp = request.GET.get(query_key, "").strip()
+        if raw_hp:
+            if raw_hp.isdigit():
+                listings = listings.filter(**{lookup: int(raw_hp)})
+            else:
+                messages.error(request, _("Enter a whole-number horsepower filter."))
+    listings = _dealer_price_filter(listings, request)
+    comparison_ids = request.GET.getlist("compare")[:3]
+    comparison_ids = [value for value in comparison_ids if value.isdigit()]
+    comparisons = listings.filter(pk__in=comparison_ids) if comparison_ids else TractorListing.objects.none()
+    return render(request, "market/tractor_board.html", {
+        "listings": listings,
+        "filters": request.GET,
+        "comparisons": comparisons,
+        "comparison_ids": comparison_ids,
+    })
+
+
+def equipment_board(request):
+    EquipmentOrder.objects.filter(
+        status=EquipmentOrder.Status.REQUESTED,
+        expires_at__lte=timezone.now(),
+    ).update(status=EquipmentOrder.Status.EXPIRED)
+    listings = EquipmentListing.objects.filter(
+        active=True,
+        status=Listing.Status.APPROVED,
+        dealer__account_status=User.AccountStatus.APPROVED,
+    ).select_related("dealer")
+    brand = request.GET.get("brand", "").strip()[:100]
+    category = request.GET.get("category", "").strip()
+    listing_type = request.GET.get("type", "").strip()
+    hp = request.GET.get("hp", "").strip()[:30]
+    district = request.GET.get("district", "").strip()[:80]
+    if brand:
+        listings = listings.filter(brand__icontains=brand)
+    if category in EquipmentListing.Category.values:
+        listings = listings.filter(category=category)
+    if listing_type in EquipmentListing.ListingType.values:
+        listings = listings.filter(listing_type=listing_type)
+    if hp:
+        listings = listings.filter(compatible_tractor_hp__icontains=hp)
+    if district:
+        listings = listings.filter(district__icontains=district)
+    listings = _dealer_price_filter(listings, request)
+    return render(request, "market/equipment_board.html", {
+        "listings": listings,
+        "filters": request.GET,
+        "categories": EquipmentListing.Category.choices,
+    })
+
+
+@login_required
+@require_GET
+def dealer_invoice(request, kind, object_id):
+    if kind == "tractor":
+        record = get_object_or_404(
+            TractorEnquiry.objects.select_related("listing__dealer", "farmer"),
+            pk=object_id,
+            status__in=[TractorEnquiry.Status.BOOKED, TractorEnquiry.Status.SOLD],
+        )
+        dealer = record.listing.dealer
+        if request.user.pk not in {dealer.pk, record.farmer_id}:
+            raise PermissionDenied
+        return render(
+            request,
+            "market/dealer_invoice.html",
+            {"kind": "tractor", "record": record, "dealer": dealer},
+        )
+    if kind == "equipment":
+        record = get_object_or_404(
+            EquipmentOrder.objects.select_related("listing__dealer", "buyer"),
+            pk=object_id,
+            status__in=[
+                EquipmentOrder.Status.ACCEPTED,
+                EquipmentOrder.Status.DELIVERED,
+                EquipmentOrder.Status.RETURNED,
+            ],
+        )
+        dealer = record.listing.dealer
+        if request.user.pk not in {dealer.pk, record.buyer_id}:
+            raise PermissionDenied
+        return render(
+            request,
+            "market/dealer_invoice.html",
+            {"kind": "equipment", "record": record, "dealer": dealer},
+        )
+    raise Http404
+
+
+@role_required(User.Role.FARMER)
+@require_POST
+def tractor_enquiry_create(request, listing_id):
+    listing = get_object_or_404(
+        TractorListing.objects.filter(
+            active=True,
+            status=Listing.Status.APPROVED,
+            dealer__account_status=User.AccountStatus.APPROVED,
+        ),
+        pk=listing_id,
+    )
+    if listing.dealer_id == request.user.pk:
+        raise PermissionDenied
+    form = TractorEnquiryForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, _("Choose an enquiry, test drive or quotation request."))
+        return redirect("tractor_board")
+    enquiry = TractorEnquiry.objects.create(
+        listing=listing,
+        farmer=request.user,
+        request_type=form.cleaned_data["request_type"],
+        message=form.cleaned_data["message"],
+    )
+    notify(listing.dealer, lambda: f"New {enquiry.get_request_type_display().lower()} for {listing}.")
+    messages.success(request, _("Your request was sent. Dealer contact details appear after acceptance."))
+    return redirect("dashboard")
+
+
+@role_required(User.Role.FARMER, User.Role.TRACTOR_DEALER)
+@require_POST
+def tractor_enquiry_action(request, enquiry_id):
+    form = TractorEnquiryActionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, _("Check the dealer response details and try again."))
+        return redirect("dashboard")
+    action = form.cleaned_data["action"]
+    with transaction.atomic():
+        enquiry = get_object_or_404(
+            TractorEnquiry.objects.select_for_update().select_related("listing", "farmer"),
+            pk=enquiry_id,
+        )
+        if (
+            enquiry.status == TractorEnquiry.Status.REQUESTED
+            and enquiry.expires_at <= timezone.now()
+        ):
+            enquiry.status = TractorEnquiry.Status.EXPIRED
+            enquiry.save(update_fields=["status"])
+            messages.error(request, _("This request expired before the dealer responded."))
+            return redirect("dashboard")
+        if action == "book":
+            if request.user.pk != enquiry.farmer_id or enquiry.status != TractorEnquiry.Status.QUOTED:
+                raise PermissionDenied
+            listing = TractorListing.objects.select_for_update().get(pk=enquiry.listing_id)
+            if not listing.active or listing.stock < 1:
+                messages.error(request, _("This tractor is no longer available to book."))
+                return redirect("dashboard")
+            listing.stock -= 1
+            if listing.stock == 0:
+                listing.active = False
+            listing.save(update_fields=["stock", "active"])
+            enquiry.status = TractorEnquiry.Status.BOOKED
+        else:
+            if (
+                request.user.role != User.Role.TRACTOR_DEALER
+                or enquiry.listing.dealer_id != request.user.pk
+            ):
+                raise PermissionDenied
+            if action == "accept" and enquiry.status == TractorEnquiry.Status.REQUESTED:
+                enquiry.status = TractorEnquiry.Status.ACCEPTED
+            elif action == "reject" and enquiry.status in {
+                TractorEnquiry.Status.REQUESTED, TractorEnquiry.Status.ACCEPTED
+            }:
+                if not form.cleaned_data["reason"].strip():
+                    messages.error(request, _("Give a reason when rejecting a request."))
+                    return redirect("dashboard")
+                enquiry.status = TractorEnquiry.Status.REJECTED
+                enquiry.status_reason = form.cleaned_data["reason"].strip()
+            elif action == "quote" and enquiry.status in {
+                TractorEnquiry.Status.REQUESTED, TractorEnquiry.Status.ACCEPTED
+            }:
+                quote = form.cleaned_data["quoted_price"]
+                deposit = form.cleaned_data["booking_deposit"]
+                if not quote or not deposit or deposit >= quote:
+                    messages.error(request, _("Enter a valid quotation and a smaller booking deposit."))
+                    return redirect("dashboard")
+                enquiry.quoted_price = quote
+                enquiry.booking_deposit = deposit
+                enquiry.status = TractorEnquiry.Status.QUOTED
+            elif (
+                action == "schedule"
+                and enquiry.status in {TractorEnquiry.Status.REQUESTED, TractorEnquiry.Status.ACCEPTED}
+                and enquiry.request_type == TractorEnquiry.RequestType.TEST_DRIVE
+            ):
+                scheduled_at = form.cleaned_data["scheduled_at"]
+                if not scheduled_at or scheduled_at <= timezone.now():
+                    messages.error(request, _("Schedule the test drive for a future time."))
+                    return redirect("dashboard")
+                enquiry.scheduled_at = scheduled_at
+                enquiry.status = TractorEnquiry.Status.SCHEDULED
+            elif (
+                action == "record_deposit"
+                and enquiry.status == TractorEnquiry.Status.BOOKED
+                and not enquiry.deposit_received
+            ):
+                enquiry.deposit_received = True
+            elif (
+                action == "sold"
+                and enquiry.status == TractorEnquiry.Status.BOOKED
+                and enquiry.deposit_received
+            ):
+                enquiry.status = TractorEnquiry.Status.SOLD
+            else:
+                raise PermissionDenied
+        enquiry.save()
+    recipient = enquiry.listing.dealer if request.user.pk == enquiry.farmer_id else enquiry.farmer
+    notify(recipient, lambda: f"Tractor request status: {enquiry.get_status_display()}.")
+    messages.success(request, _("Tractor request updated."))
+    return redirect("dashboard")
+
+
+@login_required
+@require_GET
+def tractor_private_document_download(request, listing_id, document_kind):
+    listing = get_object_or_404(TractorListing, pk=listing_id)
+    permitted = (
+        request.user.pk == listing.dealer_id
+        or is_super_admin(request.user)
+        or (
+            request.user.role == User.Role.AREA_ADMIN
+            and object_matches_area(request.user, listing.district, listing.dealer.pincode)
+        )
+        or TractorEnquiry.objects.filter(
+            listing=listing,
+            farmer=request.user,
+            status__in=[
+                TractorEnquiry.Status.ACCEPTED,
+                TractorEnquiry.Status.QUOTED,
+                TractorEnquiry.Status.SCHEDULED,
+                TractorEnquiry.Status.BOOKED,
+                TractorEnquiry.Status.SOLD,
+            ],
+        ).exists()
+    )
+    if not permitted:
+        raise PermissionDenied
+    if document_kind == "rc":
+        public_id, file_format = listing.rc_document_id, listing.rc_document_format
+        resource_type = listing.rc_document_resource_type
+    elif document_kind == "insurance":
+        public_id, file_format = listing.insurance_document_id, listing.insurance_document_format
+        resource_type = listing.insurance_document_resource_type
+    else:
+        raise Http404
+    if not public_id or not file_format:
+        raise Http404
+    return _private_cloudinary_download(public_id, file_format, resource_type)
+
+
+@role_required(User.Role.FARMER)
+@require_POST
+def equipment_order_create(request, listing_id):
+    listing = get_object_or_404(
+        EquipmentListing.objects.filter(
+            active=True,
+            status=Listing.Status.APPROVED,
+            dealer__account_status=User.AccountStatus.APPROVED,
+        ),
+        pk=listing_id,
+    )
+    if listing.dealer_id == request.user.pk:
+        raise PermissionDenied
+    form = EquipmentOrderForm(request.POST, listing=listing)
+    if not form.is_valid():
+        messages.error(request, _("Enter a valid quantity and, for rentals, a valid date range."))
+        return redirect("equipment_board")
+    order = form.save(commit=False)
+    order.listing = listing
+    order.buyer = request.user
+    order.unit_price = listing.price
+    order.total = listing.price * order.quantity
+    order.deposit_total = listing.deposit * order.quantity
+    order.save()
+    notify(listing.dealer, lambda: f"New equipment {listing.get_listing_type_display().lower()} request.")
+    messages.success(request, _("Your request was sent to the dealer."))
+    return redirect("dashboard")
+
+
+@role_required(User.Role.FARMER, User.Role.EQUIPMENT_DEALER)
+@require_POST
+def equipment_order_action(request, order_id):
+    form = EquipmentOrderActionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, _("Choose a valid order action."))
+        return redirect("dashboard")
+    action = form.cleaned_data["action"]
+    initial = get_object_or_404(EquipmentOrder, pk=order_id)
+    with transaction.atomic():
+        listing = get_object_or_404(
+            EquipmentListing.objects.select_for_update(),
+            pk=initial.listing_id,
+        )
+        order = get_object_or_404(
+            EquipmentOrder.objects.select_for_update().select_related("buyer"),
+            pk=order_id,
+            listing=listing,
+        )
+        if (
+            order.status == EquipmentOrder.Status.REQUESTED
+            and order.expires_at <= timezone.now()
+        ):
+            order.status = EquipmentOrder.Status.EXPIRED
+            order.save(update_fields=["status"])
+            messages.error(request, _("This request expired before the dealer responded."))
+            return redirect("dashboard")
+        if action == "cancel":
+            if request.user.pk != order.buyer_id or order.status != EquipmentOrder.Status.REQUESTED:
+                raise PermissionDenied
+            order.status = EquipmentOrder.Status.CANCELLED
+        else:
+            if request.user.role != User.Role.EQUIPMENT_DEALER or listing.dealer_id != request.user.pk:
+                raise PermissionDenied
+            if action == "reject" and order.status == EquipmentOrder.Status.REQUESTED:
+                reason = form.cleaned_data["reason"].strip()
+                if not reason:
+                    messages.error(request, _("Give a reason when rejecting an equipment request."))
+                    return redirect("dashboard")
+                order.status = EquipmentOrder.Status.REJECTED
+                order.status_reason = reason
+            elif action == "accept" and order.status == EquipmentOrder.Status.REQUESTED:
+                if not listing.active or listing.status != Listing.Status.APPROVED:
+                    raise PermissionDenied
+                if listing.listing_type == EquipmentListing.ListingType.SALE:
+                    if listing.stock < order.quantity:
+                        messages.error(request, _("There is not enough stock to accept this order."))
+                        return redirect("dashboard")
+                    listing.stock -= order.quantity
+                    if listing.stock == 0:
+                        listing.active = False
+                    listing.save(update_fields=["stock", "active"])
+                else:
+                    overlapping = EquipmentOrder.objects.filter(
+                        listing=listing,
+                        status__in=[
+                            EquipmentOrder.Status.ACCEPTED,
+                            EquipmentOrder.Status.DELIVERED,
+                        ],
+                        rental_start__lt=order.rental_end,
+                        rental_end__gt=order.rental_start,
+                    ).exclude(pk=order.pk).aggregate(quantity=Sum("quantity"))["quantity"] or 0
+                    if overlapping + order.quantity > listing.stock:
+                        messages.error(request, _("Those dates exceed the equipment available for rent."))
+                        return redirect("dashboard")
+                order.status = EquipmentOrder.Status.ACCEPTED
+            elif action == "delivered" and order.status == EquipmentOrder.Status.ACCEPTED:
+                order.status = EquipmentOrder.Status.DELIVERED
+            elif (
+                action == "returned"
+                and listing.listing_type == EquipmentListing.ListingType.RENT
+                and order.status == EquipmentOrder.Status.DELIVERED
+            ):
+                order.status = EquipmentOrder.Status.RETURNED
+            else:
+                raise PermissionDenied
+        order.save(update_fields=["status", "status_reason"])
+    recipient = listing.dealer if request.user.pk == order.buyer_id else order.buyer
+    notify(recipient, lambda: f"Equipment order status: {order.get_status_display()}.")
+    messages.success(request, _("Equipment order updated."))
+    return redirect("dashboard")
+
+
+@role_required(User.Role.TRACTOR_DEALER, User.Role.EQUIPMENT_DEALER)
+@require_POST
+def dealer_stock_update(request, kind, listing_id):
+    form = DealerStockForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, _("Enter a whole-number stock amount from 0 to 32767."))
+        return redirect("dashboard")
+    if kind == "tractor" and request.user.role == User.Role.TRACTOR_DEALER:
+        listing = get_object_or_404(TractorListing, pk=listing_id, dealer=request.user)
+    elif kind == "equipment" and request.user.role == User.Role.EQUIPMENT_DEALER:
+        listing = get_object_or_404(EquipmentListing, pk=listing_id, dealer=request.user)
+    else:
+        raise PermissionDenied
+    listing.stock = form.cleaned_data["stock"]
+    listing.active = (
+        listing.stock > 0
+        and listing.status == Listing.Status.APPROVED
+        and request.user.account_status == User.AccountStatus.APPROVED
+    )
+    listing.save(update_fields=["stock", "active"])
+    messages.success(request, _("Inventory stock was updated."))
+    return redirect("dashboard")
+
+
 def marketplace(request):
-    listings = Listing.objects.filter(active=True, quantity__gt=0).select_related("seller")
+    listings = Listing.objects.filter(
+        active=True,
+        quantity__gt=0,
+        status=Listing.Status.APPROVED,
+        seller__account_status=User.AccountStatus.APPROVED,
+    ).select_related("seller")
     search = request.GET.get("q", "").strip()[:100]
     category = request.GET.get("category", "")
     district = request.GET.get("district", "").strip()[:80]
@@ -1296,8 +2348,8 @@ def marketplace(request):
     if district:
         listings = listings.filter(district__icontains=district)
     for query_key, lookup, label in (
-        ("min_price", "price__gte", "minimum"),
-        ("max_price", "price__lte", "maximum"),
+        ("min_price", "price__gte", _("minimum")),
+        ("max_price", "price__lte", _("maximum")),
     ):
         raw_price = request.GET.get(query_key, "").strip()
         if not raw_price:
@@ -1305,13 +2357,22 @@ def marketplace(request):
         try:
             price = Decimal(raw_price)
         except (InvalidOperation, ValueError):
-            messages.error(request, f"Enter a valid {label} price.")
+            messages.error(
+                request,
+                _("Enter a valid %(label)s price.") % {"label": label},
+            )
             continue
         if not price.is_finite() or price < 0:
-            messages.error(request, f"Enter a valid {label} price.")
+            messages.error(
+                request,
+                _("Enter a valid %(label)s price.") % {"label": label},
+            )
             continue
         listings = listings.filter(**{lookup: price})
-    listings = listings.exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False)
+    listings = listings.exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False).exclude(
+        Q(seller__role=User.Role.PHARMA)
+        & (Q(seller__licence_expiry__isnull=True) | Q(seller__licence_expiry__lt=timezone.localdate()))
+    )
     return render(
         request,
         "market/marketplace.html",
@@ -1326,46 +2387,64 @@ def marketplace(request):
 @role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_create(request):
-    if request.user.role == User.Role.PHARMA and not request.user.licence_verified:
-        messages.error(request, "Your pharmacy licence must be verified before listing products.")
+    if request.user.role == User.Role.PHARMA and (
+        not request.user.licence_verified
+        or not request.user.licence_expiry
+        or request.user.licence_expiry < timezone.localdate()
+    ):
+        messages.error(request, _("Your pharmacy licence must be verified before listing products."))
         return redirect("role_dashboard", role=ROLE_ROUTES[request.user.role])
     form = ListingForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         listing = form.save(commit=False)
         listing.seller = request.user
+        listing.status = Listing.Status.PENDING
+        listing.active = False
+        listing.verified = False
         listing.save()
-        messages.success(request, "Your listing is now available in the marketplace.")
-        return redirect("marketplace")
-    return render(request, "market/form_page.html", {"form": form, "title": "Create a listing"})
+        messages.success(request, _("Your listing is awaiting administrator approval."))
+        return redirect("dashboard")
+    return render(request, "market/form_page.html", {"form": form, "title": _("Create a listing")})
 
 
 @role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_edit(request, listing_id):
     listing = get_object_or_404(Listing, pk=listing_id, seller=request.user)
-    if request.user.role == User.Role.PHARMA and not request.user.licence_verified:
+    if request.user.role == User.Role.PHARMA and (
+        not request.user.licence_verified
+        or not request.user.licence_expiry
+        or request.user.licence_expiry < timezone.localdate()
+    ):
         raise PermissionDenied
     form = ListingForm(request.POST or None, instance=listing)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Listing and stock updated.")
+        updated = form.save(commit=False)
+        updated.status = Listing.Status.PENDING
+        updated.active = False
+        updated.verified = False
+        updated.review_reason = ""
+        updated.save()
+        messages.success(request, _("Your listing changes are awaiting administrator approval."))
         return redirect("dashboard")
-    return render(request, "market/form_page.html", {"form": form, "title": "Update listing and stock"})
+    return render(request, "market/form_page.html", {"form": form, "title": _("Update listing and stock")})
 
 
 @login_required
 @require_POST
 def order_create(request, listing_id):
+    if request.user.role not in MARKETPLACE_BUYER_ROLES:
+        raise PermissionDenied
     order = None
     method = request.POST.get("payment_method", Order.PaymentMethod.COD)
     try:
         quantity = Decimal(request.POST.get("quantity", "0"))
         if method not in Order.PaymentMethod.values:
-            raise ValidationError("Choose a supported payment method.")
+            raise ValidationError(_("Choose a supported payment method."))
         if method == Order.PaymentMethod.RAZORPAY and (
             not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET
         ):
-            raise ServiceError("Razorpay is not configured. Choose cash on delivery or contact the site administrator.")
+            raise ServiceError(_("Razorpay is not configured. Choose cash on delivery or contact the site administrator."))
         order = create_order(
             listing_id=listing_id,
             buyer=request.user,
@@ -1392,7 +2471,7 @@ def order_create(request, listing_id):
             rollback_unpaid_order(order)
         messages.error(request, str(error))
         return redirect("marketplace")
-    messages.success(request, "Order placed. The seller has been notified.")
+    messages.success(request, _("Order placed. The seller has been notified."))
     return redirect("dashboard")
 
 
@@ -1414,7 +2493,7 @@ def order_status(request, order_id):
             raise PermissionDenied
         if next_status == Order.Status.CANCELLED:
             if order.payments.filter(status=Payment.Status.PAID).exists():
-                messages.error(request, "A paid order cannot be cancelled here; contact support for a refund.")
+                messages.error(request, _("A paid order cannot be cancelled here; contact support for a refund."))
                 return redirect("dashboard")
             order.payments.filter(status=Payment.Status.CREATED).update(status=Payment.Status.FAILED)
             Listing.objects.filter(pk=order.listing_id).update(quantity=F("quantity") + order.quantity)
@@ -1424,9 +2503,20 @@ def order_status(request, order_id):
         if next_status == Order.Status.READY:
             DeliveryTask.objects.get_or_create(order=order)
     recipient = order.buyer if request.user == order.seller else order.seller
-    notify(recipient, f"Order #{order.pk} status: {order.get_status_display()}.")
-    messages.success(request, "Order status updated.")
+    notify(recipient, lambda: f"Order #{order.pk} status: {order.get_status_display()}.")
+    messages.success(request, _("Order status updated."))
     return redirect("dashboard")
+
+
+@login_required
+@require_GET
+def order_invoice(request, order_id):
+    order = get_object_or_404(
+        Order.objects.select_related("listing", "buyer", "seller"),
+        Q(buyer=request.user) | Q(seller=request.user),
+        pk=order_id,
+    )
+    return render(request, "market/invoice.html", {"order": order})
 
 
 @role_required(User.Role.FARMER)
@@ -1437,13 +2527,25 @@ def job_create(request):
         job = form.save(commit=False)
         job.farmer = request.user
         job.save()
-        messages.success(request, "Your farm job has been posted.")
+        messages.success(request, _("Your farm job has been posted."))
         return redirect("job_board")
-    return render(request, "market/form_page.html", {"form": form, "title": "Post a farm job"})
+    return render(request, "market/form_page.html", {"form": form, "title": _("Post a farm job")})
 
 
 def job_board(request):
     jobs = Job.objects.filter(status=Job.Status.OPEN).select_related("farmer")
+    if request.user.is_authenticated and request.user.role == User.Role.WORKER:
+        districts = [
+            district.strip()
+            for district in request.user.service_area.split(",")
+            if district.strip()
+        ]
+        if not districts and request.user.district:
+            districts = [request.user.district]
+        area_filter = Q(pk__in=[])
+        for area in districts:
+            area_filter |= Q(district__iexact=area)
+        jobs = jobs.filter(area_filter)
     district = request.GET.get("district", "").strip()[:80]
     if district:
         jobs = jobs.filter(district__icontains=district)
@@ -1454,6 +2556,8 @@ def job_board(request):
 @require_POST
 def job_apply(request, job_id):
     job = get_object_or_404(Job, pk=job_id, status=Job.Status.OPEN)
+    if not user_serves_district(request.user, job.district):
+        raise PermissionDenied
     try:
         application, created = JobApplication.objects.get_or_create(
             job=job,
@@ -1463,10 +2567,10 @@ def job_apply(request, job_id):
     except IntegrityError:
         created = False
     if created:
-        notify(job.farmer, f"{request.user.get_full_name()} applied for {job.title}.")
-        messages.success(request, "Your application has been sent.")
+        notify(job.farmer, lambda: f"{request.user.get_full_name()} applied for {job.title}.")
+        messages.success(request, _("Your application has been sent."))
     else:
-        messages.info(request, "You have already applied for this job.")
+        messages.info(request, _("You have already applied for this job."))
     return redirect("job_board")
 
 
@@ -1485,9 +2589,9 @@ def job_select(request, application_id):
             job=job, status=JobApplication.Status.SELECTED
         ).count()
         if job.status != Job.Status.OPEN or application.status != JobApplication.Status.APPLIED:
-            messages.error(request, "This application cannot be selected.")
+            messages.error(request, _("This application cannot be selected."))
         elif selected >= job.workers_needed:
-            messages.error(request, "All positions for this job have been filled.")
+            messages.error(request, _("All positions for this job have been filled."))
         else:
             application.status = JobApplication.Status.SELECTED
             application.save(update_fields=["status"])
@@ -1498,10 +2602,10 @@ def job_select(request, application_id):
                     job=job, status=JobApplication.Status.APPLIED
                 ).exclude(pk=application.pk)
                 for applicant in UserModel.objects.filter(job_applications__in=remaining).distinct():
-                    notify(applicant, f"The positions for {job.title} have been filled.")
+                    notify(applicant, lambda: f"The positions for {job.title} have been filled.")
                 remaining.update(status=JobApplication.Status.DECLINED)
-            notify(application.worker, f"You were selected for {job.title}.")
-            messages.success(request, "Worker selected. Their phone is now visible in your dashboard.")
+            notify(application.worker, lambda: f"You were selected for {job.title}.")
+            messages.success(request, _("Worker selected. Their phone is now visible in your dashboard."))
     return redirect("role_dashboard", role="farmer")
 
 
@@ -1512,14 +2616,22 @@ def vehicle_create(request):
     if request.method == "POST" and form.is_valid():
         vehicle = form.save(commit=False)
         vehicle.owner = request.user
+        vehicle.status = Vehicle.Status.PENDING
+        vehicle.active = False
         vehicle.save()
-        messages.success(request, "Vehicle added to your fleet.")
+        messages.success(request, _("Vehicle listing is awaiting administrator approval."))
         return redirect("role_dashboard", role="vehicle")
-    return render(request, "market/form_page.html", {"form": form, "title": "Add a vehicle"})
+    return render(request, "market/form_page.html", {"form": form, "title": _("Add a vehicle")})
 
 
 def vehicle_board(request):
-    vehicles = Vehicle.objects.filter(active=True).select_related("owner")
+    vehicles = Vehicle.objects.filter(
+        active=True,
+        status=Vehicle.Status.APPROVED,
+        owner__account_status=User.AccountStatus.APPROVED,
+        insurance_expiry__gte=timezone.localdate(),
+        puc_expiry__gte=timezone.localdate(),
+    ).select_related("owner")
     district = request.GET.get("district", "").strip()[:80]
     if district:
         vehicles = vehicles.filter(district__icontains=district)
@@ -1545,9 +2657,9 @@ def bulk_create(request):
         requirement = form.save(commit=False)
         requirement.company = request.user
         requirement.save()
-        messages.success(request, "Your bulk requirement is open for farmer offers.")
+        messages.success(request, _("Your bulk requirement is open for farmer offers."))
         return redirect("bulk_board")
-    return render(request, "market/form_page.html", {"form": form, "title": "Post a bulk requirement"})
+    return render(request, "market/form_page.html", {"form": form, "title": _("Post a bulk requirement")})
 
 
 @role_required(User.Role.FARMER)
@@ -1565,17 +2677,17 @@ def bulk_offer_create(request, requirement_id):
         offer.requirement = requirement
         offer.farmer = request.user
         if offer.quantity > requirement.quantity:
-            messages.error(request, "Your offer cannot exceed the requested quantity.")
+            messages.error(request, _("Your offer cannot exceed the requested quantity."))
         else:
             try:
                 offer.save()
             except IntegrityError:
-                messages.error(request, "You have already offered for this requirement.")
+                messages.error(request, _("You have already offered for this requirement."))
             else:
-                notify(requirement.company, f"A farmer made an offer for {requirement.title}.")
-                messages.success(request, "Your offer has been sent to the company.")
+                notify(requirement.company, lambda: f"A farmer made an offer for {requirement.title}.")
+                messages.success(request, _("Your offer has been sent to the company."))
     else:
-        messages.error(request, "Enter a valid quantity and price for your offer.")
+        messages.error(request, _("Enter a valid quantity and price for your offer."))
     return redirect("bulk_board")
 
 
@@ -1596,7 +2708,7 @@ def bulk_offer_select(request, offer_id):
                 or requirement.closes_on < timezone.localdate()
                 or offer.status != FarmerOffer.Status.OFFERED
             ):
-                raise ValidationError("This offer is no longer available.")
+                raise ValidationError(_("This offer is no longer available."))
             offer.status = FarmerOffer.Status.SELECTED
             offer.save(update_fields=["status"])
             FarmerOffer.objects.filter(requirement=requirement).exclude(pk=offer.pk).update(
@@ -1619,8 +2731,8 @@ def bulk_offer_select(request, offer_id):
     except ValidationError as error:
         messages.error(request, str(error))
     else:
-        notify(offer.farmer, f"Your offer for {requirement.title} was accepted.")
-        messages.success(request, "Farmer offer accepted; a bulk order is now recorded.")
+        notify(offer.farmer, lambda: f"Your offer for {requirement.title} was accepted.")
+        messages.success(request, _("Farmer offer accepted; a bulk order is now recorded."))
     return redirect("role_dashboard", role="company")
 
 
@@ -1639,14 +2751,25 @@ def bulk_order_status(request, bulk_order_id):
         bulk_order.status = target
         bulk_order.save(update_fields=["status"])
     other_party = bulk_order.company if request.user == bulk_order.farmer else bulk_order.farmer
-    notify(other_party, f"Bulk order #{bulk_order.pk} status: {bulk_order.get_status_display()}.")
+    notify(other_party, lambda: f"Bulk order #{bulk_order.pk} status: {bulk_order.get_status_display()}.")
     return redirect("dashboard")
 
 
 @login_required
 @require_POST
 def vehicle_request(request, vehicle_id):
-    vehicle = get_object_or_404(Vehicle, pk=vehicle_id, active=True)
+    if request.user.role != User.Role.FARMER:
+        raise PermissionDenied
+    vehicle = get_object_or_404(
+        Vehicle.objects.filter(
+            status=Vehicle.Status.APPROVED,
+            active=True,
+            insurance_expiry__gte=timezone.localdate(),
+            puc_expiry__gte=timezone.localdate(),
+            owner__account_status=User.AccountStatus.APPROVED,
+        ),
+        pk=vehicle_id,
+    )
     if vehicle.owner_id == request.user.pk:
         raise PermissionDenied
     try:
@@ -1674,7 +2797,7 @@ def vehicle_request(request, vehicle_id):
             None,
         )
     except (ValueError, InvalidOperation, ValidationError):
-        messages.error(request, "Enter a valid pickup time and distance.")
+        messages.error(request, _("Enter a valid pickup time and distance."))
         return redirect("vehicle_board")
     booking = VehicleBooking.objects.create(
         vehicle=vehicle,
@@ -1686,8 +2809,8 @@ def vehicle_request(request, vehicle_id):
         distance_km=distance,
         estimated_total=total,
     )
-    notify(vehicle.owner, f"A vehicle booking was requested for {pickup_at:%d %b %Y %H:%M}.")
-    messages.success(request, "Booking request sent. Your phone will be shared after approval.")
+    notify(vehicle.owner, lambda: f"A vehicle booking was requested for {pickup_at:%d/%m/%Y %H:%M}.")
+    messages.success(request, _("Booking request sent. Your phone will be shared after approval."))
     return redirect("dashboard")
 
 
@@ -1703,18 +2826,22 @@ def vehicle_booking_update(request, booking_id):
     try:
         if action == "approve":
             approve_vehicle_booking(booking)
-            status_label = "approved"
         elif action == "complete" and booking.status == VehicleBooking.Status.APPROVED:
             booking.status = VehicleBooking.Status.COMPLETED
             booking.save(update_fields=["status"])
-            status_label = "completed"
         else:
-            raise ValidationError("This booking action is not available.")
+            raise ValidationError(_("This booking action is not available."))
     except ValidationError as error:
         messages.error(request, str(error))
     else:
-        notify(booking.requester, f"Your vehicle booking was {status_label}.")
-        messages.success(request, f"Booking {status_label}.")
+        notify(
+            booking.requester,
+            lambda: f"Your vehicle booking was {booking.get_status_display()}.",
+        )
+        messages.success(
+            request,
+            _("Booking %(status)s.") % {"status": booking.get_status_display()},
+        )
     return redirect("role_dashboard", role="vehicle")
 
 
@@ -1730,22 +2857,71 @@ def delivery_toggle(request):
 @require_POST
 def delivery_accept(request, task_id):
     if not request.user.is_available:
-        messages.error(request, "Set your delivery availability to available before accepting a task.")
+        messages.error(request, _("Set your delivery availability to available before accepting a task."))
         return redirect("role_dashboard", role="delivery")
-    with transaction.atomic():
-        task = DeliveryTask.objects.filter(
+    if not request.user.service_area:
+        raise PermissionDenied
+    available_districts = [
+        district.strip()
+        for district in request.user.service_area.split(",")
+        if district.strip()
+    ]
+    area_filter = Q(pk__in=[])
+    for district in available_districts:
+        area_filter |= Q(order__listing__district__iexact=district)
+    try:
+        candidate = get_object_or_404(
+            DeliveryTask.objects.select_related("order__listing"),
             pk=task_id,
             status=DeliveryTask.Status.OPEN,
-            partner__isnull=True,
-        ).update(partner=request.user, status=DeliveryTask.Status.ACCEPTED)
-        if task != 1:
-            messages.error(request, "Another partner accepted this task, or it is no longer available.")
-            return redirect("role_dashboard", role="delivery")
-        delivery_task = get_object_or_404(DeliveryTask.objects.select_related("order"), pk=task_id)
-        delivery_task.order.status = Order.Status.OUT_FOR_DELIVERY
-        delivery_task.order.save(update_fields=["status"])
-        notify(delivery_task.order.buyer, "A delivery partner accepted your order.")
-    messages.success(request, "Delivery task accepted.")
+            expires_at__gt=timezone.now(),
+        )
+    except OperationalError as error:
+        if connection.vendor != "sqlite" or "locked" not in str(error).casefold():
+            raise
+        logger.warning("SQLite was busy reading delivery task %s", task_id)
+        messages.error(request, _("The database is busy. Please retry accepting this task."))
+        return redirect("role_dashboard", role="delivery")
+    if not user_serves_district(request.user, candidate.order.listing.district):
+        raise PermissionDenied
+    active_tasks = DeliveryTask.objects.filter(
+        partner=request.user,
+        status__in=[DeliveryTask.Status.ACCEPTED, DeliveryTask.Status.PICKED_UP],
+    )
+    try:
+        with transaction.atomic():
+            task = DeliveryTask.objects.filter(
+                pk=task_id,
+                status=DeliveryTask.Status.OPEN,
+                partner__isnull=True,
+                expires_at__gt=timezone.now(),
+            ).filter(area_filter).filter(~Exists(active_tasks)).update(
+                partner=request.user,
+                status=DeliveryTask.Status.ACCEPTED,
+            )
+            if task != 1:
+                messages.error(
+                    request,
+                    _("Another partner accepted this task, or you already have an active delivery."),
+                )
+                return redirect("role_dashboard", role="delivery")
+            delivery_task = get_object_or_404(
+                DeliveryTask.objects.select_related("order"),
+                pk=task_id,
+            )
+            delivery_task.order.status = Order.Status.OUT_FOR_DELIVERY
+            delivery_task.order.save(update_fields=["status"])
+            notify(delivery_task.order.buyer, N_("A delivery partner accepted your order."))
+    except IntegrityError:
+        messages.error(request, _("You already have an active delivery or another partner accepted this task."))
+        return redirect("role_dashboard", role="delivery")
+    except OperationalError as error:
+        if connection.vendor != "sqlite" or "locked" not in str(error).casefold():
+            raise
+        logger.warning("SQLite was busy during delivery acceptance for task %s", task_id)
+        messages.error(request, _("The database is busy. Please retry accepting this task."))
+        return redirect("role_dashboard", role="delivery")
+    messages.success(request, _("Delivery task accepted."))
     return redirect("role_dashboard", role="delivery")
 
 
@@ -1765,8 +2941,8 @@ def delivery_update(request, task_id):
     if target == DeliveryTask.Status.DELIVERED:
         task.order.status = Order.Status.DELIVERED
         task.order.save(update_fields=["status"])
-        notify(task.order.buyer, "Your order has been delivered.")
-        notify(task.order.seller, "Your order has been delivered.")
+        notify(task.order.buyer, N_("Your order has been delivered."))
+        notify(task.order.seller, N_("Your order has been delivered."))
     return redirect("role_dashboard", role="delivery")
 
 
@@ -1785,12 +2961,12 @@ def review_create(request, order_id):
             },
         )
         if not created:
-            messages.error(request, "A review has already been submitted for this order.")
+            messages.error(request, _("A review has already been submitted for this order."))
         else:
-            notify(order.seller, f"You received a {review.rating}-star review.")
-            messages.success(request, "Thank you for reviewing your order.")
+            notify(order.seller, lambda: f"You received a {review.rating}-star review.")
+            messages.success(request, _("Thank you for reviewing your order."))
     else:
-        messages.error(request, "Choose a rating from 1 to 5.")
+        messages.error(request, _("Choose a rating from 1 to 5."))
     return redirect("dashboard")
 
 
@@ -1820,7 +2996,7 @@ def payment_verify(request, payment_id):
             payment.save(update_fields=["status", "updated_at"])
         messages.error(request, str(error))
     else:
-        messages.success(request, "Payment verified successfully.")
+        messages.success(request, _("Payment verified successfully."))
     return redirect("dashboard")
 
 
@@ -1847,8 +3023,11 @@ def lab_payment_verify(request, payment_id):
             payment.booking.save(update_fields=["payment_status", "updated_at"])
         messages.error(request, str(error))
     else:
-        notify(payment.booking.lab.user, f"Payment received for laboratory booking #{payment.booking_id}.")
-        messages.success(request, "Laboratory payment verified.")
+        notify(
+            payment.booking.lab.user,
+            lambda: f"Payment received for laboratory booking #{payment.booking_id}.",
+        )
+        messages.success(request, _("Laboratory payment verified."))
     return redirect("dashboard")
 
 
@@ -1894,10 +3073,13 @@ def razorpay_webhook(request):
 @login_required
 @require_POST
 def cloudinary_signature(request):
-    if request.user.role not in SELLER_ROLES:
+    if (
+        request.user.role not in MEDIA_UPLOAD_ROLES
+        or request.user.account_status != User.AccountStatus.APPROVED
+    ):
         raise PermissionDenied
     try:
-        signature = create_upload_signature()
+        signature = create_upload_signature(request.user)
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=503)
     return JsonResponse(signature)

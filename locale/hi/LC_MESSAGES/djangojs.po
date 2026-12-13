@@ -1,0 +1,138 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: InnovateFarmEasy360 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-13 09:06+0530\n"
+"PO-Revision-Date: 2026-12-13 09:00+0530\n"
+"Last-Translator: InnovateFarmEasy360 localization team\n"
+"Language-Team: Hindi\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+#: static/market/site.js:129
+msgid "Choose a file first."
+msgstr "पहले एक फ़ाइल चुनें।"
+
+#: static/market/site.js:133
+msgid "Choose a supported file under 10 MB."
+msgstr "10 MB से छोटी समर्थित फ़ाइल चुनें।"
+
+#: static/market/site.js:151
+msgid "Could not prepare the media upload."
+msgstr "मीडिया अपलोड तैयार नहीं हो सका।"
+
+#: static/market/site.js:169
+msgid "Cloudinary rejected the upload."
+msgstr "Cloudinary ने अपलोड अस्वीकार कर दिया।"
+
+#: static/market/site.js:187
+msgid "Preparing a secure upload…"
+msgstr "सुरक्षित अपलोड तैयार हो रहा है…"
+
+#: static/market/site.js:193
+msgid "Upload complete. Save the listing to attach this media."
+msgstr "अपलोड पूरा हुआ। इस मीडिया को जोड़ने के लिए सूची सहेजें।"
+
+#: static/market/site.js:195 static/market/site.js:340
+msgid "Upload failed. Check your connection and Cloudinary setup."
+msgstr "अपलोड विफल हुआ। अपना इंटरनेट कनेक्शन और Cloudinary सेटअप जाँचें।"
+
+#: static/market/site.js:207
+msgid "Choose at least one photo or video first."
+msgstr "पहले कम से कम एक फ़ोटो या वीडियो चुनें।"
+
+#: static/market/site.js:215 static/market/site.js:241
+msgid "Videos are supported only for tractor listings."
+msgstr "वीडियो केवल ट्रैक्टर की सूचियों के लिए उपलब्ध हैं।"
+
+#: static/market/site.js:222
+msgid "The saved photo list is invalid. Reload this form and try again."
+msgstr "सहेजी गई फ़ोटो सूची मान्य नहीं है। यह फ़ॉर्म फिर से खोलकर कोशिश करें।"
+
+#: static/market/site.js:226
+msgid "Upload no more than eight photos."
+msgstr "अधिकतम आठ फ़ोटो अपलोड करें।"
+
+#: static/market/site.js:230
+msgid "This listing form is missing its photo field."
+msgstr "इस सूची फ़ॉर्म में फ़ोटो का फ़ील्ड नहीं है।"
+
+#: static/market/site.js:235
+msgid "Preparing secure dealer media upload…"
+msgstr "डीलर का मीडिया सुरक्षित रूप से अपलोड करने की तैयारी हो रही है…"
+
+#: static/market/site.js:249
+msgid "Dealer media uploaded. Save the listing to submit it for review."
+msgstr "डीलर का मीडिया अपलोड हो गया। समीक्षा के लिए सूची सहेजें।"
+
+#: static/market/site.js:251
+msgid "Upload failed. Check Cloudinary configuration and try again."
+msgstr "अपलोड विफल हुआ। Cloudinary की सेटिंग जाँचकर फिर कोशिश करें।"
+
+#: static/market/site.js:265
+msgid "Preparing secure logo upload…"
+msgstr "लोगो सुरक्षित रूप से अपलोड करने की तैयारी हो रही है…"
+
+#: static/market/site.js:269
+msgid "Choose an image file for the dealership logo."
+msgstr "डीलरशिप के लोगो के लिए एक चित्र फ़ाइल चुनें।"
+
+#: static/market/site.js:272
+msgid "Logo uploaded. Save your profile to display it."
+msgstr "लोगो अपलोड हो गया। उसे दिखाने के लिए अपनी प्रोफ़ाइल सहेजें।"
+
+#: static/market/site.js:274
+msgid "Logo upload failed. Check your connection and Cloudinary setup."
+msgstr "लोगो अपलोड नहीं हुआ। अपना कनेक्शन और Cloudinary सेटअप जाँचें।"
+
+#: static/market/site.js:286
+msgid "Choose a profile photo first."
+msgstr "पहले प्रोफ़ाइल फ़ोटो चुनें।"
+
+#: static/market/site.js:290
+msgid "Choose a JPEG, PNG or WebP image under 5 MB."
+msgstr "5 MB से छोटी JPEG, PNG या WebP तस्वीर चुनें।"
+
+#: static/market/site.js:295
+msgid "Preparing a secure image upload…"
+msgstr "तस्वीर सुरक्षित रूप से अपलोड करने की तैयारी हो रही है…"
+
+#: static/market/site.js:303
+msgid "Choose an image file for your profile photo."
+msgstr "अपनी प्रोफ़ाइल फ़ोटो के लिए एक तस्वीर चुनें।"
+
+#: static/market/site.js:306
+msgid "Profile photo uploaded. Save or submit the form to use it."
+msgstr "प्रोफ़ाइल फ़ोटो अपलोड हो गई। उसका उपयोग करने के लिए फ़ॉर्म सहेजें या जमा करें।"
+
+#: static/market/site.js:308
+msgid "Photo upload failed. Check your connection and Cloudinary setup."
+msgstr "फ़ोटो अपलोड नहीं हुई। अपना कनेक्शन और Cloudinary सेटअप जाँचें।"
+
+#: static/market/site.js:325
+msgid "Preparing a private upload…"
+msgstr "निजी फ़ाइल अपलोड करने की तैयारी हो रही है…"
+
+#: static/market/site.js:338
+msgid "Private upload complete. Submit this document for review."
+msgstr "निजी फ़ाइल अपलोड हो गई। समीक्षा के लिए यह दस्तावेज़ जमा करें।"
+
+#: static/market/site.js:349
+msgid "Secure checkout did not load. Check your connection and try again."
+msgstr "सुरक्षित भुगतान पेज नहीं खुला। अपना कनेक्शन जाँचकर फिर कोशिश करें।"
+
+#: static/market/site.js:368
+msgid ""
+"Checkout closed. You can try again or review the order from your dashboard."
+msgstr "भुगतान पेज बंद हो गया। फिर कोशिश करें या अपने डैशबोर्ड पर ऑर्डर देखें।"
+
+#: static/market/site.js:373
+msgid "Payment failed. Please try again."
+msgstr "भुगतान नहीं हुआ। कृपया फिर कोशिश करें।"

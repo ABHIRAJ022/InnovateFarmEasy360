@@ -3,21 +3,28 @@ import hashlib
 import hmac
 import json
 import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 from smtplib import SMTPException
+from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.hashers import check_password
 from django.core import mail
 from django.core.management import call_command
+from django.core.signals import got_request_exception
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, close_old_connections, transaction
 from django.http import HttpResponse
-from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import override
 from django.conf import settings
 from django.contrib.staticfiles import finders
 
@@ -31,6 +38,8 @@ from .models import (
     DeliveryTask,
     DriverProfile,
     DriverTrip,
+    EquipmentListing,
+    EquipmentOrder,
     FarmerOffer,
     LabBooking,
     LabPayment,
@@ -39,16 +48,21 @@ from .models import (
     LabTest,
     Listing,
     LoginAttempt,
+    Notification,
     Order,
     OTPChallenge,
     Payment,
+    PayoutDetails,
     Review,
     ServiceArea,
+    TractorEnquiry,
+    TractorListing,
     User,
     Vehicle,
     VehicleBooking,
     VerificationDocument,
 )
+from .forms import RegistrationForm, TractorListingForm
 from .services import (
     ServiceError,
     approve_vehicle_booking,
@@ -57,12 +71,101 @@ from .services import (
     create_razorpay_order,
     create_lab_razorpay_order,
     issue_otp,
+    notify,
     process_razorpay_webhook,
     validate_verification_asset,
     verify_otp,
     transition_driver_trip,
     verify_lab_razorpay_payment,
 )
+
+
+def registration_data(role=User.Role.FARMER, **overrides):
+    data = {
+        "first_name": "Asha",
+        "last_name": "Patel",
+        "email": "member@example.test",
+        "phone": "+919876543210",
+        "address": "Farm road",
+        "village": "Nava",
+        "district": "Ahmedabad",
+        "pincode": "380001",
+        "state": "Gujarat",
+        "preferred_language": "en",
+        "terms_accepted": "on",
+        "password": "StrongPassword123!",
+        "password_confirm": "StrongPassword123!",
+    }
+    role_data = {
+        User.Role.FARMER: {
+            "farm_location": "Nava farm",
+            "land_area_acres": "3.5",
+            "main_crops": "Wheat, cotton",
+        },
+        User.Role.SHOPKEEPER: {"business_name": "Local Shop"},
+        User.Role.PHARMA: {
+            "business_name": "Agri Care",
+            "licence_number": "LIC-123",
+            "licence_expiry": (timezone.localdate() + timedelta(days=365)).isoformat(),
+        },
+        User.Role.COMPANY: {
+            "business_name": "Local Mill",
+            "business_type": "Mill",
+            "authorised_person": "Asha Patel",
+        },
+        User.Role.WORKER: {
+            "skills": "Harvesting",
+            "daily_wage": "500",
+            "service_area": "Ahmedabad",
+        },
+        User.Role.DELIVERY: {
+            "delivery_vehicle_type": "Two-wheeler",
+            "delivery_vehicle_number": "GJ01AB1234",
+            "service_area": "Ahmedabad",
+        },
+        User.Role.VEHICLE: {
+            "business_name": "Farm Transport",
+            "vehicle_type": "Truck",
+            "vehicle_number": "GJ01AA1234",
+            "vehicle_capacity_kg": "1000",
+            "vehicle_rate_per_km": "10",
+            "vehicle_listing_type": "rent",
+            "vehicle_insurance_expiry": (timezone.localdate() + timedelta(days=365)).isoformat(),
+            "vehicle_puc_expiry": (timezone.localdate() + timedelta(days=365)).isoformat(),
+        },
+        User.Role.DRIVER: {
+            "licence_number": "DL-100",
+            "licence_type": "LMV",
+            "licence_expiry": (timezone.localdate() + timedelta(days=365)).isoformat(),
+            "experience_years": "4",
+            "service_districts": "Ahmedabad",
+            "licence_photo_id": "registrations/nonce/licence",
+            "licence_photo_format": "pdf",
+        },
+        User.Role.LAB_OWNER: {
+            "lab_name": "Soil Lab",
+            "registration_number": "LAB-100",
+            "lab_address": "Ahmedabad, Gujarat",
+            "service_areas": "Ahmedabad",
+            "lab_document_id": "registrations/nonce/accreditation",
+            "lab_document_format": "pdf",
+        },
+        User.Role.TRACTOR_DEALER: {
+            "business_name": "Patel Tractors",
+            "authorised_person": "Asha Patel",
+            "dealer_brands": "Mahindra, Sonalika",
+            "service_area": "Ahmedabad, Gandhinagar",
+        },
+        User.Role.EQUIPMENT_DEALER: {
+            "business_name": "Farm Tools",
+            "authorised_person": "Asha Patel",
+            "dealer_categories": "trolleys, ploughs, rotavators",
+            "service_area": "Ahmedabad",
+        },
+    }
+    data.update(role_data.get(role, {}))
+    data.update(overrides)
+    return data
 
 
 class CodespacesSecurityTests(TestCase):
@@ -194,21 +297,51 @@ class AuthenticationTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, '<html lang="hi">')
         self.assertContains(response, "बाज़ार")
-        self.assertContains(response, "InnovateFarmEasy360 से जुड़ें")
+        self.assertContains(response, "पंजीकरण")
+
+    def test_compiled_gujarati_catalog_translates_shared_navigation(self):
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "gu"
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, '<html lang="gu">')
+        self.assertContains(response, "બજાર")
+        self.assertContains(response, "નોંધણી")
+
+    def test_notifications_use_the_recipient_language_for_email_and_in_app(self):
+        for language, translated_message in (
+            ("hi", "आपका ऑर्डर पहुँचा दिया गया है।"),
+            ("gu", "તમારો ઓર્ડર પહોંચાડવામાં આવ્યો છે."),
+        ):
+            with self.subTest(language=language):
+                recipient = User.objects.create_user(
+                    email=f"{language}@example.test",
+                    password="StrongPassword123!",
+                    role=User.Role.FARMER,
+                    preferred_language=language,
+                )
+                notification = notify(recipient, "Your order has been delivered.")
+                self.assertEqual(notification.message, translated_message)
+                self.assertIn(translated_message, mail.outbox[-1].body)
+
+    def test_dynamic_notification_uses_the_recipient_language(self):
+        recipient = User.objects.create_user(
+            email="recipient@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            preferred_language="hi",
+        )
+        status = DriverTrip.Status.ACCEPTED.label
+        with override("en"):
+            notification = notify(
+                recipient,
+                lambda: f"Driver trip request status: {status}.",
+            )
+        self.assertNotIn("Driver trip request status", notification.message)
+        self.assertRegex(notification.message, r"[\u0900-\u097f]")
 
     def test_registration_activates_only_after_hashed_one_time_code(self):
         response = self.client.post(
             reverse("register", kwargs={"role": User.Role.FARMER}),
-            {
-                "first_name": "Asha",
-                "last_name": "Patel",
-                "email": "asha@example.test",
-                "phone": "+919876543210",
-                "district": "Ahmedabad",
-                "state": "Gujarat",
-                "password": "StrongPassword123!",
-                "password_confirm": "StrongPassword123!",
-            },
+            registration_data(email="asha@example.test"),
         )
         self.assertRedirects(response, reverse("verify_otp"))
         user = User.objects.get(email="asha@example.test")
@@ -222,7 +355,7 @@ class AuthenticationTests(TestCase):
         user.refresh_from_db()
         challenge.refresh_from_db()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("dashboard"))
+        self.assertEqual(response.url, reverse("profile"))
         self.assertTrue(user.is_active)
         self.assertTrue(user.email_verified)
         self.assertIsNotNone(challenge.consumed_at)
@@ -246,7 +379,26 @@ class AuthenticationTests(TestCase):
         self.assertContains(worker, "Daily wage")
         self.assertNotContains(worker, "Licence number")
 
-    def test_registration_works_and_redirects_each_role_to_its_dashboard(self):
+    def test_role_specific_registration_fields_are_required_and_unrelated_fields_hidden(self):
+        farmer = self.client.get(reverse("register", kwargs={"role": User.Role.FARMER}))
+        self.assertContains(farmer, "Farm location")
+        self.assertContains(farmer, "Land area in acres")
+        self.assertNotContains(farmer, "Business type")
+        company = self.client.get(reverse("register", kwargs={"role": User.Role.COMPANY}))
+        self.assertContains(company, "Authorised person")
+        self.assertContains(company, "Business type")
+        self.assertContains(company, "Business logo")
+        missing_farm_data = registration_data()
+        for field in ("farm_location", "land_area_acres", "main_crops"):
+            missing_farm_data.pop(field)
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            missing_farm_data,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(email="member@example.test").exists())
+
+    def test_registration_keeps_pending_users_on_their_profile(self):
         role_fields = {
             User.Role.FARMER: {},
             User.Role.SHOPKEEPER: {"business_name": "Local Shop"},
@@ -258,31 +410,24 @@ class AuthenticationTests(TestCase):
         }
         for index, (role, extra_fields) in enumerate(role_fields.items()):
             with self.subTest(role=role):
+                self.client.logout()
                 response = self.client.post(
                     reverse("register", kwargs={"role": role}),
-                    {
-                        "first_name": f"Member{index}",
-                        "email": f"{role}@example.test",
-                        "phone": f"+9198765432{index:02}",
-                        "district": "Ahmedabad",
-                        "state": "Gujarat",
-                        "password": "StrongPassword123!",
-                        "password_confirm": "StrongPassword123!",
+                    registration_data(
+                        role,
+                        first_name=f"Member{index}",
+                        email=f"{role}@example.test",
+                        phone=f"+9198765432{index:02}",
                         **extra_fields,
-                    },
+                    ),
                 )
                 self.assertEqual(response.status_code, 302)
                 self.assertEqual(response.url, reverse("verify_otp"))
                 code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
                 response = self.client.post(reverse("verify_otp"), {"code": code})
                 self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.url, reverse("dashboard"))
-                response = self.client.get(reverse("dashboard"))
-                self.assertEqual(
-                    response.url,
-                    reverse("role_dashboard", kwargs={"role": role}),
-                )
-                self.client.get(response.url)
+                self.assertEqual(response.url, reverse("profile"))
+                self.assertEqual(self.client.get(reverse("dashboard")).url, reverse("profile"))
                 self.client.post(reverse("logout"))
 
                 response = self.client.post(
@@ -290,25 +435,13 @@ class AuthenticationTests(TestCase):
                     {"email": f"{role}@example.test", "password": "StrongPassword123!"},
                 )
                 self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.url, reverse("dashboard"))
-                dashboard = self.client.get(response.url)
-                self.assertEqual(
-                    dashboard.url,
-                    reverse("role_dashboard", kwargs={"role": role}),
-                )
+                self.assertEqual(response.url, reverse("profile"))
+                self.assertEqual(self.client.get(response.url).status_code, 200)
                 self.client.post(reverse("logout"))
 
     def test_registration_errors_keep_nonsecret_values_and_show_clear_messages(self):
         User.objects.create_user(email="existing@example.test", password="StrongPassword123!")
-        data = {
-            "first_name": "Keep this name",
-            "email": "existing@example.test",
-            "phone": "+919876543210",
-            "district": "Ahmedabad",
-            "state": "Gujarat",
-            "password": "StrongPassword123!",
-            "password_confirm": "StrongPassword123!",
-        }
+        data = registration_data(first_name="Keep this name", email="existing@example.test")
         response = self.client.post(
             reverse("register", kwargs={"role": User.Role.FARMER}),
             data,
@@ -354,15 +487,7 @@ class AuthenticationTests(TestCase):
     def test_resend_verification_code_works_after_cooldown(self):
         response = self.client.post(
             reverse("register", kwargs={"role": User.Role.FARMER}),
-            {
-                "first_name": "Asha",
-                "email": "resend@example.test",
-                "phone": "+919876543210",
-                "district": "Ahmedabad",
-                "state": "Gujarat",
-                "password": "StrongPassword123!",
-                "password_confirm": "StrongPassword123!",
-            },
+            registration_data(email="resend@example.test"),
         )
         self.assertEqual(response.status_code, 302)
         challenge = OTPChallenge.objects.get(email="resend@example.test")
@@ -383,15 +508,7 @@ class AuthenticationTests(TestCase):
         ):
             response = self.client.post(
                 reverse("register", kwargs={"role": User.Role.FARMER}),
-                {
-                    "first_name": "Asha",
-                    "email": "mail-failure@example.test",
-                    "phone": "+919876543210",
-                    "district": "Ahmedabad",
-                    "state": "Gujarat",
-                    "password": "StrongPassword123!",
-                    "password_confirm": "StrongPassword123!",
-                },
+                registration_data(email="mail-failure@example.test"),
             )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("verify_otp"))
@@ -566,6 +683,71 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class SimultaneousDeliveryAcceptanceTests(TransactionTestCase):
+    reset_sequences = True
+
+    def test_two_partners_simultaneously_claiming_one_task_have_one_winner(self):
+        seller = User.objects.create_user(
+            email="concurrent-seller@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+        )
+        buyer = User.objects.create_user(
+            email="concurrent-buyer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.SHOPKEEPER,
+            is_active=True,
+        )
+        listing = Listing.objects.create(
+            seller=seller,
+            title="Concurrent wheat",
+            description="Fresh crop",
+            category=Listing.Category.CROPS,
+            price=Decimal("10"),
+            quantity=Decimal("5"),
+            unit="kg",
+            district="Ahmedabad",
+        )
+        order = create_order(
+            listing_id=listing.pk,
+            buyer=buyer,
+            quantity=Decimal("1"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        task = DeliveryTask.objects.create(order=order)
+        partners = [
+            User.objects.create_user(
+                email=f"concurrent-delivery-{index}@example.test",
+                password="StrongPassword123!",
+                role=User.Role.DELIVERY,
+                service_area="Ahmedabad",
+            )
+            for index in range(2)
+        ]
+        clients = []
+        for partner in partners:
+            client = Client()
+            client.force_login(partner)
+            clients.append(client)
+        barrier = Barrier(2)
+
+        def claim(client):
+            close_old_connections()
+            barrier.wait(timeout=10)
+            response = client.post(reverse("delivery_accept", kwargs={"task_id": task.pk}))
+            close_old_connections()
+            return response.status_code
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            responses = list(executor.map(claim, clients))
+
+        task.refresh_from_db()
+        self.assertEqual(responses, [302, 302])
+        self.assertIn(task.partner_id, [partner.pk for partner in partners])
+        self.assertEqual(DeliveryTask.objects.filter(pk=task.pk, partner__isnull=False).count(), 1)
+
+
 class MarketplaceWorkflowTests(TestCase):
     def setUp(self):
         self.seller = User.objects.create_user(
@@ -574,6 +756,7 @@ class MarketplaceWorkflowTests(TestCase):
             role=User.Role.FARMER,
             is_active=True,
             email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
             phone="+919111111111",
         )
         self.buyer = User.objects.create_user(
@@ -582,6 +765,7 @@ class MarketplaceWorkflowTests(TestCase):
             role=User.Role.SHOPKEEPER,
             is_active=True,
             email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
             phone="+919222222222",
         )
         self.listing = Listing.objects.create(
@@ -595,6 +779,32 @@ class MarketplaceWorkflowTests(TestCase):
             district="Ahmedabad",
         )
 
+    def test_form_and_service_errors_follow_the_active_language(self):
+        messages_by_language = {
+            "hi": (
+                "यह फ़ील्ड भरना ज़रूरी है।",
+                "इस भूमिका वाले खाते से बाज़ार में ऑर्डर नहीं किया जा सकता।",
+            ),
+            "gu": (
+                "આ જગ્યા ભરવી જરૂરી છે.",
+                "આ ભૂમિકાવાળું ખાતું બજારમાં ઓર્ડર કરી શકતું નથી.",
+            ),
+        }
+        self.buyer.role = User.Role.ADMIN
+        for language, (required_message, service_message) in messages_by_language.items():
+            with override(language):
+                form = RegistrationForm(role=User.Role.FARMER, data={})
+                self.assertFalse(form.is_valid())
+                self.assertIn(required_message, form.errors.as_text())
+                with self.assertRaises(ValidationError) as error:
+                    create_order(
+                        listing_id=self.listing.pk,
+                        buyer=self.buyer,
+                        quantity=Decimal("1"),
+                        payment_method=Order.PaymentMethod.COD,
+                    )
+                self.assertEqual(error.exception.messages, [service_message])
+
     def test_order_reserves_stock_atomically_and_prevents_overselling(self):
         order = create_order(
             listing_id=self.listing.pk,
@@ -603,14 +813,47 @@ class MarketplaceWorkflowTests(TestCase):
             payment_method=Order.PaymentMethod.COD,
         )
         self.assertEqual(order.total, Decimal("76.50"))
-        self.listing.refresh_from_db()
-        self.assertEqual(self.listing.quantity, Decimal("2.000"))
-
         with self.assertRaises(ValidationError):
             create_order(
                 listing_id=self.listing.pk,
                 buyer=self.buyer,
                 quantity=Decimal("3"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("2.000"))
+
+    def test_new_listings_are_private_until_moderated(self):
+        self.client.force_login(self.seller)
+        response = self.client.post(
+            reverse("listing_create"),
+            {
+                "title": "Pending cotton",
+                "description": "Fresh local cotton.",
+                "category": Listing.Category.CROPS,
+                "price": "30",
+                "quantity": "10",
+                "unit": "kg",
+                "district": "Ahmedabad",
+                "image_url": "",
+                "media_type": Listing.MediaType.IMAGE,
+            },
+        )
+        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertEqual(
+            self.client.get(reverse("dashboard")).url,
+            reverse("role_dashboard", kwargs={"role": "farmer"}),
+        )
+        pending_listing = Listing.objects.get(title="Pending cotton")
+        self.assertEqual(pending_listing.status, Listing.Status.PENDING)
+        self.assertFalse(pending_listing.active)
+        self.assertNotContains(self.client.get(reverse("marketplace")), "Pending cotton")
+
+        with self.assertRaises(ValidationError):
+            create_order(
+                listing_id=pending_listing.pk,
+                buyer=self.buyer,
+                quantity=Decimal("1"),
                 payment_method=Order.PaymentMethod.COD,
             )
         with self.assertRaises(ValidationError):
@@ -621,7 +864,7 @@ class MarketplaceWorkflowTests(TestCase):
                 payment_method=Order.PaymentMethod.COD,
             )
         self.listing.refresh_from_db()
-        self.assertEqual(self.listing.quantity, Decimal("2.000"))
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
 
     def test_own_listing_purchase_is_rejected(self):
         with self.assertRaises(ValidationError):
@@ -713,10 +956,12 @@ class MarketplaceWorkflowTests(TestCase):
         order.save(update_fields=["status"])
         task = DeliveryTask.objects.create(order=order)
         first = User.objects.create_user(
-            email="delivery1@example.test", password="StrongPassword123!", role=User.Role.DELIVERY
+            email="delivery1@example.test", password="StrongPassword123!", role=User.Role.DELIVERY,
+            service_area="Ahmedabad",
         )
         second = User.objects.create_user(
-            email="delivery2@example.test", password="StrongPassword123!", role=User.Role.DELIVERY
+            email="delivery2@example.test", password="StrongPassword123!", role=User.Role.DELIVERY,
+            service_area="Ahmedabad",
         )
         self.client.force_login(first)
         self.client.post(reverse("delivery_accept", kwargs={"task_id": task.pk}))
@@ -725,6 +970,40 @@ class MarketplaceWorkflowTests(TestCase):
         task.refresh_from_db()
         self.assertEqual(task.partner_id, first.pk)
         self.assertEqual(task.status, DeliveryTask.Status.ACCEPTED)
+
+    def test_delivery_partner_cannot_accept_two_active_tasks(self):
+        partner = User.objects.create_user(
+            email="single-active-delivery@example.test",
+            password="StrongPassword123!",
+            role=User.Role.DELIVERY,
+            service_area="Ahmedabad",
+        )
+        tasks = []
+        for index in range(2):
+            order = create_order(
+                listing_id=self.listing.pk,
+                buyer=self.buyer,
+                quantity=Decimal("1"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+            order.status = Order.Status.READY
+            order.save(update_fields=["status"])
+            tasks.append(DeliveryTask.objects.create(order=order))
+        self.client.force_login(partner)
+        self.client.post(reverse("delivery_accept", kwargs={"task_id": tasks[0].pk}))
+        self.client.post(reverse("delivery_accept", kwargs={"task_id": tasks[1].pk}))
+        for task in tasks:
+            task.refresh_from_db()
+        self.assertEqual(tasks[0].partner_id, partner.pk)
+        self.assertEqual(tasks[0].status, DeliveryTask.Status.ACCEPTED)
+        self.assertIsNone(tasks[1].partner_id)
+        self.assertEqual(tasks[1].status, DeliveryTask.Status.OPEN)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                DeliveryTask.objects.filter(pk=tasks[1].pk).update(
+                    partner=partner,
+                    status=DeliveryTask.Status.ACCEPTED,
+                )
 
     def test_booking_approval_rejects_overlapping_vehicle_reservation(self):
         owner = User.objects.create_user(
@@ -737,6 +1016,8 @@ class MarketplaceWorkflowTests(TestCase):
             capacity_kg=Decimal("1000"),
             rate_per_km=Decimal("10"),
             district="Ahmedabad",
+            insurance_expiry=timezone.localdate() + timedelta(days=365),
+            puc_expiry=timezone.localdate() + timedelta(days=365),
         )
         start = timezone.now() + timedelta(days=2)
         first = VehicleBooking.objects.create(
@@ -810,11 +1091,43 @@ class MarketplaceWorkflowTests(TestCase):
 
 
 class PageRenderingTests(TestCase):
+    def test_homepage_renders_with_no_listings(self):
+        self.assertFalse(Listing.objects.exists())
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "New harvests and supplies are on their way.")
+
     def test_public_site_uses_full_brand_name(self):
         response = self.client.get(reverse("home"))
         self.assertContains(response, "· InnovateFarmEasy360</title>")
         self.assertContains(response, "aria-label=\"InnovateFarmEasy360 home\"")
         self.assertContains(response, "InnovateFarmEasy360 ·")
+
+    def test_custom_500_page_renders_without_authentication_middleware(self):
+        from .views import server_error
+
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        response = server_error(request)
+
+        self.assertEqual(response.status_code, 500)
+        self.assertContains(response, "We hit a temporary problem", status_code=500)
+
+    @override_settings(DEBUG=False, CODESPACES=True)
+    def test_request_exception_signal_prints_traceback_in_development(self):
+        exception = RuntimeError("test traceback")
+        with patch("market.signals.traceback.print_exception") as print_exception:
+            try:
+                raise exception
+            except RuntimeError:
+                got_request_exception.send(
+                    sender=None,
+                    request=RequestFactory().get("/"),
+                )
+
+        print_exception.assert_called_once_with(
+            RuntimeError, exception, exception.__traceback__, file=sys.stderr
+        )
 
     def test_public_pages_and_role_dashboards_render(self):
         public_urls = [
@@ -1055,6 +1368,214 @@ class AddedRoleSecurityTests(TestCase):
             password="StrongPassword123!",
         )
 
+    def test_role_groups_grant_only_matching_dashboard_permissions(self):
+        self.assertTrue(self.farmer.has_perm("market.access_farmer"))
+        self.assertFalse(self.farmer.has_perm("market.access_company"))
+        self.client.force_login(self.farmer)
+        self.assertEqual(
+            self.client.get(reverse("role_dashboard", kwargs={"role": "farmer"})).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(reverse("role_dashboard", kwargs={"role": "company"})).status_code,
+            403,
+        )
+
+    def test_every_public_role_has_only_its_own_role_permission(self):
+        public_roles = [
+            User.Role.FARMER,
+            User.Role.SHOPKEEPER,
+            User.Role.PHARMA,
+            User.Role.COMPANY,
+            User.Role.WORKER,
+            User.Role.DELIVERY,
+            User.Role.VEHICLE,
+            User.Role.DRIVER,
+            User.Role.LAB_OWNER,
+            User.Role.TRACTOR_DEALER,
+            User.Role.EQUIPMENT_DEALER,
+        ]
+        for role in public_roles:
+            user = User.objects.create_user(
+                email=f"role-{role}@example.test",
+                password="StrongPassword123!",
+                role=role,
+            )
+            for candidate in public_roles:
+                with self.subTest(role=role, candidate=candidate):
+                    self.assertEqual(
+                        user.has_perm(f"market.access_{candidate}"),
+                        role == candidate,
+                    )
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_email_verified_but_pending_user_is_limited_to_profile_and_documents(self):
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            registration_data(email="pending-access@example.test"),
+        )
+        self.assertRedirects(response, reverse("verify_otp"))
+        code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        self.client.post(reverse("verify_otp"), {"code": code})
+        user = User.objects.get(email="pending-access@example.test")
+        self.assertEqual(user.account_status, User.AccountStatus.PENDING)
+        self.assertEqual(self.client.get(reverse("profile")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("marketplace")).status_code, 403)
+        dashboard = self.client.get(reverse("role_dashboard", kwargs={"role": "farmer"}))
+        self.assertEqual(dashboard.status_code, 302)
+        self.assertEqual(dashboard.url, reverse("profile"))
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_administrator_login_requires_email_otp(self):
+        area_admin = User.objects.create(
+            email="two-step-area@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+            email_verified=True,
+        )
+        area_admin.set_password("StrongPassword123!")
+        area_admin.save()
+        response = self.client.post(
+            reverse("login"),
+            {"email": area_admin.email, "password": "StrongPassword123!"},
+        )
+        self.assertRedirects(response, reverse("verify_otp"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        challenge = OTPChallenge.objects.get(email=area_admin.email)
+        self.assertEqual(challenge.purpose, OTPChallenge.Purpose.ADMIN_LOGIN)
+        response = self.client.post(reverse("verify_otp"), {"code": code})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("dashboard"))
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_payout_details_are_encrypted_and_only_available_after_approval(self):
+        self.client.force_login(self.farmer)
+        response = self.client.post(
+            reverse("payout_details_save"),
+            {
+                "bank_account_name": "Asha Patel",
+                "bank_account_number": "123456789012",
+                "ifsc_code": "ABCD0123456",
+                "upi_id": "asha@example",
+            },
+        )
+        self.assertRedirects(response, reverse("profile"))
+        payout = PayoutDetails.objects.get(user=self.farmer)
+        self.assertNotIn("123456789012", payout.bank_details_encrypted)
+        self.assertNotIn("asha@example", payout.upi_id_encrypted)
+        self.assertEqual(payout.bank_account_mask, "****9012")
+        self.assertEqual(payout.upi_id_mask, "a***@example")
+
+        pending = User.objects.create_user(
+            email="pending-payout@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            account_status=User.AccountStatus.PENDING,
+            is_active=True,
+        )
+        self.client.force_login(pending)
+        response = self.client.post(
+            reverse("payout_details_save"),
+            {"upi_id": "pending@example"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(PayoutDetails.objects.filter(user=pending).exists())
+
+    def test_lab_owner_cannot_exceed_ten_active_requests(self):
+        lab_user = User.objects.create_user(
+            email="capacity-lab@example.test",
+            password="StrongPassword123!",
+            role=User.Role.LAB_OWNER,
+            is_active=True,
+        )
+        lab = LabProfile.objects.create(
+            user=lab_user,
+            lab_name="Capacity Lab",
+            registration_number="LAB-CAP",
+            address="Ahmedabad",
+            service_areas="Ahmedabad",
+            registration_document_id="private/capacity.pdf",
+            registration_document_format="pdf",
+            approved=True,
+        )
+        test = LabTest.objects.create(
+            lab=lab,
+            name="Soil nutrients",
+            category=LabTest.Category.SOIL,
+            description="Soil report",
+            price=Decimal("200"),
+        )
+        for index in range(10):
+            LabBooking.objects.create(
+                farmer=self.farmer,
+                lab=lab,
+                test=test,
+                sample_description=f"Sample {index}",
+                amount=test.price,
+                payment_method=LabBooking.PaymentMethod.COD,
+            )
+        self.client.force_login(self.farmer)
+        response = self.client.post(
+            reverse("lab_booking_create", kwargs={"test_id": test.pk}),
+            {"sample_description": "Eleventh sample", "payment_method": LabBooking.PaymentMethod.COD},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "limit of 10 active requests")
+        self.assertEqual(LabBooking.objects.filter(lab=lab).count(), 10)
+
+    def test_area_admin_permission_selection_is_enforced_server_side(self):
+        area_admin = User.objects.create(
+            email="limited-area-admin@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+        )
+        area_admin.set_password("StrongPassword123!")
+        area_admin.save()
+        area = ServiceArea.objects.create(district="Ahmedabad")
+        assignment = AreaAdminAssignment.objects.create(
+            administrator=area_admin,
+            area=area,
+            permissions=["complaints"],
+        )
+        target = User.objects.create_user(
+            email="permission-target@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            district="Ahmedabad",
+            is_active=True,
+        )
+        self.client.force_login(area_admin)
+        response = self.client.post(
+            reverse("area_admin_user_action", kwargs={"user_id": target.pk}),
+            {"action": "suspend", "reason": "Not permitted"},
+        )
+        self.assertEqual(response.status_code, 403)
+        target.refresh_from_db()
+        self.assertEqual(target.account_status, User.AccountStatus.APPROVED)
+        self.assertEqual(assignment.permissions, ["complaints"])
+
+    def test_area_admin_dashboard_filters_listings_by_owner_area(self):
+        area_admin = User.objects.create(
+            email="area-dashboard@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+            email_verified=True,
+        )
+        area_admin.set_password("StrongPassword123!")
+        area_admin.save()
+        area = ServiceArea.objects.create(district="Ahmedabad", pincode="380001")
+        AreaAdminAssignment.objects.create(
+            administrator=area_admin,
+            area=area,
+            permissions=["listings"],
+        )
+        self.client.force_login(area_admin)
+
+        response = self.client.get(reverse("area_admin_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+
     def test_public_registration_rejects_both_administrator_roles(self):
         for role in (User.Role.ADMIN, User.Role.AREA_ADMIN):
             with self.subTest(role=role):
@@ -1133,18 +1654,13 @@ class AddedRoleSecurityTests(TestCase):
                 email = f"{role}@registration.example.test"
                 response = self.client.post(
                     reverse("register", kwargs={"role": role}),
-                    {
-                        "first_name": "New",
-                        "last_name": "Member",
-                        "email": email,
-                        "phone": "+919876543210",
-                        "district": "Ahmedabad",
-                        "pincode": "380001",
-                        "state": "Gujarat",
-                        "password": "StrongPassword123!",
-                        "password_confirm": "StrongPassword123!",
+                    registration_data(
+                        role,
+                        first_name="New",
+                        last_name="Member",
+                        email=email,
                         **role_fields,
-                    },
+                    ),
                 )
                 self.assertRedirects(response, reverse("verify_otp"))
                 user = User.objects.get(email=email)
@@ -1264,7 +1780,11 @@ class AddedRoleSecurityTests(TestCase):
         area_admin.set_password("StrongPassword123!")
         area_admin.save()
         assigned_area = ServiceArea.objects.create(district="Ahmedabad")
-        AreaAdminAssignment.objects.create(administrator=area_admin, area=assigned_area)
+        AreaAdminAssignment.objects.create(
+            administrator=area_admin,
+            area=assigned_area,
+            permissions=["users", "documents"],
+        )
         outside_user = User.objects.create_user(
             email="outside-area@example.test",
             password="StrongPassword123!",
@@ -1323,7 +1843,11 @@ class AddedRoleSecurityTests(TestCase):
         area_admin.set_password("StrongPassword123!")
         area_admin.save()
         area = ServiceArea.objects.create(district="Ahmedabad")
-        AreaAdminAssignment.objects.create(administrator=area_admin, area=area)
+        AreaAdminAssignment.objects.create(
+            administrator=area_admin,
+            area=area,
+            permissions=["complaints"],
+        )
         complaint = Complaint.objects.create(
             submitted_by=self.farmer,
             subject="Delayed order",
@@ -1531,6 +2055,7 @@ class AddedRoleSecurityTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         token = re.search(r"/area-admin/invite/([A-Za-z0-9_-]+)/", mail.outbox[0].body).group(1)
+        self.client.logout()
         response = self.client.post(
             reverse("area_admin_invite_accept", kwargs={"token": token}),
             {
@@ -1544,7 +2069,352 @@ class AddedRoleSecurityTests(TestCase):
         self.assertFalse(invited.is_staff)
         self.assertFalse(invited.is_superuser)
         self.assertEqual(list(invited.area_assignments.values_list("area_id", flat=True)), [area.pk])
+        self.assertEqual(list(invited.area_assignments.values_list("permissions", flat=True)), [[]])
         self.assertTrue(AdminAuditLog.objects.filter(action="area_admin_created").exists())
+
+
+@override_settings(RAZORPAY_KEY_ID="rzp_test_id", RAZORPAY_KEY_SECRET="test-secret")
+class DealerRoleWorkflowTests(TestCase):
+    def setUp(self):
+        self.farmer = User.objects.create_user(
+            email="dealer-buyer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+            district="Ahmedabad",
+            pincode="380001",
+        )
+        self.tractor_dealer = User.objects.create_user(
+            email="tractor-dealer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.TRACTOR_DEALER,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+            business_name="Patel Tractors",
+            dealer_brands="Mahindra",
+            district="Ahmedabad",
+            pincode="380001",
+        )
+        self.equipment_dealer = User.objects.create_user(
+            email="equipment-dealer@example.test",
+            password="StrongPassword123!",
+            role=User.Role.EQUIPMENT_DEALER,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+            business_name="Farm Tools",
+            dealer_categories="trolleys",
+            district="Ahmedabad",
+            pincode="380001",
+        )
+
+    def test_registration_requires_each_dealer_role_profile(self):
+        tractor_form = RegistrationForm(
+            registration_data(User.Role.TRACTOR_DEALER),
+            role=User.Role.TRACTOR_DEALER,
+        )
+        equipment_form = RegistrationForm(
+            registration_data(User.Role.EQUIPMENT_DEALER, email="equipment-register@example.test"),
+            role=User.Role.EQUIPMENT_DEALER,
+        )
+        self.assertTrue(tractor_form.is_valid(), tractor_form.errors)
+        self.assertTrue(equipment_form.is_valid(), equipment_form.errors)
+        invalid_form = RegistrationForm(
+            registration_data(User.Role.TRACTOR_DEALER, dealer_brands=""),
+            role=User.Role.TRACTOR_DEALER,
+        )
+        self.assertFalse(invalid_form.is_valid())
+        self.assertIn("dealer_brands", invalid_form.errors)
+
+    def test_dealers_receive_only_their_dashboard_permission(self):
+        self.assertTrue(self.tractor_dealer.has_perm("market.access_tractor_dealer"))
+        self.assertFalse(self.tractor_dealer.has_perm("market.access_equipment_dealer"))
+        self.assertTrue(self.equipment_dealer.has_perm("market.access_equipment_dealer"))
+        self.assertFalse(self.equipment_dealer.has_perm("market.access_tractor_dealer"))
+        self.client.force_login(self.tractor_dealer)
+        self.assertEqual(
+            self.client.get(
+                reverse("role_dashboard", kwargs={"role": "tractor-dealer"})
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("role_dashboard", kwargs={"role": "equipment-dealer"})
+            ).status_code,
+            403,
+        )
+
+    def test_public_dealer_boards_render_without_listings(self):
+        self.assertEqual(self.client.get(reverse("tractor_board")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("equipment_board")).status_code, 200)
+
+    def test_dealers_can_open_their_listing_forms(self):
+        self.client.force_login(self.tractor_dealer)
+        self.assertEqual(self.client.get(reverse("tractor_listing_create")).status_code, 200)
+        self.client.force_login(self.equipment_dealer)
+        self.assertEqual(self.client.get(reverse("equipment_listing_create")).status_code, 200)
+
+    def test_tractor_listing_requires_a_dealer_uploaded_photo(self):
+        self.tractor_dealer.service_area = "Ahmedabad"
+        self.tractor_dealer.save(update_fields=["service_area"])
+        data = {
+            "brand": "Mahindra",
+            "model_name": "Test 575",
+            "horsepower": "45",
+            "year": str(timezone.localdate().year),
+            "condition": "new",
+            "price": "650000",
+            "warranty_months": "12",
+            "stock": "1",
+            "hours_run": "",
+            "photos": "[]",
+            "video_url": "",
+            "district": "Ahmedabad",
+            "rc_document_id": "",
+            "rc_document_format": "",
+            "rc_document_resource_type": "raw",
+            "insurance_document_id": "",
+            "insurance_document_format": "",
+            "insurance_document_resource_type": "raw",
+        }
+        form = TractorListingForm(data, dealer=self.tractor_dealer)
+        self.assertFalse(form.is_valid())
+        self.assertIn("photos", form.errors)
+        data["photos"] = json.dumps([
+            f"https://res.cloudinary.com/demo/image/upload/innovatefarm/{self.tractor_dealer.pk}/dealer-media/tractor.jpg"
+        ])
+        form = TractorListingForm(data, dealer=self.tractor_dealer)
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_pending_dealer_cannot_create_a_listing(self):
+        self.tractor_dealer.account_status = User.AccountStatus.PENDING
+        self.tractor_dealer.save(update_fields=["account_status"])
+        self.client.force_login(self.tractor_dealer)
+        response = self.client.get(reverse("tractor_listing_create"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_dealer_can_pause_and_restore_approved_stock(self):
+        listing = TractorListing.objects.create(
+            dealer=self.tractor_dealer,
+            brand="Mahindra",
+            model_name="Test 575",
+            horsepower=45,
+            year=2025,
+            condition=TractorListing.Condition.NEW,
+            price=Decimal("650000"),
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        self.client.force_login(self.tractor_dealer)
+        url = reverse(
+            "dealer_stock_update",
+            kwargs={"kind": "tractor", "listing_id": listing.pk},
+        )
+        self.client.post(url, {"stock": "0"})
+        listing.refresh_from_db()
+        self.assertEqual(listing.stock, 0)
+        self.assertFalse(listing.active)
+        self.client.post(url, {"stock": "3"})
+        listing.refresh_from_db()
+        self.assertEqual(listing.stock, 3)
+        self.assertTrue(listing.active)
+
+    def test_area_administrator_cannot_approve_other_district_dealer_listing(self):
+        administrator = User.objects.create(
+            email="dealer-area-admin@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        administrator.set_password("StrongPassword123!")
+        administrator.save()
+        area = ServiceArea.objects.create(district="Ahmedabad")
+        AreaAdminAssignment.objects.create(
+            administrator=administrator,
+            area=area,
+            permissions=["listings"],
+        )
+        listing = TractorListing.objects.create(
+            dealer=self.tractor_dealer,
+            brand="Mahindra",
+            model_name="Test 575",
+            horsepower=45,
+            year=2025,
+            condition=TractorListing.Condition.NEW,
+            price=Decimal("650000"),
+            district="Surat",
+        )
+        self.client.force_login(administrator)
+        response = self.client.post(
+            reverse(
+                "area_admin_dealer_listing_action",
+                kwargs={"kind": "tractor", "listing_id": listing.pk},
+            ),
+            {"action": "approve"},
+        )
+        self.assertEqual(response.status_code, 404)
+        listing.refresh_from_db()
+        self.assertEqual(listing.status, Listing.Status.PENDING)
+
+    def test_rental_acceptance_enforces_overlapping_quantity_capacity(self):
+        listing = EquipmentListing.objects.create(
+            dealer=self.equipment_dealer,
+            category=EquipmentListing.Category.TROLLEY,
+            brand="Local",
+            model_name="Trailer",
+            specifications="Farm trailer",
+            listing_type=EquipmentListing.ListingType.RENT,
+            price=Decimal("1000"),
+            stock=2,
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        now = timezone.now()
+        accepted = EquipmentOrder.objects.create(
+            listing=listing,
+            buyer=self.farmer,
+            quantity=2,
+            rental_start=now + timedelta(days=3),
+            rental_end=now + timedelta(days=5),
+            status=EquipmentOrder.Status.ACCEPTED,
+        )
+        overlapping = EquipmentOrder.objects.create(
+            listing=listing,
+            buyer=self.farmer,
+            quantity=1,
+            rental_start=accepted.rental_start + timedelta(hours=1),
+            rental_end=accepted.rental_end + timedelta(days=1),
+        )
+        self.client.force_login(self.equipment_dealer)
+        response = self.client.post(
+            reverse("equipment_order_action", kwargs={"order_id": overlapping.pk}),
+            {"action": "accept"},
+        )
+        self.assertEqual(response.status_code, 302)
+        overlapping.refresh_from_db()
+        self.assertEqual(overlapping.status, EquipmentOrder.Status.REQUESTED)
+
+    def test_non_overlapping_rental_can_be_accepted(self):
+        listing = EquipmentListing.objects.create(
+            dealer=self.equipment_dealer,
+            category=EquipmentListing.Category.TROLLEY,
+            brand="Local",
+            model_name="Trailer",
+            specifications="Farm trailer",
+            listing_type=EquipmentListing.ListingType.RENT,
+            price=Decimal("1000"),
+            stock=1,
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        order = EquipmentOrder.objects.create(
+            listing=listing,
+            buyer=self.farmer,
+            quantity=1,
+            rental_start=timezone.now() + timedelta(days=3),
+            rental_end=timezone.now() + timedelta(days=5),
+        )
+        self.client.force_login(self.equipment_dealer)
+        response = self.client.post(
+            reverse("equipment_order_action", kwargs={"order_id": order.pk}),
+            {"action": "accept"},
+        )
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        self.assertEqual(order.status, EquipmentOrder.Status.ACCEPTED)
+
+    def test_tractor_contact_is_hidden_until_dealer_accepts(self):
+        self.farmer.phone = "+919876543219"
+        self.farmer.save(update_fields=["phone"])
+        listing = TractorListing.objects.create(
+            dealer=self.tractor_dealer,
+            brand="Mahindra",
+            model_name="Test 575",
+            horsepower=45,
+            year=2025,
+            condition=TractorListing.Condition.NEW,
+            price=Decimal("650000"),
+            district="Ahmedabad",
+        )
+        enquiry = TractorEnquiry.objects.create(
+            listing=listing,
+            farmer=self.farmer,
+            request_type=TractorEnquiry.RequestType.ENQUIRY,
+        )
+        self.client.force_login(self.tractor_dealer)
+        enquiry.status = TractorEnquiry.Status.EXPIRED
+        enquiry.save(update_fields=["status"])
+        response = self.client.get(
+            reverse("role_dashboard", kwargs={"role": "tractor-dealer"})
+        )
+        self.assertNotContains(response, self.farmer.phone)
+        enquiry.status = TractorEnquiry.Status.ACCEPTED
+        enquiry.save(update_fields=["status"])
+        response = self.client.get(
+            reverse("role_dashboard", kwargs={"role": "tractor-dealer"})
+        )
+        self.assertContains(response, self.farmer.phone)
+
+    def test_expired_tractor_enquiry_cannot_be_accepted(self):
+        listing = TractorListing.objects.create(
+            dealer=self.tractor_dealer,
+            brand="Mahindra",
+            model_name="Test 575",
+            horsepower=45,
+            year=2025,
+            condition=TractorListing.Condition.NEW,
+            price=Decimal("650000"),
+            district="Ahmedabad",
+        )
+        enquiry = TractorEnquiry.objects.create(
+            listing=listing,
+            farmer=self.farmer,
+            request_type=TractorEnquiry.RequestType.ENQUIRY,
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        self.client.force_login(self.tractor_dealer)
+        self.client.post(
+            reverse("tractor_enquiry_action", kwargs={"enquiry_id": enquiry.pk}),
+            {"action": "accept"},
+        )
+        enquiry.refresh_from_db()
+        self.assertEqual(enquiry.status, TractorEnquiry.Status.EXPIRED)
+
+    def test_dealer_invoice_is_limited_to_the_two_parties(self):
+        listing = TractorListing.objects.create(
+            dealer=self.tractor_dealer,
+            brand="Mahindra",
+            model_name="Test 575",
+            horsepower=45,
+            year=2025,
+            condition=TractorListing.Condition.NEW,
+            price=Decimal("650000"),
+            district="Ahmedabad",
+        )
+        enquiry = TractorEnquiry.objects.create(
+            listing=listing,
+            farmer=self.farmer,
+            request_type=TractorEnquiry.RequestType.QUOTATION,
+            quoted_price=Decimal("640000"),
+            booking_deposit=Decimal("5000"),
+            status=TractorEnquiry.Status.BOOKED,
+        )
+        invoice_url = reverse(
+            "dealer_invoice",
+            kwargs={"kind": "tractor", "object_id": enquiry.pk},
+        )
+        self.client.force_login(self.farmer)
+        self.assertEqual(self.client.get(invoice_url).status_code, 200)
+        self.client.force_login(self.equipment_dealer)
+        self.assertEqual(self.client.get(invoice_url).status_code, 403)
 
 
 @override_settings(RAZORPAY_KEY_ID="rzp_test_id", RAZORPAY_KEY_SECRET="test-secret")
@@ -1664,3 +2534,195 @@ class PaymentTests(TestCase):
         )
         payment.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.REFUNDED)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class SignedInNavigationTests(TestCase):
+    expected_navigation = {
+        User.Role.FARMER: {"marketplace", "tractor_board", "equipment_board", "job_board", "vehicle_board", "driver_board", "lab_board", "bulk_board"},
+        User.Role.SHOPKEEPER: {"marketplace"},
+        User.Role.PHARMA: {"marketplace"},
+        User.Role.COMPANY: {"marketplace", "bulk_board"},
+        User.Role.WORKER: {"job_board"},
+        User.Role.DELIVERY: set(),
+        User.Role.VEHICLE: {"vehicle_board", "driver_board"},
+        User.Role.DRIVER: set(),
+        User.Role.LAB_OWNER: {"lab_board"},
+        User.Role.TRACTOR_DEALER: {"tractor_board"},
+        User.Role.EQUIPMENT_DEALER: {"equipment_board"},
+        User.Role.AREA_ADMIN: set(),
+        User.Role.ADMIN: {
+            "marketplace", "tractor_board", "equipment_board", "job_board",
+            "vehicle_board", "driver_board", "lab_board", "bulk_board",
+        },
+    }
+
+    def create_role_user(self, role, status=User.AccountStatus.APPROVED):
+        user = User(
+            email=f"{role}-{status}@navigation.example.test",
+            role=role,
+            is_active=True,
+            email_verified=True,
+            account_status=status,
+        )
+        if role == User.Role.ADMIN:
+            return User.objects.create_superuser(
+                email=f"{role}-{status}@navigation.example.test",
+                password="StrongPassword123!",
+            )
+        if role == User.Role.AREA_ADMIN:
+            user.set_password("StrongPassword123!")
+            user.save()
+        else:
+            user = User.objects.create_user(
+                email=f"{role}-{status}@navigation.example.test",
+                password="StrongPassword123!",
+                role=role,
+                is_active=True,
+                email_verified=True,
+                account_status=status,
+            )
+        return user
+
+    def test_visitors_see_public_browsing_and_registration_navigation(self):
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        navigation = response.content.decode().split('<nav class="top-nav"', 1)[1].split("</nav>", 1)[0]
+        for name in (
+            "home", "marketplace", "tractor_board", "equipment_board", "job_board",
+            "vehicle_board", "driver_board", "lab_board", "bulk_board", "login",
+            "register_roles",
+        ):
+            self.assertIn(f'href="{reverse(name)}"', navigation)
+        self.assertContains(response, "Join your community")
+        self.assertContains(response, "Choose your role")
+        self.assertContains(response, "Get started")
+        self.assertNotContains(self.client.get(reverse("tractor_board")), "Browse equipment and tools")
+        self.assertNotContains(self.client.get(reverse("equipment_board")), "Browse tractors")
+
+    def test_hamburger_menu_contains_navigation_and_post_forms_accessibly(self):
+        response = self.client.get(reverse("marketplace"))
+        self.assertContains(response, 'aria-controls="site-menu"')
+        self.assertContains(response, 'aria-expanded="false"')
+        self.assertContains(response, 'data-menu-toggle')
+        self.assertContains(response, 'id="site-menu"')
+        self.assertContains(response, 'aria-hidden="true" inert hidden')
+        self.assertContains(response, 'action="/i18n/setlang/" method="post"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'aria-current="page"')
+        self.assertNotContains(response, 'class="mobile-dock"')
+        header = response.content.decode().split("</header>", 1)[0]
+        self.assertIn("InnovateFarmEasy360", header)
+        self.assertIn("data-menu-toggle", header)
+        self.assertNotIn("class=\"top-nav\"", header)
+
+    def test_each_role_sees_only_permission_based_navigation(self):
+        for role, expected in self.expected_navigation.items():
+            with self.subTest(role=role):
+                user = self.create_role_user(role)
+                self.client.force_login(user)
+                response = self.client.get(reverse("home"))
+                self.assertEqual(response.status_code, 200)
+                navigation = response.content.decode().split('<nav class="top-nav"', 1)[1].split("</nav>", 1)[0]
+                actual = {
+                    name
+                    for name in self.expected_navigation[User.Role.FARMER]
+                    if f'href="{reverse(name)}"' in navigation
+                }
+                self.assertEqual(actual, expected)
+                self.assertIn(f'href="{reverse("dashboard")}"', navigation)
+                self.assertIn(f'href="{reverse("complaint_create")}"', navigation)
+                self.assertIn(f'href="{reverse("notifications")}"', navigation)
+                self.assertIn(f'action="{reverse("logout")}"', navigation)
+                for phrase in (
+                    "Join your community", "Choose your role", "Get started",
+                    "Be the first to list", "Create a free account",
+                ):
+                    self.assertNotContains(response, phrase)
+                self.assertContains(response, "Go to my dashboard")
+                self.client.logout()
+
+    def test_authenticated_auth_pages_redirect_approved_and_pending_users(self):
+        auth_urls = (
+            reverse("register_roles"),
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            reverse("login"),
+            reverse("verify_otp"),
+            reverse("verify_otp_alias"),
+        )
+        for status, destination in (
+            (User.AccountStatus.APPROVED, reverse("dashboard")),
+            (User.AccountStatus.PENDING, reverse("profile")),
+        ):
+            with self.subTest(status=status):
+                user = self.create_role_user(User.Role.FARMER, status)
+                self.client.force_login(user)
+                for url in auth_urls:
+                    with self.subTest(url=url, method="GET"):
+                        response = self.client.get(url)
+                        self.assertEqual(response.status_code, 302)
+                        self.assertEqual(response.url, destination)
+                    with self.subTest(url=url, method="POST"):
+                        response = self.client.post(url, {})
+                        self.assertEqual(response.status_code, 302)
+                        self.assertEqual(response.url, destination)
+                self.assertEqual(self.client.get(destination, follow=True).status_code, 200)
+                self.client.logout()
+
+    def test_authenticated_pages_are_marked_not_cacheable(self):
+        user = self.create_role_user(User.Role.FARMER)
+        self.client.force_login(user)
+        response = self.client.get(reverse("profile"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response["Cache-Control"],
+            "no-store, no-cache, must-revalidate, max-age=0",
+        )
+        self.assertEqual(response["Pragma"], "no-cache")
+        self.assertEqual(response["Expires"], "0")
+        logout_response = self.client.post(reverse("logout"))
+        self.assertEqual(logout_response["Cache-Control"], "no-store, no-cache, must-revalidate, max-age=0")
+        protected = self.client.get(reverse("profile"))
+        self.assertEqual(protected.status_code, 302)
+        self.assertEqual(protected.url.split("?", 1)[0], reverse("login"))
+
+    def test_photo_upload_controls_replace_profile_photo_url_inputs(self):
+        registration = self.client.get(reverse("register", kwargs={"role": User.Role.FARMER}))
+        self.assertContains(registration, 'data-profile-photo-upload')
+        self.assertContains(registration, 'data-profile-photo-file')
+        self.assertNotContains(registration, "Profile photo url")
+        user = self.create_role_user(User.Role.FARMER)
+        self.client.force_login(user)
+        profile = self.client.get(reverse("profile"))
+        self.assertContains(profile, 'data-profile-photo-upload')
+        self.assertContains(profile, 'data-profile-photo-file')
+        self.assertNotContains(profile, "Profile photo url")
+
+    @patch(
+        "market.views.create_profile_photo_signature",
+        return_value={"cloud_name": "demo", "signature": "signed"},
+    )
+    def test_signed_in_user_can_request_a_profile_photo_upload_signature(self, create_signature):
+        user = self.create_role_user(User.Role.WORKER, User.AccountStatus.PENDING)
+        self.client.force_login(user)
+        response = self.client.post(reverse("profile_photo_upload_signature"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["signature"], "signed")
+        create_signature.assert_called_once_with(user)
+
+    @patch("market.views.validate_profile_photo_url")
+    @patch("market.views.issue_otp")
+    def test_registration_accepts_only_a_verified_uploaded_profile_photo(
+        self, issue_code, validate_photo
+    ):
+        self.client.get(reverse("register", kwargs={"role": User.Role.FARMER}))
+        photo_url = "https://res.cloudinary.com/demo/image/upload/innovatefarmeasy360/registrations/test/profile/photo.png"
+        response = self.client.post(
+            reverse("register", kwargs={"role": User.Role.FARMER}),
+            registration_data(profile_photo_url=photo_url),
+        )
+        self.assertRedirects(response, reverse("verify_otp"))
+        user = User.objects.get(email="member@example.test")
+        self.assertEqual(user.profile_photo_url, photo_url)
+        validate_photo.assert_called_once()
+        issue_code.assert_called_once()

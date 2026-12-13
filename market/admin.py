@@ -1,6 +1,9 @@
 from django.contrib import admin
+from django.contrib import messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from .models import (
     AdminAuditLog,
@@ -9,6 +12,8 @@ from .models import (
     DeliveryTask,
     DriverProfile,
     DriverTrip,
+    EquipmentListing,
+    EquipmentOrder,
     BulkOrder,
     BulkRequirement,
     FarmerOffer,
@@ -28,6 +33,8 @@ from .models import (
     Review,
     SellerLedger,
     ServiceArea,
+    TractorEnquiry,
+    TractorListing,
     User,
     Vehicle,
     VehicleBooking,
@@ -39,20 +46,47 @@ from .permissions import record_admin_action
 
 @admin.action(description="Verify selected pharmacy licences")
 def verify_licences(modeladmin, request, queryset):
-    users = queryset.filter(role=User.Role.PHARMA)
+    users = queryset.filter(role=User.Role.PHARMA).exclude(pk=request.user.pk)
     count = users.update(licence_verified=True)
-    record_admin_action(request.user, "pharmacy_licences_verified", users.first(), f"Verified {count} pharmacy licences", request, {"count": count})
+    if count:
+        record_admin_action(request.user, "pharmacy_licences_verified", users.first(), f"Verified {count} pharmacy licences", request, {"count": count})
 
 
 @admin.action(description="Approve selected listings")
 def approve_listings(modeladmin, request, queryset):
-    count = queryset.update(verified=True, active=True)
-    record_admin_action(request.user, "listings_approved", queryset.first(), f"Approved {count} listings", request, {"count": count})
+    queryset = queryset.exclude(seller=request.user)
+    count = queryset.update(
+        verified=True,
+        active=True,
+        status=Listing.Status.APPROVED,
+        review_reason="",
+    )
+    if count:
+        record_admin_action(request.user, "listings_approved", queryset.first(), f"Approved {count} listings", request, {"count": count})
+
+
+@admin.action(description="Approve selected current vehicle listings")
+def approve_vehicles(modeladmin, request, queryset):
+    eligible = queryset.exclude(owner=request.user).filter(
+        insurance_expiry__gte=timezone.localdate(),
+        puc_expiry__gte=timezone.localdate(),
+        owner__account_status=User.AccountStatus.APPROVED,
+    )
+    count = eligible.update(status=Vehicle.Status.APPROVED, active=True, review_reason="")
+    if count:
+        record_admin_action(
+            request.user,
+            "vehicles_approved",
+            eligible.first(),
+            f"Approved {count} vehicle listings with current documents",
+            request,
+            {"count": count},
+        )
 
 
 @admin.action(description="Verify selected submitted documents")
 def verify_documents(modeladmin, request, queryset):
-    for document in queryset.select_related("user"):
+    for document in queryset.exclude(user=request.user).select_related("user"):
         document.status = VerificationDocument.Status.VERIFIED
         document.reviewer = request.user
         document.reviewed_at = timezone.now()
@@ -60,12 +94,16 @@ def verify_documents(modeladmin, request, queryset):
         record_admin_action(request.user, "document_verified", document, f"Verified document #{document.pk}", request)
         if document.kind == VerificationDocument.Kind.PHARMACY_LICENCE and document.user.role == User.Role.PHARMA:
             User.objects.filter(pk=document.user_id).update(licence_verified=True)
-        notify(document.user, f"Your {document.get_kind_display().lower()} was verified.")
+        notify(document.user, lambda: f"Your {document.get_kind_display().lower()} was verified.")
 
 
 @admin.action(description="Reject selected submitted documents")
 def reject_documents(modeladmin, request, queryset):
-    for document in queryset.select_related("user"):
+    documents = queryset.exclude(user=request.user)
+    if documents.filter(review_note="").exists():
+        messages.error(request, _("Add a rejection reason to each document before using this action."))
+        return
+    for document in documents.select_related("user"):
         document.status = VerificationDocument.Status.REJECTED
         document.reviewer = request.user
         document.reviewed_at = timezone.now()
@@ -73,20 +111,20 @@ def reject_documents(modeladmin, request, queryset):
         record_admin_action(request.user, "document_rejected", document, f"Rejected document #{document.pk}", request)
         if document.kind == VerificationDocument.Kind.PHARMACY_LICENCE and document.user.role == User.Role.PHARMA:
             User.objects.filter(pk=document.user_id).update(licence_verified=False)
-        notify(document.user, f"Your {document.get_kind_display().lower()} needs attention.")
+        notify(document.user, lambda: f"Your {document.get_kind_display().lower()} needs attention.")
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
     ordering = ("email",)
-    list_display = ("email", "first_name", "role", "district", "is_active", "licence_verified")
-    list_filter = ("role", "is_active", "licence_verified", "is_staff")
+    list_display = ("email", "first_name", "role", "district", "account_status", "is_active", "licence_verified")
+    list_filter = ("role", "account_status", "is_active", "licence_verified", "is_staff")
     search_fields = ("email", "first_name", "last_name", "phone", "licence_number")
     actions = [verify_licences]
     readonly_fields = ("role", "is_staff", "is_superuser")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal information", {"fields": ("first_name", "last_name", "phone", "district", "state")}),
-        ("Marketplace profile", {"fields": ("role", "business_name", "licence_number", "licence_verified", "skills", "daily_wage", "is_available", "email_verified")}),
+        ("Personal information", {"fields": ("first_name", "last_name", "phone", "address", "village", "district", "pincode", "state", "preferred_language", "profile_photo_url")}),
+        ("Marketplace profile", {"fields": ("role", "account_status", "status_reason", "business_name", "company_logo_url", "business_type", "authorised_person", "gstin", "farm_location", "land_area_acres", "main_crops", "service_area", "delivery_vehicle_type", "delivery_vehicle_number", "licence_number", "licence_expiry", "licence_verified", "skills", "daily_wage", "is_available", "email_verified", "terms_accepted_at")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
@@ -97,6 +135,22 @@ class UserAdmin(DjangoUserAdmin):
     def log_addition(self, request, obj, message):
         super().log_addition(request, obj, message)
         record_admin_action(request.user, "user_created", obj, f"Created user {obj.email}", request)
+
+    def save_model(self, request, obj, form, change):
+        previous = self.get_object(request, obj.pk) if change else None
+        if previous and previous.account_status != obj.account_status:
+            if obj.pk == request.user.pk:
+                raise PermissionDenied(_("Administrators cannot approve, reject, suspend or restore their own account."))
+            if obj.account_status == User.AccountStatus.APPROVED and not obj.email_verified:
+                raise ValidationError(_("Verify the user's email before approving the account."))
+            if obj.account_status in {User.AccountStatus.REJECTED, User.AccountStatus.SUSPENDED} and not obj.status_reason.strip():
+                raise ValidationError(_("A reason is required to reject or suspend an account."))
+            if obj.account_status in {User.AccountStatus.REJECTED, User.AccountStatus.SUSPENDED}:
+                obj.is_active = False
+            elif obj.account_status == User.AccountStatus.APPROVED:
+                obj.is_active = True
+                obj.status_reason = ""
+        super().save_model(request, obj, form, change)
 
     def log_change(self, request, obj, message):
         super().log_change(request, obj, message)
@@ -141,10 +195,21 @@ class AuditedModelAdmin(admin.ModelAdmin):
 
 @admin.register(Listing)
 class ListingAdmin(AuditedModelAdmin):
-    list_display = ("title", "seller", "category", "district", "price", "quantity", "active", "verified")
-    list_filter = ("category", "active", "verified", "district")
+    list_display = ("title", "seller", "category", "district", "price", "quantity", "status", "active", "verified")
+    list_filter = ("category", "status", "active", "verified", "district")
     search_fields = ("title", "seller__email", "district")
     actions = [approve_listings]
+
+    def save_model(self, request, obj, form, change):
+        previous = self.get_object(request, obj.pk) if change else None
+        if previous and previous.status != obj.status:
+            if obj.seller_id == request.user.pk:
+                raise PermissionDenied(_("You cannot approve or reject your own listing."))
+            if obj.status == Listing.Status.REJECTED and not obj.review_reason.strip():
+                raise ValidationError(_("A reason is required to reject a listing."))
+            obj.active = obj.status == Listing.Status.APPROVED
+            obj.verified = obj.status == Listing.Status.APPROVED
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Order)
@@ -184,17 +249,39 @@ for model in (
     LoginAttempt,
     Job,
     JobApplication,
-    Vehicle,
     VehicleBooking,
     Review,
     Notification,
-    Payment,
     SellerLedger,
     BulkRequirement,
     FarmerOffer,
     BulkOrder,
+    TractorListing,
+    TractorEnquiry,
+    EquipmentListing,
+    EquipmentOrder,
 ):
     admin.site.register(model, AuditedModelAdmin)
+
+
+@admin.register(Vehicle)
+class VehicleAdmin(AuditedModelAdmin):
+    list_display = ("vehicle_type", "registration_number", "owner", "district", "status", "insurance_expiry", "puc_expiry", "active")
+    list_filter = ("status", "active", "listing_type", "district")
+    search_fields = ("vehicle_type", "registration_number", "owner__email")
+    actions = [approve_vehicles]
+
+    def save_model(self, request, obj, form, change):
+        previous = self.get_object(request, obj.pk) if change else None
+        if previous and previous.status != obj.status:
+            if obj.owner_id == request.user.pk:
+                raise PermissionDenied(_("You cannot approve or reject your own vehicle listing."))
+            if obj.status == Vehicle.Status.REJECTED and not obj.review_reason.strip():
+                raise ValidationError(_("A reason is required to reject a vehicle listing."))
+            if obj.status == Vehicle.Status.APPROVED and not obj.documents_valid:
+                raise ValidationError(_("Current insurance and PUC are required to approve a vehicle."))
+            obj.active = obj.status == Vehicle.Status.APPROVED
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(DriverProfile)
@@ -232,8 +319,34 @@ class LabBookingAdmin(AuditedModelAdmin):
     search_fields = ("farmer__email", "lab__lab_name", "test__name")
 
 
-for model in (LabPayment, LabReport, ServiceArea, AreaAdminAssignment, AdminInvitation):
+for model in (LabReport, ServiceArea, AreaAdminAssignment, AdminInvitation):
     admin.site.register(model, AuditedModelAdmin)
+
+
+@admin.register(Payment)
+class PaymentAdmin(AuditedModelAdmin):
+    list_display = ("order", "amount", "status", "gateway_order_id", "gateway_payment_id", "updated_at")
+    list_filter = ("status", "created_at")
+    readonly_fields = tuple(field.name for field in Payment._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(LabPayment)
+class LabPaymentAdmin(AuditedModelAdmin):
+    list_display = ("booking", "amount", "status", "gateway_order_id", "gateway_payment_id", "updated_at")
+    list_filter = ("status", "created_at")
+    readonly_fields = tuple(field.name for field in LabPayment._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AdminAuditLog)

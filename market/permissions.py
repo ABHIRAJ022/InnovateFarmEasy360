@@ -7,6 +7,22 @@ from django.db.models import Q
 from .models import AdminAuditLog, AreaAdminAssignment, User
 
 
+MARKETPLACE_BUYER_ROLES = {
+    User.Role.FARMER,
+    User.Role.SHOPKEEPER,
+    User.Role.PHARMA,
+    User.Role.COMPANY,
+}
+
+
+def has_role_access(user, role):
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return user.role == role and user.has_perm(f"market.access_{role}")
+
+
 def is_super_admin(user):
     return user.is_authenticated and user.is_superuser and user.role == User.Role.ADMIN
 
@@ -20,6 +36,22 @@ def area_admin_scopes(user):
     if not user.is_authenticated or user.role != User.Role.AREA_ADMIN:
         raise PermissionDenied
     return AreaAdminAssignment.objects.filter(administrator=user).select_related("area")
+
+
+def area_admin_can(user, capability):
+    return any(capability in assignment.permissions for assignment in area_admin_scopes(user))
+
+
+def user_serves_district(user, district):
+    if user.role == User.Role.DRIVER:
+        profile = getattr(user, "driver_profile", None)
+        areas = profile.service_districts if profile else ""
+    else:
+        areas = user.service_area
+    available = {area.strip().casefold() for area in areas.split(",") if area.strip()}
+    if not available and user.role == User.Role.WORKER:
+        available = {user.district.strip().casefold()} if user.district else set()
+    return bool(available and (district or "").strip().casefold() in available)
 
 
 def area_scope_query(scopes, district_field="district", pincode_field="pincode"):

@@ -1,164 +1,5146 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: InnovateFarmEasy360 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-13 09:59+0530\n"
+"PO-Revision-Date: 2026-12-13 09:52+0530\n"
+"Last-Translator: InnovateFarmEasy360 localization team\n"
+"Language-Team: Hindi\n"
 "Language: hi\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Skip to content"
-msgstr "मुख्य सामग्री पर जाएँ"
+#: market/admin.py:104
+msgid "Add a rejection reason to each document before using this action."
+msgstr "हर दस्तावेज़ को अस्वीकार करने से पहले कारण लिखें।"
 
+#: market/admin.py:143
+msgid ""
+"Administrators cannot approve, reject, suspend or restore their own account."
+msgstr "प्रशासक अपने खाते को मंज़ूर, अस्वीकार, निलंबित या बहाल नहीं कर सकते।"
+
+#: market/admin.py:145 market/views.py:1195
+msgid "Verify the user's email before approving the account."
+msgstr "खाते को मंजूरी देने से पहले उपयोगकर्ता का ईमेल सत्यापित करें।"
+
+#: market/admin.py:147 market/views.py:1203
+msgid "A reason is required to reject or suspend an account."
+msgstr "किसी खाते को अस्वीकार या निलंबित करने के लिए एक कारण आवश्यक है।"
+
+#: market/admin.py:207
+msgid "You cannot approve or reject your own listing."
+msgstr "आप अपनी सूची को मंज़ूर या अस्वीकार नहीं कर सकते।"
+
+#: market/admin.py:209 market/views.py:1276
+msgid "A reason is required to reject a listing."
+msgstr "किसी सूची को अस्वीकार करने के लिए एक कारण आवश्यक है.."
+
+#: market/admin.py:278
+msgid "You cannot approve or reject your own vehicle listing."
+msgstr "आप अपने वाहन की सूची को मंज़ूर या अस्वीकार नहीं कर सकते।"
+
+#: market/admin.py:280 market/views.py:1356
+msgid "A reason is required to reject a vehicle listing."
+msgstr "वाहन सूची को अस्वीकार करने के लिए एक कारण आवश्यक है।"
+
+#: market/admin.py:282
+msgid "Current insurance and PUC are required to approve a vehicle."
+msgstr "वाहन को मंज़ूर करने के लिए वैध बीमा और PUC ज़रूरी हैं।"
+
+#: market/context_processors.py:8 templates/market/base.html:37
+#: templates/market/marketplace.html:3 templates/market/marketplace.html:7
 msgid "Marketplace"
 msgstr "बाज़ार"
 
+#: market/context_processors.py:9 templates/market/base.html:38
+#: templates/market/tractor_board.html:3
+msgid "Tractors"
+msgstr "ट्रैक्टर"
+
+#: market/context_processors.py:10 templates/market/base.html:39
+#: templates/market/dealer_invoice.html:17
+msgid "Equipment"
+msgstr "उपकरण"
+
+#: market/context_processors.py:11 templates/market/base.html:40
+#: templates/market/job_board.html:3 templates/market/job_board.html:4
 msgid "Farm jobs"
 msgstr "खेती के काम"
 
+#: market/context_processors.py:12 templates/market/base.html:41
 msgid "Vehicles"
 msgstr "वाहन"
 
-msgid "Dashboard"
-msgstr "डैशबोर्ड"
+#: market/context_processors.py:13 templates/market/base.html:42
+#: templates/market/home.html:10
+msgid "Drivers"
+msgstr "ड्राइवर"
 
-msgid "Notifications"
-msgstr "सूचनाएँ"
+#: market/context_processors.py:14 templates/market/base.html:43
+msgid "Labs"
+msgstr "लैब्स"
 
-msgid "Sign out"
-msgstr "साइन आउट"
+#: market/context_processors.py:15 templates/market/base.html:44
+#: templates/market/bulk_board.html:5
+msgid "Bulk requirements"
+msgstr "थोक आवश्यकताएँ"
 
-msgid "Sign in"
-msgstr "साइन इन"
+#: market/forms.py:32
+msgid "First name"
+msgstr "पहला नाम"
 
-msgid "Join InnovateFarmEasy360"
-msgstr "InnovateFarmEasy360 से जुड़ें"
+#: market/forms.py:33
+msgid "Last name"
+msgstr "उपनाम"
 
-msgid "Language"
-msgstr "भाषा"
+#: market/forms.py:34 templates/market/contact.html:4
+msgid "Email address"
+msgstr "मेल पता"
 
-msgid "Go"
-msgstr "जाएँ"
+#: market/forms.py:35
+msgid "Phone number"
+msgstr "फ़ोन नंबर"
 
-msgid "Home"
-msgstr "होम"
+#: market/forms.py:36
+msgid "Address"
+msgstr "पता"
 
-msgid "Market"
-msgstr "बाज़ार"
+#: market/forms.py:37
+msgid "Village"
+msgstr "गाँव"
 
-msgid "Jobs"
-msgstr "काम"
+#: market/forms.py:38 templates/market/bulk_board.html:6
+#: templates/market/equipment_board.html:11 templates/market/job_board.html:4
+#: templates/market/marketplace.html:20 templates/market/tractor_board.html:16
+#: templates/market/vehicle_board.html:6
+msgid "District"
+msgstr "ज़िला"
 
-msgid "Profile"
-msgstr "प्रोफ़ाइल"
+#: market/forms.py:39
+msgid "PIN code"
+msgstr "पिन कोड"
 
-msgid "Stronger connections for India's farming communities."
-msgstr "भारत के कृषि समुदायों के लिए मज़बूत संबंध।"
+#: market/forms.py:40
+msgid "State"
+msgstr "राज्य"
 
-msgid "About"
-msgstr "हमारे बारे में"
+#: market/forms.py:41
+msgid "Preferred language"
+msgstr "पसंदीदा भाषा"
 
-msgid "Contact"
-msgstr "संपर्क"
+#: market/forms.py:42
+msgid "Profile photo"
+msgstr "खाते की फोटो"
 
-msgid "Privacy"
-msgstr "गोपनीयता"
+#: market/forms.py:43
+msgid "I accept the terms"
+msgstr "मैं शर्तें मंज़ूर करता हूँ"
 
-msgid "Terms"
-msgstr "नियम"
+#: market/forms.py:44
+msgid "Password"
+msgstr "पासवर्ड"
 
-msgid "Refunds"
-msgstr "धनवापसी"
+#: market/forms.py:45 templates/market/reset_password.html:4
+msgid "Confirm password"
+msgstr "पासवर्ड की पुष्टि कीजिये"
 
-msgid "Built for Bharat"
-msgstr "भारत के लिए निर्मित"
+#: market/forms.py:46
+msgid "Business name"
+msgstr "व्यवसाय का नाम"
 
-msgid "Farmer"
-msgstr "किसान"
+#: market/forms.py:47
+msgid "Business logo"
+msgstr "व्यवसाय लोगो"
 
-msgid "Shopkeeper"
-msgstr "दुकानदार"
+#: market/forms.py:48
+msgid "Business type"
+msgstr "व्यापार के प्रकार"
 
-msgid "Pharma Shop"
-msgstr "कृषि-दवा दुकान"
+#: market/forms.py:49
+msgid "Authorised person"
+msgstr "अधिकृत पात्र"
 
-msgid "Company / Mill / Factory"
-msgstr "कंपनी / मिल / कारखाना"
+#: market/forms.py:50
+msgid "GSTIN"
+msgstr "जीएसटीआईएन"
 
-msgid "Farm Worker"
-msgstr "कृषि श्रमिक"
+#: market/forms.py:51 market/forms.py:226
+msgid "Tractor brands sold"
+msgstr "ट्रैक्टर ब्रांड बेचे गए"
 
-msgid "Delivery Partner"
-msgstr "डिलीवरी पार्टनर"
+#: market/forms.py:52 market/forms.py:232
+msgid "Equipment categories"
+msgstr "उपकरण श्रेणियाँ"
 
-msgid "Vehicle Owner"
-msgstr "वाहन मालिक"
+#: market/forms.py:53
+msgid "Farm location"
+msgstr "खेत का स्थान"
 
-msgid "Crops & produce"
-msgstr "फसल और उपज"
+#: market/forms.py:54
+msgid "Land area in acres"
+msgstr "भूमि का क्षेत्रफल एकड़ में"
 
-msgid "Seeds"
-msgstr "बीज"
+#: market/forms.py:55
+msgid "Main crops"
+msgstr "मुख्य फसलें"
 
-msgid "Fertilizer"
-msgstr "उर्वरक"
+#: market/forms.py:56 market/forms.py:73
+msgid "Service districts"
+msgstr "सेवा जिले"
 
-msgid "Crop protection"
-msgstr "फसल सुरक्षा"
+#: market/forms.py:57
+msgid "Delivery vehicle type"
+msgstr "डिलीवरी वाहन का प्रकार"
 
-msgid "Animal health"
-msgstr "पशु स्वास्थ्य"
+#: market/forms.py:58
+msgid "Delivery vehicle number"
+msgstr "डिलीवरी वाहन संख्या"
 
-msgid "Equipment & tools"
-msgstr "उपकरण और औज़ार"
+#: market/forms.py:59
+msgid "Licence number"
+msgstr "अधिकार पत्र संख्या"
 
-msgid "Other"
-msgstr "अन्य"
+#: market/forms.py:60
+msgid "Licence expiry"
+msgstr "लाइसेंस की समाप्ति"
 
-msgid "Driver"
-msgstr "चालक"
+#: market/forms.py:61
+msgid "Vehicle type"
+msgstr "वाहन का प्रकार"
 
-msgid "Laboratory Owner / Manager"
-msgstr "प्रयोगशाला मालिक / प्रबंधक"
+#: market/forms.py:62
+msgid "Vehicle number"
+msgstr "वाहन क्रमांक"
 
-msgid "Area Administrator"
-msgstr "क्षेत्र प्रशासक"
+#: market/forms.py:63
+msgid "Vehicle capacity in kg"
+msgstr "वाहन की क्षमता किलो में"
 
-msgid "Admin"
+#: market/forms.py:64 market/forms.py:111
+msgid "Rate per km"
+msgstr "दर प्रति किमी"
+
+#: market/forms.py:65
+msgid "List for rent or sale"
+msgstr "किराये या बिक्री के लिए सूची"
+
+#: market/forms.py:66 market/forms.py:165
+msgid "Sale price"
+msgstr "विक्रय कीमत"
+
+#: market/forms.py:67 market/forms.py:112
+msgid "Insurance expiry"
+msgstr "बीमा समाप्ति"
+
+#: market/forms.py:68 market/forms.py:113
+msgid "PUC expiry"
+msgstr "पीयूसी की समाप्ति"
+
+#: market/forms.py:69
+msgid "Skills"
+msgstr "कौशल"
+
+#: market/forms.py:70
+msgid "Daily wage"
+msgstr "दैनिक वेतन"
+
+#: market/forms.py:71
+msgid "Licence class"
+msgstr "लाइसेंस वर्ग"
+
+#: market/forms.py:72
+msgid "Years of experience"
+msgstr "वर्षों का अनुभव"
+
+#: market/forms.py:74
+msgid "Laboratory name"
+msgstr "प्रयोगशाला का नाम"
+
+#: market/forms.py:75
+msgid "Accreditation number"
+msgstr "प्रत्यायन संख्या"
+
+#: market/forms.py:76
+msgid "Laboratory address"
+msgstr "प्रयोगशाला का पता"
+
+#: market/forms.py:77 market/forms.py:93
+msgid "Service areas"
+msgstr "सेवा क्षेत्र"
+
+#: market/forms.py:78 templates/market/vehicle_board.html:20
+msgid "Pickup time"
+msgstr "पिकअप का समय"
+
+#: market/forms.py:79
+msgid "Duration in hours"
+msgstr "अवधि घंटों में"
+
+#: market/forms.py:80 templates/market/vehicle_board.html:22
+msgid "Destination"
+msgstr "गंतव्य"
+
+#: market/forms.py:81
+msgid "Agreed earnings"
+msgstr "सहमत कमाई"
+
+#: market/forms.py:82
+msgid "Vehicle"
+msgstr "वाहन"
+
+#: market/forms.py:83
+msgid "Name"
+msgstr "नाम"
+
+#: market/forms.py:84 templates/market/equipment_board.html:8
+#: templates/market/marketplace.html:19
+msgid "Category"
+msgstr "वर्ग"
+
+#: market/forms.py:85
+msgid "Description"
+msgstr "विवरण"
+
+#: market/forms.py:86 templates/market/tractor_board.html:22
+msgid "Price"
+msgstr "कीमत"
+
+#: market/forms.py:87
+msgid "Turnaround time in days"
+msgstr "दिनों में टर्नअराउंड समय"
+
+#: market/forms.py:88
+msgid "Sample description"
+msgstr "नमूना विवरण"
+
+#: market/forms.py:89 templates/market/marketplace.html:48
+msgid "Payment method"
+msgstr "भुगतान विधि"
+
+#: market/forms.py:90
+msgid "Subject"
+msgstr "विषय"
+
+#: market/forms.py:91
+msgid "Resolution note"
+msgstr "संकल्प नोट"
+
+#: market/forms.py:92 templates/market/dealer_invoice.html:14
+msgid "Status"
+msgstr "स्थिति"
+
+#: market/forms.py:94
+msgid "Permissions"
+msgstr "अनुमतियाँ"
+
+#: market/forms.py:95
+msgid "Administrator"
 msgstr "प्रशासक"
 
-msgid "Soil testing"
-msgstr "मिट्टी परीक्षण"
+#: market/forms.py:96 templates/market/super_admin_dashboard.html:8
+msgid "Active"
+msgstr "सक्रिय"
 
-msgid "Water testing"
-msgstr "जल परीक्षण"
+#: market/forms.py:97
+msgid "Reason"
+msgstr "कारण"
 
-msgid "Seed testing"
-msgstr "बीज परीक्षण"
+#: market/forms.py:98
+msgid "Title"
+msgstr "शीर्षक"
 
-msgid "Crop testing"
-msgstr "फसल परीक्षण"
+#: market/forms.py:99 market/forms.py:735 market/models.py:204
+#: market/models.py:257 market/models.py:262 market/models.py:655
+msgid "Image"
+msgstr "छवि"
 
-msgid "Requested"
-msgstr "अनुरोधित"
+#: market/forms.py:100
+msgid "Media type"
+msgstr "मीडिया प्रकार"
 
-msgid "Accepted"
+#: market/forms.py:101
+msgid "Unit"
+msgstr "इकाई"
+
+#: market/forms.py:102
+msgid "Work date"
+msgstr "कार्य दिनांक"
+
+#: market/forms.py:103
+msgid "Workers needed"
+msgstr "कार्यकर्ताओं की जरूरत है"
+
+#: market/forms.py:104
+msgid "Target price"
+msgstr "लक्ष्य कीमत"
+
+#: market/forms.py:105
+msgid "Closing date"
+msgstr "समापन तिथि"
+
+#: market/forms.py:106 templates/market/dealer_invoice.html:17
+#: templates/market/equipment_board.html:23 templates/market/invoice.html:19
+msgid "Quantity"
+msgstr "मात्रा"
+
+#: market/forms.py:107
+msgid "Price per unit"
+msgstr "मूल्य प्रति इकाई"
+
+#: market/forms.py:108
+msgid "Registration number"
+msgstr "पंजीकरण संख्या"
+
+#: market/forms.py:109
+msgid "Listing type"
+msgstr "लिस्टिंग प्रकार"
+
+#: market/forms.py:110
+msgid "Capacity in kg"
+msgstr "क्षमता किलो में"
+
+#: market/forms.py:114
+msgid "Photos"
+msgstr "तस्वीरें"
+
+#: market/forms.py:115 market/models.py:205
+msgid "Video"
+msgstr "वीडियो"
+
+#: market/forms.py:116 templates/market/equipment_board.html:7
+#: templates/market/tractor_board.html:12
+msgid "Brand"
+msgstr "ब्रांड"
+
+#: market/forms.py:117
+msgid "Model"
+msgstr "नमूना"
+
+#: market/forms.py:118
+msgid "Horsepower (HP)"
+msgstr "अश्वशक्ति (एचपी)"
+
+#: market/forms.py:119 templates/market/tractor_board.html:22
+msgid "Year"
+msgstr "वर्ष"
+
+#: market/forms.py:120 templates/market/tractor_board.html:13
+#: templates/market/tractor_board.html:22
+msgid "Condition"
+msgstr "स्थिति"
+
+#: market/forms.py:121
+msgid "Warranty in months"
+msgstr "वारंटी महीनों में"
+
+#: market/forms.py:122
+msgid "Stock"
+msgstr "भंडार"
+
+#: market/forms.py:123
+msgid "Hours run"
+msgstr "घंटे चलते हैं"
+
+#: market/forms.py:124
+msgid "RC document"
+msgstr "आरसी दस्तावेज़"
+
+#: market/forms.py:125
+msgid "RC document format"
+msgstr "आरसी दस्तावेज़ प्रारूप"
+
+#: market/forms.py:126
+msgid "RC document type"
+msgstr "आरसी दस्तावेज़ प्रकार"
+
+#: market/forms.py:127
+msgid "Insurance document"
+msgstr "बीमा दस्तावेज़"
+
+#: market/forms.py:128
+msgid "Insurance document format"
+msgstr "बीमा दस्तावेज़ प्रारूप"
+
+#: market/forms.py:129
+msgid "Insurance document type"
+msgstr "बीमा दस्तावेज़ प्रकार"
+
+#: market/forms.py:130
+msgid "Specifications"
+msgstr "विशेष विवरण"
+
+#: market/forms.py:131 templates/market/equipment_board.html:10
+msgid "Compatible tractor HP"
+msgstr "संगत ट्रैक्टर एचपी"
+
+#: market/forms.py:132
+msgid "Deposit"
+msgstr "जमा करना"
+
+#: market/forms.py:133
+msgid "Rental start"
+msgstr "किराये की शुरुआत"
+
+#: market/forms.py:134
+msgid "Rental end"
+msgstr "किराये का अंत"
+
+#: market/forms.py:135 templates/market/dashboard.html:35
+msgid "Rating"
+msgstr "रेटिंग"
+
+#: market/forms.py:136 templates/market/dashboard.html:35
+msgid "Review"
+msgstr "समीक्षा"
+
+#: market/forms.py:137
+msgid "IFSC code"
+msgstr "आईएफएससी कोड"
+
+#: market/forms.py:138
+msgid "Account holder name"
+msgstr "खाता धारक का नाम"
+
+#: market/forms.py:139
+msgid "Bank account number"
+msgstr "बैंक खाता संख्या"
+
+#: market/forms.py:140
+msgid "UPI ID"
+msgstr "यूपीआई आईडी"
+
+#: market/forms.py:141 templates/market/profile.html:57
+msgid "Document type"
+msgstr "दस्तावेज़ प्रकार"
+
+#: market/forms.py:142
+msgid "Authorised brand"
+msgstr "अधिकृत ब्रांड"
+
+#: market/forms.py:143
+msgid "Uploaded file"
+msgstr "फ़ाइल अपलोड की गई"
+
+#: market/forms.py:144
+msgid "File type"
+msgstr "फ़ाइल प्रकार"
+
+#: market/forms.py:145
+msgid "File format"
+msgstr "फ़ाइल फ़ारमैट"
+
+#: market/forms.py:146
+msgid "Request type"
+msgstr "अनुरोध प्रकार"
+
+#: market/forms.py:147
+msgid "Message"
+msgstr "संदेश"
+
+#: market/forms.py:148
+msgid "Action"
+msgstr "कार्रवाई"
+
+#: market/forms.py:149 templates/market/dealer_dashboard_panels.html:52
+msgid "Quotation price"
+msgstr "कोटेशन कीमत"
+
+#: market/forms.py:150 templates/market/dealer_dashboard_panels.html:14
+#: templates/market/dealer_dashboard_panels.html:50
+#: templates/market/dealer_dashboard_panels.html:52
+#: templates/market/dealer_invoice.html:14
+msgid "Booking deposit"
+msgstr "बुकिंग जमा"
+
+#: market/forms.py:151 templates/market/dealer_dashboard_panels.html:53
+msgid "Test drive time"
+msgstr "टेस्ट ड्राइव का समय"
+
+#: market/forms.py:161
+msgid "This field is required."
+msgstr "यह फ़ील्ड भरना ज़रूरी है।"
+
+#: market/forms.py:163
+msgid "Enter a valid email address."
+msgstr "कृपया सही ईमेल पता दर्ज करें।"
+
+#: market/forms.py:167
+msgid "Availability"
+msgstr "उपलब्धता"
+
+#: market/forms.py:213 market/models.py:83 templates/market/base.html:49
+msgid "English"
+msgstr "अंग्रेज़ी"
+
+#: market/forms.py:213 market/models.py:83
+msgid "Hindi"
+msgstr "हिंदी"
+
+#: market/forms.py:213 market/models.py:83
+msgid "Gujarati"
+msgstr "गुजराती"
+
+#: market/forms.py:219
+msgid "Company logo"
+msgstr "कंपनी का लोगो"
+
+#: market/forms.py:227
+msgid ""
+"Separate brands with commas; submit an authorisation certificate for each "
+"brand."
+msgstr ""
+"अल्पविराम के साथ अलग-अलग ब्रांड; प्रत्येक ब्रांड के लिए एक प्राधिकरण प्रमाणपत्र जमा करें।"
+
+#: market/forms.py:233
+msgid ""
+"List categories such as trolleys, ploughs, rotavators, sprayers and tools."
+msgstr "ट्रॉली, हल, रोटावेटर, स्प्रेयर और उपकरण जैसी श्रेणियों की सूची बनाएं।"
+
+#: market/forms.py:248 market/models.py:528
+msgid "Rent"
+msgstr "किराया"
+
+#: market/forms.py:248 market/models.py:529
+msgid "Sale"
+msgstr "बिक्री करना"
+
+#: market/forms.py:292 market/forms.py:669
+msgid "Dealership name"
+msgstr "डीलरशिप का नाम"
+
+#: market/forms.py:293 market/forms.py:670
+msgid "Showroom address"
+msgstr "शोरूम का पता"
+
+#: market/forms.py:295 market/forms.py:672
+msgid "Shop address"
+msgstr "दुकान का पता"
+
+#: market/forms.py:300 market/forms.py:496 market/views.py:377
+msgid "An account already uses this email."
+msgstr "एक खाता पहले से ही इस ईमेल का उपयोग करता है।"
+
+#: market/forms.py:307
+msgid "List at least one tractor brand you are authorised to sell."
+msgstr "कम से कम एक ट्रैक्टर ब्रांड की सूची बनाएं जिसे बेचने के लिए आप अधिकृत हैं।"
+
+#: market/forms.py:314
+msgid "List at least one equipment category."
+msgstr "कम से कम एक उपकरण श्रेणी सूचीबद्ध करें।"
+
+#: market/forms.py:320
+msgid "Add your dealership logo from your profile after approval."
+msgstr "अनुमोदन के बाद अपनी प्रोफ़ाइल से अपना डीलरशिप लोगो जोड़ें।"
+
+#: market/forms.py:327
+msgid "The licence must not be expired."
+msgstr "लाइसेंस समाप्त नहीं होना चाहिए।"
+
+#: market/forms.py:331 market/forms.py:617
+msgid "This document must not be expired."
+msgstr "इस दस्तावेज़ की वैधता समाप्त नहीं होनी चाहिए।"
+
+#: market/forms.py:336 market/forms.py:619
+msgid "Enter an asking price for vehicles listed for sale."
+msgstr "बिक्री के लिए सूचीबद्ध वाहनों के लिए मांगी गई कीमत दर्ज करें।"
+
+#: market/forms.py:338
+msgid "Upload the licence photo."
+msgstr "लाइसेंस फोटो अपलोड करें।"
+
+#: market/forms.py:340
+msgid "Upload the lab accreditation document."
+msgstr "लैब मान्यता दस्तावेज़ अपलोड करें।"
+
+#: market/forms.py:342 market/forms.py:540 market/views.py:580
+msgid "Passwords do not match."
+msgstr "पासवर्ड से मेल नहीं खाते।"
+
+#: market/forms.py:423
+msgid "Select one of your vehicles (optional)"
+msgstr "अपने वाहनों में से एक चुनें (वैकल्पिक)"
+
+#: market/forms.py:431
+msgid "Choose a vehicle you own."
+msgstr "वह वाहन चुनें जो आपके पास है।"
+
+#: market/forms.py:470
+msgid "Review users"
+msgstr "उपयोगकर्ताओं की समीक्षा करें"
+
+#: market/forms.py:471
+msgid "Review documents"
+msgstr "दस्तावेज़ों की समीक्षा करें"
+
+#: market/forms.py:472
+msgid "Review listings and videos"
+msgstr "लिस्टिंग और वीडियो की समीक्षा करें"
+
+#: market/forms.py:473
+msgid "Approve driver and lab profiles"
+msgstr "ड्राइवर और लैब प्रोफाइल को मंजूरी दें"
+
+#: market/forms.py:474
+msgid "Handle complaints"
+msgstr "शिकायतों को संभालें"
+
+#: market/forms.py:475
+msgid "Monitor orders"
+msgstr "आदेशों की निगरानी करें"
+
+#: market/forms.py:476
+msgid "Approve videos"
 msgstr "स्वीकृत"
 
+#: market/forms.py:529
+msgid "Enter a district or pincode."
+msgstr "एक जिला या पिनकोड दर्ज करें।"
+
+#: market/forms.py:588
+msgid "The closing date cannot be in the past."
+msgstr "समापन तिथि अतीत में नहीं हो सकती।"
+
+#: market/forms.py:688
+msgid "Upload the dealership logo to your Cloudinary dealer media folder."
+msgstr "डीलरशिप लोगो को अपने क्लाउडिनरी डीलर मीडिया फ़ोल्डर पर अपलोड करें।"
+
+#: market/forms.py:701
+msgid "Enter a valid bank account number."
+msgstr "एक वैध बैंक खाता संख्या दर्ज करें।"
+
+#: market/forms.py:707
+msgid "Enter a valid 11-character IFSC code."
+msgstr "एक वैध 11-अक्षर वाला IFSC कोड दर्ज करें।"
+
+#: market/forms.py:713
+msgid "Enter a valid UPI ID."
+msgstr "एक वैध UPI ID दर्ज करें।"
+
+#: market/forms.py:724
+msgid "Provide the account holder, account number and IFSC together."
+msgstr "खाताधारक, खाता संख्या और IFSC एक साथ प्रदान करें।"
+
+#: market/forms.py:726
+msgid "Provide complete bank details or a UPI ID."
+msgstr "संपूर्ण बैंक विवरण या UPI ID प्रदान करें।"
+
+#: market/forms.py:735 market/models.py:257 market/models.py:262
+#: market/models.py:655
+msgid "Document"
+msgstr "दस्तावेज़"
+
+#: market/forms.py:745
+msgid "Brand authorisation certificate"
+msgstr "ब्रांड प्राधिकरण प्रमाणपत्र"
+
+#: market/forms.py:749
+msgid "Equipment dealership document"
+msgstr "उपकरण डीलरशिप का दस्तावेज़"
+
+#: market/forms.py:768
+msgid "Choose a brand listed on your dealer profile."
+msgstr "अपने डीलर प्रोफ़ाइल पर सूचीबद्ध ब्रांड चुनें।"
+
+#: market/forms.py:788
+msgid "Choose a district listed in your dealer service areas."
+msgstr "अपने डीलर सेवा क्षेत्रों में सूचीबद्ध एक जिला चुनें।"
+
+#: market/forms.py:794
+msgid "Upload at least one listing photo."
+msgstr "कम से कम एक लिस्टिंग फ़ोटो अपलोड करें।"
+
+#: market/forms.py:796
+msgid "Upload up to eight listing photos."
+msgstr "अधिकतम आठ लिस्टिंग फ़ोटो अपलोड करें।"
+
+#: market/forms.py:800
+msgid "Listing photos must be secure image URLs."
+msgstr "फ़ोटो सूचीबद्ध करना सुरक्षित छवि URL होना चाहिए।"
+
+#: market/forms.py:807
+msgid "Use photos uploaded to your secure dealer media folder."
+msgstr "अपने सुरक्षित डीलर मीडिया फ़ोल्डर पर अपलोड की गई तस्वीरों का उपयोग करें।"
+
+#: market/forms.py:840
+msgid "Only list brands on your dealer profile."
+msgstr "केवल अपने डीलर प्रोफाइल पर ब्रांड सूचीबद्ध करें।"
+
+#: market/forms.py:853
+msgid "Upload the tractor video to your secure dealer media folder."
+msgstr "ट्रैक्टर वीडियो को अपने सुरक्षित डीलर मीडिया फ़ोल्डर पर अपलोड करें।"
+
+#: market/forms.py:859
+msgid "Enter a valid manufacturing year."
+msgstr "वैध विनिर्माण वर्ष दर्ज करें।"
+
+#: market/forms.py:872
+msgid "Required for used tractors."
+msgstr "पुराने ट्रैक्टर के लिए ज़रूरी है।"
+
+#: market/forms.py:923
+msgid "Rental end must be after its start."
+msgstr "किराये की समाप्ति इसकी शुरुआत के बाद होनी चाहिए।"
+
+#: market/forms.py:925
+msgid "Rental start must be in the future."
+msgstr "किराये की शुरुआत भविष्य में होनी चाहिए.."
+
+#: market/forms.py:940 market/forms.py:960 templates/market/dashboard.html:24
+#: templates/market/dealer_dashboard_panels.html:51
+#: templates/market/dealer_dashboard_panels.html:61
+msgid "Accept"
+msgstr "स्वीकार करना"
+
+#: market/forms.py:941 market/forms.py:961
+#: templates/market/area_admin_dashboard.html:6
+#: templates/market/area_admin_dashboard.html:7
+#: templates/market/area_admin_dashboard.html:8
+#: templates/market/area_admin_dashboard.html:9
+#: templates/market/area_admin_dashboard.html:10
+#: templates/market/area_admin_dealer_review.html:19
+#: templates/market/area_admin_dealer_review.html:43
+#: templates/market/dashboard.html:24
+#: templates/market/dealer_dashboard_panels.html:51
+#: templates/market/dealer_dashboard_panels.html:61
+msgid "Reject"
+msgstr "अस्वीकार करना"
+
+#: market/forms.py:942 templates/market/dealer_dashboard_panels.html:52
+msgid "Send quotation"
+msgstr "उद्धरण भेजें"
+
+#: market/forms.py:943
+msgid "Schedule test drive"
+msgstr "टेस्ट ड्राइव शेड्यूल करें"
+
+#: market/forms.py:944 templates/market/dealer_dashboard_panels.html:19
+#: templates/market/dealer_dashboard_panels.html:54
+msgid "Accept quotation and book"
+msgstr "उद्धरण और पुस्तक स्वीकार करें"
+
+#: market/forms.py:945
+msgid "Record booking deposit"
+msgstr "रिकार्ड बुकिंग जमा"
+
+#: market/forms.py:946 templates/market/dealer_dashboard_panels.html:55
+msgid "Record sale"
+msgstr "रिकॉर्ड बिक्री"
+
+#: market/forms.py:962 templates/market/dashboard.html:20
+#: templates/market/dealer_dashboard_panels.html:61
+msgid "Mark delivered"
+msgstr "मार्क वितरित"
+
+#: market/forms.py:963 templates/market/dealer_dashboard_panels.html:61
+msgid "Record return"
+msgstr "रिकार्ड वापसी"
+
+#: market/forms.py:964 templates/market/dealer_dashboard_panels.html:39
+#: templates/market/dealer_dashboard_panels.html:61
+msgid "Cancel request"
+msgstr "अनुरोध को रद्द करें"
+
+#: market/middleware.py:42
+msgid "Your account is limited to profile and document actions until approved."
+msgstr "मंज़ूरी मिलने तक आप केवल अपनी प्रोफ़ाइल बदल सकते हैं और दस्तावेज़ जमा कर सकते हैं।"
+
+#: market/models.py:52
+msgid "Pending approval"
+msgstr "लंबित अनुमोदन"
+
+#: market/models.py:53 market/models.py:200 market/models.py:534
+#: market/models.py:569 templates/market/area_admin_dashboard.html:7
+msgid "Approved"
+msgstr "अनुमत"
+
+#: market/models.py:54 market/models.py:201 market/models.py:299
+#: market/models.py:371 market/models.py:535 market/models.py:647
+#: market/models.py:743
 msgid "Rejected"
 msgstr "अस्वीकृत"
 
-msgid "In progress"
-msgstr "प्रगति में"
+#: market/models.py:55 templates/market/super_admin_dashboard.html:8
+msgid "Suspended"
+msgstr "निलंबित"
 
+#: market/models.py:58 templates/market/dealer_invoice.html:14
+msgid "Farmer"
+msgstr "किसान"
+
+#: market/models.py:59
+msgid "Shopkeeper"
+msgstr "दुकानदार"
+
+#: market/models.py:60
+msgid "Pharma Shop"
+msgstr "कृषि-दवा दुकान"
+
+#: market/models.py:61
+msgid "Company / Mill / Factory"
+msgstr "कंपनी / मिल / कारखाना"
+
+#: market/models.py:62
+msgid "Farm Worker"
+msgstr "कृषि श्रमिक"
+
+#: market/models.py:63
+msgid "Delivery Partner"
+msgstr "डिलीवरी पार्टनर"
+
+#: market/models.py:64
+msgid "Vehicle Owner"
+msgstr "वाहन मालिक"
+
+#: market/models.py:65 market/views.py:1436
+msgid "Driver"
+msgstr "चालक"
+
+#: market/models.py:66
+msgid "Laboratory Owner / Manager"
+msgstr "प्रयोगशाला मालिक / प्रबंधक"
+
+#: market/models.py:67
+msgid "Tractor Dealer"
+msgstr "ट्रैक्टर डीलर"
+
+#: market/models.py:68
+msgid "Equipment and Tool Dealer"
+msgstr "कृषि उपकरण और औज़ार डीलर"
+
+#: market/models.py:69 templates/market/area_admin_dashboard.html:3
+#: templates/market/area_admin_dashboard.html:5
+msgid "Area Administrator"
+msgstr "क्षेत्र प्रशासक"
+
+#: market/models.py:70
+msgid "Admin"
+msgstr "प्रशासक"
+
+#: market/models.py:118
+msgid "Can access the farmer role workspace"
+msgstr "किसान की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:119
+msgid "Can access the shopkeeper role workspace"
+msgstr "दुकानदार की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:120
+msgid "Can access the pharma shop role workspace"
+msgstr "कृषि-दवा दुकान की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:121
+msgid "Can access the company role workspace"
+msgstr "कंपनी की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:122
+msgid "Can access the farm worker role workspace"
+msgstr "खेत मज़दूर की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:123
+msgid "Can access the delivery partner role workspace"
+msgstr "डिलीवरी पार्टनर की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:124
+msgid "Can access the vehicle owner role workspace"
+msgstr "वाहन मालिक की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:125
+msgid "Can access the driver role workspace"
+msgstr "ड्राइवर की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:126
+msgid "Can access the laboratory role workspace"
+msgstr "प्रयोगशाला की भूमिका के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:127
+msgid "Can access the tractor dealer workspace"
+msgstr "ट्रैक्टर डीलर के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:128
+msgid "Can access the equipment dealer workspace"
+msgstr "कृषि उपकरण डीलर के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:129
+msgid "Can access the area administrator role workspace"
+msgstr "क्षेत्र प्रशासक के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:130
+msgid "Can access the super administrator role workspace"
+msgstr "मुख्य प्रशासक के कार्यस्थान का उपयोग कर सकते हैं"
+
+#: market/models.py:172
+msgid "Verify account"
+msgstr "खाता सत्यापित करें"
+
+#: market/models.py:173 templates/market/forgot_password.html:3
+#: templates/market/reset_password.html:4
+msgid "Reset password"
+msgstr "पासवर्ड रीसेट"
+
+#: market/models.py:174 templates/market/verify_otp.html:4
+msgid "Verify administrator login"
+msgstr "व्यवस्थापक लॉगिन सत्यापित करें"
+
+#: market/models.py:198 market/models.py:532
+msgid "Draft"
+msgstr "मसौदा"
+
+#: market/models.py:199 market/models.py:533 market/models.py:645
+msgid "Pending review"
+msgstr "समीक्षा लंबित है"
+
+#: market/models.py:208
+msgid "Crops & produce"
+msgstr "फसल और उपज"
+
+#: market/models.py:209
+msgid "Seeds"
+msgstr "बीज"
+
+#: market/models.py:210
+msgid "Fertilizer"
+msgstr "उर्वरक"
+
+#: market/models.py:211
+msgid "Crop protection"
+msgstr "फसल सुरक्षा"
+
+#: market/models.py:212
+msgid "Animal health"
+msgstr "पशु स्वास्थ्य"
+
+#: market/models.py:213
+msgid "Equipment & tools"
+msgstr "उपकरण और औज़ार"
+
+#: market/models.py:214
+msgid "Other"
+msgstr "अन्य"
+
+#: market/models.py:241 templates/market/tractor_board.html:13
+msgid "New"
+msgstr "नया"
+
+#: market/models.py:242 templates/market/tractor_board.html:13
+msgid "Used"
+msgstr "इस्तेमाल किया गया"
+
+#: market/models.py:292 templates/market/tractor_board.html:38
+msgid "Enquiry"
+msgstr "जाँच करना"
+
+#: market/models.py:293 templates/market/dealer_dashboard_panels.html:15
+#: templates/market/dealer_dashboard_panels.html:50
+#: templates/market/tractor_board.html:38
+msgid "Test drive"
+msgstr "टेस्ट ड्राइव"
+
+#: market/models.py:294 templates/market/dealer_dashboard_panels.html:50
+#: templates/market/tractor_board.html:38
+msgid "Quotation"
+msgstr "उद्धरण"
+
+#: market/models.py:297 market/models.py:369 market/models.py:568
+#: market/models.py:741 market/models.py:796
+msgid "Requested"
+msgstr "अनुरोधित"
+
+#: market/models.py:298 market/models.py:370 market/models.py:410
+#: market/models.py:512 market/models.py:591 market/models.py:742
+msgid "Accepted"
+msgstr "स्वीकृत"
+
+#: market/models.py:300
+msgid "Quoted"
+msgstr "उद्धृत"
+
+#: market/models.py:301
+msgid "Test drive scheduled"
+msgstr "टेस्ट ड्राइव निर्धारित"
+
+#: market/models.py:302
+msgid "Booked"
+msgstr "बुक किया गया"
+
+#: market/models.py:303
+msgid "Sold"
+msgstr "बिका हुआ"
+
+#: market/models.py:304 market/models.py:374 market/models.py:414
+#: market/models.py:515 market/models.py:571 market/models.py:746
+#: market/models.py:802
+msgid "Cancelled"
+msgstr "रद्द कर दिया गया"
+
+#: market/models.py:305 market/models.py:375
+msgid "Expired"
+msgstr "खत्म हो चुका"
+
+#: market/models.py:326
+msgid "Trolley"
+msgstr "ट्रॉली"
+
+#: market/models.py:327
+msgid "Plough"
+msgstr "हल"
+
+#: market/models.py:328
+msgid "Rotavator"
+msgstr "रोटावेटर"
+
+#: market/models.py:329
+msgid "Sprayer"
+msgstr "स्प्रेयर"
+
+#: market/models.py:330
+msgid "Tools"
+msgstr "औजार"
+
+#: market/models.py:331
+msgid "Other equipment"
+msgstr "अन्य उपकरण"
+
+#: market/models.py:334 templates/market/equipment_board.html:9
+msgid "For sale"
+msgstr "बिक्री के लिए"
+
+#: market/models.py:335 templates/market/equipment_board.html:9
+msgid "For rent"
+msgstr "किराए के लिए"
+
+#: market/models.py:372 market/models.py:413 market/models.py:514
+#: market/models.py:593
+msgid "Delivered"
+msgstr "पहुंचा दिया"
+
+#: market/models.py:373
+msgid "Returned"
+msgstr "लौटा हुआ"
+
+#: market/models.py:409 market/models.py:511
+msgid "Placed"
+msgstr "रखा गया"
+
+#: market/models.py:411 market/models.py:513
+msgid "Ready"
+msgstr "तैयार"
+
+#: market/models.py:412
+msgid "Out for delivery"
+msgstr "डिलीवरी के लिए निकले हैं"
+
+#: market/models.py:417 templates/market/marketplace.html:48
+msgid "Cash on delivery"
+msgstr "डिलवरी पर नकदी"
+
+#: market/models.py:418 market/models.py:806
+#: templates/market/marketplace.html:48
+msgid "Razorpay"
+msgstr "रेज़रपे"
+
+#: market/models.py:435 market/models.py:468 market/models.py:889
+msgid "Open"
+msgstr "खुला"
+
+#: market/models.py:436
+msgid "Filled"
+msgstr "भरा हुआ"
+
+#: market/models.py:437 market/models.py:470
+msgid "Closed"
+msgstr "बंद किया हुआ"
+
+#: market/models.py:452
+msgid "Applied"
+msgstr "लागू"
+
+#: market/models.py:453 market/models.py:491
+msgid "Selected"
+msgstr "अस्वीकृत"
+
+#: market/models.py:454 market/models.py:492
+msgid "Not selected"
+msgstr "अस्वीकृत"
+
+#: market/models.py:469
+msgid "Fulfilled"
+msgstr "पूरा हुआ"
+
+#: market/models.py:490
+msgid "Offered"
+msgstr "की पेशकश की"
+
+#: market/models.py:570 market/models.py:745 market/models.py:801
 msgid "Completed"
 msgstr "पूर्ण"
 
+#: market/models.py:590 templates/market/dashboard.html:20
+msgid "Available"
+msgstr "उपलब्ध"
+
+#: market/models.py:592
+msgid "Picked up"
+msgstr "उठाया"
+
+#: market/models.py:638
+msgid "Pharmacy licence"
+msgstr "फार्मेसी लाइसेंस"
+
+#: market/models.py:639
+msgid "Business document"
+msgstr "व्यवसाय दस्तावेज़"
+
+#: market/models.py:640
+msgid "Dealer brand authorisation"
+msgstr "डीलर ब्रांड प्राधिकरण"
+
+#: market/models.py:641
+msgid "Identity document"
+msgstr "पहचान दस्तावेज़"
+
+#: market/models.py:642
+msgid "Other document"
+msgstr "अन्य दस्तावेज़"
+
+#: market/models.py:646 templates/market/dashboard.html:14
+#: templates/market/profile.html:9
+msgid "Verified"
+msgstr "सत्यापित"
+
+#: market/models.py:676
+msgid "Created"
+msgstr "बनाया था"
+
+#: market/models.py:677
+msgid "Paid"
+msgstr "चुकाया गया"
+
+#: market/models.py:678
+msgid "Failed"
+msgstr "असफल"
+
+#: market/models.py:679
+msgid "Refunded"
+msgstr "धनवापसी"
+
+#: market/models.py:744
+msgid "In progress"
+msgstr "प्रगति में"
+
+#: market/models.py:779
+msgid "Soil testing"
+msgstr "मिट्टी परीक्षण"
+
+#: market/models.py:780
+msgid "Water testing"
+msgstr "जल परीक्षण"
+
+#: market/models.py:781
+msgid "Seed testing"
+msgstr "बीज परीक्षण"
+
+#: market/models.py:782
+msgid "Crop testing"
+msgstr "फसल परीक्षण"
+
+#: market/models.py:797
+msgid "Confirmed"
+msgstr "की पुष्टि की"
+
+#: market/models.py:798
+msgid "Sample received"
+msgstr "नमूना प्राप्त हुआ"
+
+#: market/models.py:799
+msgid "Processing"
+msgstr "प्रसंस्करण"
+
+#: market/models.py:800
+msgid "Report ready"
+msgstr "रिपोर्ट तैयार"
+
+#: market/models.py:805
+msgid "Cash"
+msgstr "नकद"
+
+#: market/models.py:890
 msgid "Investigating"
 msgstr "जाँच जारी"
 
+#: market/models.py:891
 msgid "Resolved"
 msgstr "समाधान किया गया"
 
+#: market/models.py:892
 msgid "Escalated to Super Admin"
 msgstr "मुख्य प्रशासक को भेजा गया"
+
+#: market/services.py:58
+#, python-format
+msgid "New order for %(listing)s."
+msgstr "%(listing)s के लिए नया ऑर्डर।"
+
+#: market/services.py:59
+#, python-format
+msgid "New trip request from %(requester)s."
+msgstr "%(requester)s की ओर से यात्रा का नया अनुरोध।"
+
+#: market/services.py:60
+#, python-format
+msgid "Driver trip request status: %(status)s."
+msgstr "ड्राइवर यात्रा अनुरोध की स्थिति: %(status)s."
+
+#: market/services.py:61
+#, python-format
+msgid "New laboratory booking for %(test)s."
+msgstr "%(test)s के लिए प्रयोगशाला की नई बुकिंग।"
+
+#: market/services.py:62
+#, python-format
+msgid "Cash payment recorded for laboratory booking #%(booking)s."
+msgstr "प्रयोगशाला बुकिंग #%(booking)s के लिए नकद भुगतान दर्ज किया गया।"
+
+#: market/services.py:63
+#, python-format
+msgid "Laboratory booking #%(booking)s: %(status)s."
+msgstr "प्रयोगशाला बुकिंग #%(booking)s: %(status)s."
+
+#: market/services.py:64
+#, python-format
+msgid "The report for laboratory booking #%(booking)s is ready."
+msgstr "प्रयोगशाला बुकिंग #%(booking)s की रिपोर्ट तैयार है।"
+
+#: market/services.py:65
+#, python-format
+msgid "Laboratory booking #%(booking)s was completed by the farmer."
+msgstr "किसान ने प्रयोगशाला बुकिंग #%(booking)s पूरी कर दी।"
+
+#: market/services.py:66
+msgid "Your account status was updated by the area administrator."
+msgstr "क्षेत्र प्रशासक ने आपके खाते की स्थिति अपडेट की है।"
+
+#: market/services.py:67
+#, python-format
+msgid "Your %(document)s was %(action)s."
+msgstr "आपका %(document)s %(action)s।"
+
+#: market/services.py:68
+#, python-format
+msgid "Your listing '%(title)s' was %(action)s after review."
+msgstr "समीक्षा के बाद आपकी '%(title)s' सूची %(action)s।"
+
+#: market/services.py:69
+#, python-format
+msgid "Your %(kind)s listing was %(action)s after area review."
+msgstr "क्षेत्रीय समीक्षा के बाद आपकी %(kind)s सूची %(action)s।"
+
+#: market/services.py:70
+#, python-format
+msgid "Your vehicle listing was %(action)s."
+msgstr "आपकी वाहन सूची %(action)s।"
+
+#: market/services.py:71
+#, python-format
+msgid "Your %(role)s profile was %(action)s by an area administrator."
+msgstr "क्षेत्र प्रशासक ने आपकी %(role)s प्रोफ़ाइल %(action)s।"
+
+#: market/services.py:72
+#, python-format
+msgid "Your complaint '%(subject)s' status is %(status)s."
+msgstr "आपकी शिकायत '%(subject)s' की स्थिति %(status)s है।"
+
+#: market/services.py:73
+#, python-format
+msgid "New %(kind)s for %(listing)s."
+msgstr "%(listing)s के लिए नया %(kind)s अनुरोध।"
+
+#: market/services.py:74
+#, python-format
+msgid "Tractor request status: %(status)s."
+msgstr "ट्रैक्टर अनुरोध की स्थिति: %(status)s."
+
+#: market/services.py:75
+#, python-format
+msgid "New equipment %(kind)s request."
+msgstr "उपकरण के लिए नया %(kind)s अनुरोध।"
+
+#: market/services.py:76
+#, python-format
+msgid "Equipment order status: %(status)s."
+msgstr "उपकरण ऑर्डर की स्थिति: %(status)s."
+
+#: market/services.py:77
+#, python-format
+msgid "Order #%(order)s status: %(status)s."
+msgstr "ऑर्डर #%(order)s की स्थिति: %(status)s."
+
+#: market/services.py:78
+#, python-format
+msgid "%(applicant)s applied for %(job)s."
+msgstr "%(applicant)s ने %(job)s के लिए आवेदन किया।"
+
+#: market/services.py:79
+#, python-format
+msgid "The positions for %(job)s have been filled."
+msgstr "%(job)s के सभी पद भर गए हैं।"
+
+#: market/services.py:80
+#, python-format
+msgid "You were selected for %(job)s."
+msgstr "आपको %(job)s के लिए चुना गया है।"
+
+#: market/services.py:81
+#, python-format
+msgid "A farmer made an offer for %(requirement)s."
+msgstr "एक किसान ने %(requirement)s के लिए प्रस्ताव दिया है।"
+
+#: market/services.py:82
+#, python-format
+msgid "Your offer for %(requirement)s was accepted."
+msgstr "%(requirement)s के लिए आपका प्रस्ताव स्वीकार कर लिया गया।"
+
+#: market/services.py:83
+#, python-format
+msgid "Bulk order #%(order)s status: %(status)s."
+msgstr "थोक ऑर्डर #%(order)s की स्थिति: %(status)s."
+
+#: market/services.py:84
+#, python-format
+msgid "A vehicle booking was requested for %(time)s."
+msgstr "%(time)s के लिए वाहन बुकिंग का अनुरोध आया है।"
+
+#: market/services.py:85
+#, python-format
+msgid "Your vehicle booking was %(status)s."
+msgstr "आपकी वाहन बुकिंग %(status)s।"
+
+#: market/services.py:86
+#, python-format
+msgid "You received a %(rating)s-star review."
+msgstr "आपको %(rating)s सितारों की समीक्षा मिली।"
+
+#: market/services.py:87
+#, python-format
+msgid "Payment received for laboratory booking #%(booking)s."
+msgstr "प्रयोगशाला बुकिंग #%(booking)s का भुगतान मिल गया।"
+
+#: market/services.py:95 market/views.py:1437
+msgid "approved"
+msgstr "स्वीकृत"
+
+#: market/services.py:96
+msgid "verified"
+msgstr "सत्यापित"
+
+#: market/services.py:97 market/views.py:1437
+msgid "rejected"
+msgstr "अस्वीकृत"
+
+#: market/services.py:98
+msgid "suspended"
+msgstr "निलंबित"
+
+#: market/services.py:99
+msgid "restored"
+msgstr "बहाल किया गया"
+
+#: market/services.py:100
+msgid "accepted"
+msgstr "स्वीकार किया गया"
+
+#: market/services.py:101
+msgid "completed"
+msgstr "पूरा किया गया"
+
+#: market/services.py:105
+msgid "A delivery partner accepted your order."
+msgstr "डिलीवरी पार्टनर ने आपका ऑर्डर स्वीकार कर लिया।"
+
+#: market/services.py:107
+msgid "Your order has been delivered."
+msgstr "आपका ऑर्डर पहुँचा दिया गया है।"
+
+#: market/services.py:124
+msgid "InnovateFarmEasy360 notification"
+msgstr "InnovateFarmEasy360 अधिसूचना"
+
+#: market/services.py:166
+msgid "Too many codes requested for this email. Try again later."
+msgstr "इस ईमेल के लिए बहुत सारे कोड का अनुरोध किया गया है बाद में पुनः प्रयास करें।"
+
+#: market/services.py:168
+msgid "Too many codes requested from this network. Try again later."
+msgstr "इस नेटवर्क से बहुत सारे कोड का अनुरोध किया गया है बाद में पुनः प्रयास करें।"
+
+#: market/services.py:175
+msgid "Please wait 60 seconds before requesting another code."
+msgstr "कृपया दूसरे कोड का अनुरोध करने से पहले 60 सेकंड प्रतीक्षा करें।"
+
+#: market/services.py:189
+msgid "Your InnovateFarmEasy360 verification code"
+msgstr "आपका InnovateFarmEasy360 सत्यापन कोड"
+
+#: market/services.py:190
+#, python-format
+msgid ""
+"Your verification code is %(code)s. It expires in 10 minutes and can be used "
+"once."
+msgstr ""
+"आपका सत्यापन कोड %(code)s है। यह 10 मिनट में समाप्त हो जाता है और इसे एक बार उपयोग "
+"किया जा सकता है।"
+
+#: market/services.py:199
+msgid ""
+"We could not send the email. Check the email configuration and try again."
+msgstr "हम ईमेल नहीं भेज सके ईमेल कॉन्फ़िगरेशन की जाँच करें और पुनः प्रयास करें।"
+
+#: market/services.py:244
+msgid "This account role cannot place marketplace orders."
+msgstr "इस भूमिका वाले खाते से बाज़ार में ऑर्डर नहीं किया जा सकता।"
+
+#: market/services.py:247
+msgid "Quantity must be greater than zero."
+msgstr "मात्रा शून्य से अधिक होनी चाहिए।"
+
+#: market/services.py:269
+msgid "This listing is no longer available."
+msgstr "यह सूची अब उपलब्ध नहीं है।"
+
+#: market/services.py:271
+msgid "Companies can place marketplace orders for farmer produce."
+msgstr "कंपनियाँ बाज़ार में किसानों की उपज का ऑर्डर कर सकती हैं।"
+
+#: market/services.py:273
+msgid "You cannot purchase your own listing."
+msgstr "आप अपनी ही सूची से खरीदारी नहीं कर सकते।"
+
+#: market/services.py:278
+msgid "There is not enough stock for that quantity."
+msgstr "इतनी मात्रा के लिए पर्याप्त माल उपलब्ध नहीं है।"
+
+#: market/services.py:309 market/views.py:2447
+msgid ""
+"Razorpay is not configured. Choose cash on delivery or contact the site "
+"administrator."
+msgstr "रेज़रपे कॉन्फ़िगर नहीं है कैश ऑन डिलीवरी चुनें या साइट व्यवस्थापक से संपर्क करें।"
+
+#: market/services.py:330 market/services.py:656
+msgid "Razorpay payment verification is not configured."
+msgstr "रेज़रपे भुगतान सत्यापन कॉन्फ़िगर नहीं किया गया है।"
+
+#: market/services.py:332
+msgid "The payment does not match this order."
+msgstr "भुगतान इस ऑर्डर से मेल नहीं खाता।"
+
+#: market/services.py:343 market/services.py:669
+msgid "Payment signature verification failed."
+msgstr "भुगतान के हस्ताक्षर की जाँच नहीं हो सकी।"
+
+#: market/services.py:379
+msgid "Webhook is missing its event or matching payment identifier."
+msgstr "वेबहुक में इवेंट या उससे जुड़ी भुगतान पहचान संख्या नहीं है।"
+
+#: market/services.py:388
+msgid "Captured amount does not match the recorded lab booking amount."
+msgstr "जमा हुई रकम लैब बुकिंग की दर्ज रकम से मेल नहीं खाती।"
+
+#: market/services.py:408
+msgid "Captured amount does not match the recorded order amount."
+msgstr "जमा हुई रकम ऑर्डर में दर्ज रकम से मेल नहीं खाती।"
+
+#: market/services.py:425
+msgid "This booking has already been processed."
+msgstr "इस बुकिंग पर पहले ही कार्रवाई हो चुकी है।"
+
+#: market/services.py:427
+msgid "This booking request has expired."
+msgstr "इस बुकिंग अनुरोध की समय-सीमा समाप्त हो गई है।"
+
+#: market/services.py:429
+msgid "Current insurance and PUC are required to accept bookings."
+msgstr "बुकिंग स्वीकार करने के लिए वैध बीमा और PUC ज़रूरी हैं।"
+
+#: market/services.py:439
+msgid "This vehicle is already booked during that time."
+msgstr "इस समय वाहन पहले से बुक है।"
+
+#: market/services.py:447
+msgid "Cloudinary is not configured."
+msgstr "क्लाउडिनरी कॉन्फ़िगर नहीं है।"
+
+#: market/services.py:449
+msgid "Configure a restricted Cloudinary upload preset before uploading media."
+msgstr "Media अपलोड करने से पहले एक प्रतिबंधित क्लाउडिनरी अपलोड प्रीसेट कॉन्फ़िगर करें।"
+
+#: market/services.py:460 market/services.py:476 market/services.py:500
+#: market/services.py:522 market/services.py:615
+msgid "Cloudinary credentials are incomplete."
+msgstr "क्लाउडिनरी क्रेडेंशियल अपूर्ण हैं।"
+
+#: market/services.py:473
+msgid ""
+"Configure Cloudinary and a restricted upload preset before submitting "
+"documents."
+msgstr ""
+"दस्तावेज़ सबमिट करने से पहले क्लाउडिनरी और एक प्रतिबंधित अपलोड प्रीसेट कॉन्फ़िगर करें।"
+
+#: market/services.py:495
+msgid ""
+"Configure Cloudinary and a restricted upload preset before uploading "
+"documents."
+msgstr ""
+"दस्तावेज़ अपलोड करने से पहले क्लाउडिनरी और एक प्रतिबंधित अपलोड प्रीसेट कॉन्फ़िगर करें।"
+
+#: market/services.py:497 market/services.py:542
+msgid "Registration upload session is invalid. Reload the page and try again."
+msgstr "रजिस्ट्रेशन अपलोड सत्र मान्य नहीं है। पेज फिर से खोलकर कोशिश करें।"
+
+#: market/services.py:519
+msgid ""
+"Configure Cloudinary and a restricted upload preset before uploading a "
+"profile photo."
+msgstr ""
+"प्रोफ़ाइल फ़ोटो अपलोड करने से पहले क्लाउडिनरी और एक प्रतिबंधित अपलोड प्रीसेट कॉन्फ़िगर करें।"
+
+#: market/services.py:559
+msgid "Choose a profile photo uploaded to your Cloudinary account."
+msgstr "अपने Cloudinary खाते पर अपलोड की गई प्रोफ़ाइल फ़ोटो चुनें।"
+
+#: market/services.py:565
+msgid "The uploaded profile photo is not valid."
+msgstr "अपलोड की गई प्रोफ़ाइल फ़ोटो मान्य नहीं है।"
+
+#: market/services.py:569
+msgid "The uploaded profile photo is not valid for this account."
+msgstr "अपलोड की गई प्रोफ़ाइल फ़ोटो इस खाते के लिए मान्य नहीं है।"
+
+#: market/services.py:573
+msgid "The uploaded profile photo could not be verified."
+msgstr "अपलोड की गई प्रोफ़ाइल फ़ोटो की जाँच नहीं हो सकी।"
+
+#: market/services.py:579
+msgid "Choose an unmodified JPEG, PNG or WebP profile photo under 5 MB."
+msgstr "बिना बदलाव वाली JPEG, PNG या WebP फ़ोटो चुनें। फ़ाइल 5 MB से छोटी होनी चाहिए।"
+
+#: market/services.py:589
+msgid "The uploaded private file is not valid for this submission."
+msgstr "अपलोड की गई निजी फ़ाइल इस आवेदन के लिए मान्य नहीं है।"
+
+#: market/services.py:597 market/services.py:734
+msgid "We could not verify the uploaded file. Please upload it again."
+msgstr "हम अपलोड की गई फ़ाइल को सत्यापित नहीं कर सके कृपया इसे फिर से अपलोड करें।"
+
+#: market/services.py:604
+msgid "The uploaded file exceeds the supported type or 10 MB size limit."
+msgstr "अपलोड की गई फ़ाइल का प्रकार मान्य नहीं है या वह 10 MB से बड़ी है।"
+
+#: market/services.py:610
+msgid "Only the laboratory for this booking can upload its report."
+msgstr "इस बुकिंग की लैब ही इसकी रिपोर्ट अपलोड कर सकती है।"
+
+#: market/services.py:612
+msgid ""
+"Configure Cloudinary and a restricted upload preset before uploading reports."
+msgstr ""
+"रिपोर्ट अपलोड करने से पहले क्लाउडिनरी और एक प्रतिबंधित अपलोड प्रीसेट कॉन्फ़िगर करें।"
+
+#: market/services.py:636
+msgid "Razorpay is not configured. Choose cash or contact the laboratory."
+msgstr "रेज़रपे कॉन्फ़िगर नहीं है नकद चुनें या प्रयोगशाला से संपर्क करें।"
+
+#: market/services.py:658
+msgid "The payment does not match this laboratory booking."
+msgstr "भुगतान इस लैब बुकिंग से मेल नहीं खाता।"
+
+#: market/services.py:686
+msgid "Only the assigned driver can update this trip."
+msgstr "इस यात्रा की जानकारी केवल तय किया गया ड्राइवर बदल सकता है।"
+
+#: market/services.py:689
+msgid "Your driver profile must be approved and available."
+msgstr "आपकी ड्राइवर प्रोफ़ाइल मंज़ूर और उपलब्ध होनी चाहिए।"
+
+#: market/services.py:691
+msgid "Your driving licence has expired and cannot be used to accept trips."
+msgstr "आपके ड्राइविंग लाइसेंस की अवधि समाप्त हो गई है। इससे यात्रा स्वीकार नहीं कर सकते।"
+
+#: market/services.py:693
+msgid "This trip request has expired."
+msgstr "इस यात्रा अनुरोध की समय-सीमा समाप्त हो गई है।"
+
+#: market/services.py:695
+msgid "This trip request has already been processed."
+msgstr "इस यात्रा अनुरोध पर पहले ही कार्रवाई हो चुकी है।"
+
+#: market/services.py:701
+msgid ""
+"This trip overlaps another accepted trip; the driver already has an active "
+"trip."
+msgstr "यह यात्रा किसी मंज़ूर यात्रा के समय से टकराती है। ड्राइवर की एक यात्रा पहले से चल रही है।"
+"किसी अन्य भागीदार ने इस कार्य को स्वीकार कर लिया है, या आपके पास पहले से ही एक सक्रिय "
+"डिलीवरी है।"
+
+#: market/services.py:710
+msgid "This trip status cannot be changed that way."
+msgstr "इस तरीके से यात्रा की स्थिति नहीं बदली जा सकती।"
+
+#: market/services.py:725
+msgid "The uploaded document is not a supported file for this account."
+msgstr "अपलोड किया गया दस्तावेज़ इस खाते के लिए मान्य फ़ाइल प्रकार का नहीं है।"
+
+#: market/services.py:741
+msgid "The uploaded document exceeds allowed type or size limits."
+msgstr "दस्तावेज़ का फ़ाइल प्रकार मान्य नहीं है या वह तय आकार से बड़ा है।"
+
+#: market/services.py:752
+msgid "Choose one of the tractor brands on your dealer profile."
+msgstr "अपने डीलर प्रोफ़ाइल में दर्ज ट्रैक्टर ब्रांड चुनें।"
+
+#: market/services.py:754
+msgid "Only a brand authorisation document can name a brand."
+msgstr "ब्रांड का नाम केवल ब्रांड-अनुमति दस्तावेज़ में दिया जा सकता है।"
+
+#: market/views.py:247
+msgid "About InnovateFarmEasy360"
+msgstr "InnovateFarmEasy360 के बारे में"
+
+#: market/views.py:247
+msgid "A trusted digital marketplace connecting India's farming communities."
+msgstr "भारत के कृषक समुदायों को जोड़ने वाला एक विश्वसनीय डिजिटल बाज़ार।"
+
+#: market/views.py:248
+msgid "Privacy policy"
+msgstr "गोपनीयता नीति"
+
+#: market/views.py:248
+msgid ""
+"We use account and transaction data only to operate and protect "
+"InnovateFarmEasy360."
+msgstr ""
+"हम खाता और लेनदेन डेटा का उपयोग केवल InnovateFarmEasy360 को संचालित और संरक्षित करने "
+"के लिए करते हैं।"
+
+#: market/views.py:249
+msgid "Terms of service"
+msgstr "सेवा की शर्तें"
+
+#: market/views.py:249
+msgid ""
+"Use accurate listings, honour accepted orders, and follow applicable Indian "
+"laws."
+msgstr ""
+"सटीक लिस्टिंग का उपयोग करें, स्वीकृत आदेशों का सम्मान करें और लागू भारतीय कानूनों का पालन "
+"करें।"
+
+#: market/views.py:250
+msgid "Refund policy"
+msgstr "भुगतान वापसी की नीति"
+
+#: market/views.py:250
+msgid ""
+"Refunds are reviewed against payment status and the order's recorded outcome."
+msgstr ""
+"भुगतान की स्थिति और ऑर्डर के रिकॉर्ड किए गए परिणाम के आधार पर रिफंड की समीक्षा की "
+"जाती है।"
+
+#: market/views.py:263
+msgid "Please provide your name, email and a message under 4,000 characters."
+msgstr "कृपया अपना नाम, ईमेल और 4,000 अक्षरों से कम का संदेश प्रदान करें।"
+
+#: market/views.py:265
+msgid "Contact email is not configured yet. Please try again later."
+msgstr "संपर्क ईमेल अभी तक कॉन्फ़िगर नहीं किया गया है कृपया बाद में पुनः प्रयास करें।"
+
+#: market/views.py:279
+msgid "We could not deliver your message. Please try again later."
+msgstr "हम आपका संदेश वितरित नहीं कर सके कृपया बाद में पुनः प्रयास करें।"
+
+#: market/views.py:281
+msgid "Your message has been sent."
+msgstr "आपका संदेश भेज दिया गया है।"
+
+#: market/views.py:386
+msgid "We could not start email verification. Please try again."
+msgstr "हम ईमेल सत्यापन प्रारंभ नहीं कर सके कृपया पुनः प्रयास करें.."
+
+#: market/views.py:390
+msgid "Check your email for the six-digit activation code."
+msgstr "छह अंकों वाले सक्रियण कोड के लिए अपना ईमेल जांचें।"
+
+#: market/views.py:436
+msgid "Enter the six-digit code."
+msgstr "छह अंकों का कोड दर्ज करें।"
+
+#: market/views.py:459 market/views.py:592
+msgid "That code has expired or was already used. Request a new code."
+msgstr ""
+"वह कोड समाप्त हो चुका है या पहले ही उपयोग किया जा चुका है एक नए कोड का अनुरोध करें।"
+
+#: market/views.py:461 market/views.py:594
+msgid "Too many incorrect codes. Request a new code to continue."
+msgstr "बहुत सारे गलत कोड जारी रखने के लिए एक नए कोड का अनुरोध करें।"
+
+#: market/views.py:463 market/views.py:596
+msgid "That code is incorrect. Check it and try again."
+msgstr "वह कोड गलत है इसे जांचें और पुनः प्रयास करें।"
+
+#: market/views.py:485
+msgid "A new code has been emailed."
+msgstr "एक नया कोड ईमेल किया गया है।"
+
+#: market/views.py:503
+msgid "Too many failed sign-in attempts. Try again later."
+msgstr "बहुत सारे विफल साइन-इन प्रयास बाद में पुनः प्रयास करें।"
+
+#: market/views.py:519
+msgid "Email or password is incorrect, or the account is not verified."
+msgstr "ईमेल या पासवर्ड ग़लत है, या खाता सत्यापित नहीं है.."
+
+#: market/views.py:543 market/views.py:545
+msgid "If the account exists, a reset code has been sent."
+msgstr "यदि खाता मौजूद है, तो एक रीसेट कोड भेजा गया है।"
+
+#: market/views.py:561 market/views.py:563
+msgid "If the account exists, a new reset code has been sent."
+msgstr "यदि खाता मौजूद है, तो एक नया रीसेट कोड भेजा गया है।"
+
+#: market/views.py:578
+msgid "Use a password with at least 10 characters."
+msgstr "कम से कम 10 अक्षर वाले पासवर्ड का उपयोग करें।"
+
+#: market/views.py:585
+msgid " "
+msgstr " "
+
+#: market/views.py:588
+msgid "Enter the six-digit code from your email."
+msgstr "अपने ईमेल से छह अंकों का कोड दर्ज करें।"
+
+#: market/views.py:601
+msgid "Your password was reset. Sign in with the new password."
+msgstr "आपका पासवर्ड रीसेट कर दिया गया था नए पासवर्ड के साथ साइन इन करें।"
+
+#: market/views.py:779
+msgid "Choose a future pickup time."
+msgstr "भविष्य का पिकअप समय चुनें।"
+
+#: market/views.py:783
+msgid "This driver does not serve the selected district."
+msgstr "यह ड्राइवर चयनित जिले को सेवा प्रदान नहीं करता है"
+
+#: market/views.py:787
+msgid "Trip request sent to the driver."
+msgstr "यात्रा अनुरोध ड्राइवर को भेजा गया।"
+
+#: market/views.py:794
+#, python-format
+msgid "Request a trip with %(driver)s"
+msgstr "%(driver)s के साथ यात्रा का अनुरोध करें"
+
+#: market/views.py:795
+msgid "driver"
+msgstr "ड्राइवर"
+
+#: market/views.py:808
+msgid "; "
+msgstr ";"
+
+#: market/views.py:813
+#, python-format
+msgid "Trip marked %(status)s."
+msgstr "यात्रा की स्थिति: %(status)s।"
+
+#: market/views.py:824
+msgid "Driver availability updated."
+msgstr "ड्राइवर उपलब्धता अद्यतन।"
+
+#: market/views.py:878
+msgid "Laboratory test and price added."
+msgstr "प्रयोगशाला परीक्षण और मूल्य जोड़ा गया।"
+
+#: market/views.py:880
+msgid "Add a laboratory test"
+msgstr "एक प्रयोगशाला परीक्षण जोड़ें"
+
+#: market/views.py:912
+msgid "This laboratory has reached its limit of 10 active requests."
+msgstr "यह प्रयोगशाला 10 सक्रिय अनुरोधों की अपनी सीमा तक पहुंच गई है।"
+
+#: market/views.py:926 market/views.py:954
+#, python-format
+msgid "Book %(test)s · ₹%(price)s"
+msgstr "बुक करें %(test)s · ₹%(price)s"
+
+#: market/views.py:947
+msgid "Laboratory booking requested. Pay cash at the lab."
+msgstr "प्रयोगशाला बुकिंग का अनुरोध प्रयोगशाला में नकद भुगतान करें।"
+
+#: market/views.py:974
+msgid "This unaccepted laboratory request has expired."
+msgstr "यह अस्वीकार्य प्रयोगशाला अनुरोध समाप्त हो गया है।"
+
+#: market/views.py:982
+msgid "Cash payment recorded."
+msgstr "नकद भुगतान रिकॉर्ड किया गया।"
+
+#: market/views.py:995
+msgid "Sample status updated."
+msgstr "नमूना स्थिति अद्यतन।"
+
+#: market/views.py:1025
+msgid "Upload a PDF report before submitting."
+msgstr "सबमिट करने से पहले एक पीडीएफ रिपोर्ट अपलोड करें।"
+
+#: market/views.py:1040
+msgid "A report has already been submitted for this booking."
+msgstr "इस बुकिंग के लिए एक रिपोर्ट पहले ही सबमिट की जा चुकी है.."
+
+#: market/views.py:1048
+msgid "Private report submitted to the farmer."
+msgstr "किसान को सौंपी गई निजी रिपोर्ट।"
+
+#: market/views.py:1064
+msgid "Laboratory service marked complete."
+msgstr "प्रयोगशाला सेवा को पूर्ण के रूप में चिह्नित किया गया।"
+
+#: market/views.py:1118
+msgid "Your complaint has been submitted."
+msgstr "आपकी शिकायत सबमिट कर दी गई है।"
+
+#: market/views.py:1240
+msgid "A reason is required to reject a document."
+msgstr "किसी दस्तावेज़ को अस्वीकार करने के लिए एक कारण आवश्यक है.."
+
+#: market/views.py:1316
+msgid "A reason is required to reject a dealer listing."
+msgstr "डीलर लिस्टिंग को अस्वीकार करने के लिए एक कारण आवश्यक है।"
+
+#: market/views.py:1319
+msgid "Approve the dealer account before approving its listing."
+msgstr "इसकी लिस्टिंग को मंजूरी देने से पहले डीलर खाते को मंजूरी दें।"
+
+#: market/views.py:1362
+msgid "Approve the owner and verify current insurance and PUC before approval."
+msgstr "मालिक को मंजूरी दें और मंजूरी से पहले वर्तमान बीमा और पीयूसी को सत्यापित करें।"
+
+#: market/views.py:1393
+msgid "A reason is required to reject a professional profile."
+msgstr "किसी पेशेवर प्रोफ़ाइल को अस्वीकार करने के लिए एक कारण की आवश्यकता होती है।"
+
+#: market/views.py:1396
+msgid "Verify the user's email before approving the profile."
+msgstr "प्रोफ़ाइल को मंजूरी देने से पहले उपयोगकर्ता का ईमेल सत्यापित करें।"
+
+#: market/views.py:1434
+#, python-format
+msgid "%(profile)s profile %(status)s."
+msgstr "%(profile)s प्रोफ़ाइल %(status)s।"
+
+#: market/views.py:1436
+msgid "Laboratory"
+msgstr "प्रयोगशाला"
+
+#: market/views.py:1465
+msgid "Enter a valid complaint status and note."
+msgstr "वैध शिकायत स्थिति दर्ज करें और नोट करें।"
+
+#: market/views.py:1477
+msgid "Choose a valid complaint status and note."
+msgstr "एक वैध शिकायत स्थिति चुनें और नोट करें।"
+
+#: market/views.py:1537
+msgid "Enter a new email and select at least one service area."
+msgstr "एक नया ईमेल दर्ज करें और कम से कम एक सेवा क्षेत्र चुनें।"
+
+#: market/views.py:1562
+msgid "Invitation email could not be sent. Check SMTP settings and try again."
+msgstr "आमंत्रण ईमेल नहीं भेजा जा सका SMTP सेटिंग्स जांचें और पुनः प्रयास करें.."
+
+#: market/views.py:1567
+#, python-format
+msgid "Invitation sent to %(email)s."
+msgstr "%(email)s को आमंत्रण भेजा गया।"
+
+#: market/views.py:1590
+msgid "An account already uses this email. Contact the Super Admin."
+msgstr "एक खाता पहले से ही इस ईमेल का उपयोग करता है सुपर एडमिन से संपर्क करें।"
+
+#: market/views.py:1630
+msgid "This invitation could not be accepted. Contact the Super Admin."
+msgstr "यह आमंत्रण स्वीकार नहीं किया जा सका सुपर एडमिन से संपर्क करें.."
+
+#: market/views.py:1633
+msgid "Invitation accepted. Sign in to your area administrator dashboard."
+msgstr "निमंत्रण स्वीकार किया गया अपने क्षेत्र व्यवस्थापक डैशबोर्ड में साइन इन करें।"
+
+#: market/views.py:1646
+msgid "Service area added."
+msgstr "सेवा क्षेत्र जोड़ा गया।"
+
+#: market/views.py:1648
+msgid "Enter a district or pincode for this area."
+msgstr "इस क्षेत्र के लिए एक जिला या पिनकोड दर्ज करें।"
+
+#: market/views.py:1668
+msgid "A reason is required to suspend an Area Administrator."
+msgstr "एरिया एडमिनिस्ट्रेटर को निलंबित करने के लिए एक कारण की आवश्यकता होती है।"
+
+#: market/views.py:1706
+#, python-format
+msgid "Area administrator %(email)s updated."
+msgstr "क्षेत्र प्रशासक %(email)s की जानकारी अपडेट की गई।"
+
+#: market/views.py:1709
+msgid "Choose an area administrator and valid area assignments."
+msgstr "एक क्षेत्र प्रशासक और वैध क्षेत्र असाइनमेंट चुनें।"
+
+#: market/views.py:1728
+msgid "Your profile has been updated."
+msgstr "आपकी प्रोफ़ाइल अपडेट कर दी गई है।"
+
+#: market/views.py:1759
+msgid "Your payout details were securely saved."
+msgstr "आपका भुगतान विवरण सुरक्षित रूप से सहेजा गया था।"
+
+#: market/views.py:1761
+msgid "Enter complete bank or UPI payout details."
+msgstr "संपूर्ण बैंक या UPI भुगतान विवरण दर्ज करें।"
+
+#: market/views.py:1790
+msgid "Upload a supported document before submitting it for review."
+msgstr "समीक्षा के लिए सबमिट करने से पहले एक समर्थित दस्तावेज़ अपलोड करें।"
+
+#: market/views.py:1802
+msgid "This document has already been submitted."
+msgstr "यह दस्तावेज़ पहले ही सबमिट किया जा चुका है.."
+
+#: market/views.py:1808
+#, python-format
+msgid "%(document)s submitted for administrator review."
+msgstr "%(document)s प्रशासक की समीक्षा के लिए भेजा गया।"
+
+#: market/views.py:1857
+msgid "Choose a supported private document type."
+msgstr "एक समर्थित निजी दस्तावेज़ प्रकार चुनें।"
+
+#: market/views.py:1866 market/views.py:1874
+msgid "Tractor listing submitted for area review."
+msgstr "क्षेत्र की समीक्षा के लिए ट्रैक्टर सूची प्रस्तुत की गई।"
+
+#: market/views.py:1878 templates/market/dealer_dashboard_panels.html:49
+msgid "List a tractor"
+msgstr "एक ट्रैक्टर की सूची बनाएं"
+
+#: market/views.py:1893
+msgid "Equipment listing submitted for area review."
+msgstr "क्षेत्र समीक्षा के लिए उपकरण सूची प्रस्तुत की गई।"
+
+#: market/views.py:1897
+msgid "List farm equipment"
+msgstr "कृषि उपकरणों की सूची बनाएं"
+
+#: market/views.py:1904 market/views.py:2351
+msgid "minimum"
+msgstr "न्यूनतम"
+
+#: market/views.py:1905 market/views.py:2352
+msgid "maximum"
+msgstr "अधिकतम"
+
+#: market/views.py:1915 market/views.py:1921 market/views.py:2362
+#: market/views.py:2368
+#, python-format
+msgid "Enter a valid %(label)s price."
+msgstr "सही %(label)s कीमत डालें।"
+
+#: market/views.py:1956
+msgid "Enter a whole-number horsepower filter."
+msgstr "पूर्ण संख्या अश्वशक्ति फ़िल्टर दर्ज करें।"
+
+#: market/views.py:2055
+msgid "Choose an enquiry, test drive or quotation request."
+msgstr "एक पूछताछ, टेस्ट ड्राइव या कोटेशन अनुरोध चुनें।"
+
+#: market/views.py:2064
+msgid "Your request was sent. Dealer contact details appear after acceptance."
+msgstr "आपका अनुरोध भेजा गया था डीलर संपर्क विवरण स्वीकृति के बाद दिखाई देते हैं।"
+
+#: market/views.py:2073
+msgid "Check the dealer response details and try again."
+msgstr "डीलर प्रतिक्रिया विवरण की जाँच करें और पुनः प्रयास करें।"
+
+#: market/views.py:2087 market/views.py:2252
+msgid "This request expired before the dealer responded."
+msgstr "डीलर के जवाब देने से पहले यह अनुरोध समाप्त हो गया।"
+
+#: market/views.py:2094
+msgid "This tractor is no longer available to book."
+msgstr "यह ट्रैक्टर अब बुक करने के लिए उपलब्ध नहीं है।"
+
+#: market/views.py:2113
+msgid "Give a reason when rejecting a request."
+msgstr "किसी अनुरोध को अस्वीकार करते समय कारण बताएं.."
+
+#: market/views.py:2123
+msgid "Enter a valid quotation and a smaller booking deposit."
+msgstr "एक वैध कोटेशन और एक छोटी बुकिंग जमा राशि दर्ज करें।"
+
+#: market/views.py:2135
+msgid "Schedule the test drive for a future time."
+msgstr "भविष्य के समय के लिए टेस्ट ड्राइव शेड्यूल करें।"
+
+#: market/views.py:2156
+msgid "Tractor request updated."
+msgstr "ट्रैक्टर अनुरोध अद्यतन।"
+
+#: market/views.py:2213
+msgid "Enter a valid quantity and, for rentals, a valid date range."
+msgstr "एक वैध मात्रा दर्ज करें और, किराये के लिए, एक वैध तिथि सीमा दर्ज करें।"
+
+#: market/views.py:2223
+msgid "Your request was sent to the dealer."
+msgstr "आपका अनुरोध डीलर को भेजा गया था।"
+
+#: market/views.py:2232
+msgid "Choose a valid order action."
+msgstr "एक वैध ऑर्डर एक्शन चुनें।"
+
+#: market/views.py:2264
+msgid "Give a reason when rejecting an equipment request."
+msgstr "उपकरण अनुरोध को अस्वीकार करते समय एक कारण बताएं।"
+
+#: market/views.py:2273
+msgid "There is not enough stock to accept this order."
+msgstr "इस ऑर्डर को स्वीकार करने के लिए पर्याप्त स्टॉक नहीं है।"
+
+#: market/views.py:2290
+msgid "Those dates exceed the equipment available for rent."
+msgstr "वे तारीखें किराए के लिए उपलब्ध उपकरण से अधिक हैं।"
+
+#: market/views.py:2306
+msgid "Equipment order updated."
+msgstr "उपकरण ऑर्डर अपडेट किया गया।"
+
+#: market/views.py:2315
+msgid "Enter a whole-number stock amount from 0 to 32767."
+msgstr "0 से 32767 तक पूर्णांक स्टॉक राशि दर्ज करें।"
+
+#: market/views.py:2330
+msgid "Inventory stock was updated."
+msgstr "इन्वेंटरी स्टॉक अद्यतन किया गया था।"
+
+#: market/views.py:2395
+msgid "Your pharmacy licence must be verified before listing products."
+msgstr "उत्पादों को सूचीबद्ध करने से पहले आपका फार्मेसी लाइसेंस सत्यापित किया जाना चाहिए।"
+
+#: market/views.py:2405
+msgid "Your listing is awaiting administrator approval."
+msgstr "आपकी सूची प्रशासकीय अनुमोदन की प्रतीक्षा कर रही है।"
+
+#: market/views.py:2407
+msgid "Create a listing"
+msgstr "एक सूची बनाएं"
+
+#: market/views.py:2428
+msgid "Your listing changes are awaiting administrator approval."
+msgstr "आपके लिस्टिंग परिवर्तन प्रशासकीय अनुमोदन की प्रतीक्षा कर रहे हैं।"
+
+#: market/views.py:2430
+msgid "Update listing and stock"
+msgstr "सूची और स्टॉक अपडेट करें"
+
+#: market/views.py:2443
+msgid "Choose a supported payment method."
+msgstr "एक समर्थित भुगतान विधि चुनें।"
+
+#: market/views.py:2474
+msgid "Order placed. The seller has been notified."
+msgstr "ऑर्डर दिया गया विक्रेता को सूचित कर दिया गया है।"
+
+#: market/views.py:2496
+msgid "A paid order cannot be cancelled here; contact support for a refund."
+msgstr ""
+"यहां भुगतान किया गया ऑर्डर रद्द नहीं किया जा सकता है; रिफंड के लिए समर्थन से संपर्क करें।"
+
+#: market/views.py:2507
+msgid "Order status updated."
+msgstr "ऑर्डर स्थिति अपडेट की गई।"
+
+#: market/views.py:2530
+msgid "Your farm job has been posted."
+msgstr "आपका फार्म जॉब पोस्ट कर दिया गया है।"
+
+#: market/views.py:2532 templates/market/dashboard.html:10
+msgid "Post a farm job"
+msgstr "फ़ार्म जॉब पोस्ट करें"
+
+#: market/views.py:2571
+msgid "Your application has been sent."
+msgstr "आपका आवेदन भेज दिया गया है।"
+
+#: market/views.py:2573
+msgid "You have already applied for this job."
+msgstr "आप इस नौकरी के लिए पहले ही आवेदन कर चुके हैं।"
+
+#: market/views.py:2592
+msgid "This application cannot be selected."
+msgstr "इस एप्लिकेशन का चयन नहीं किया जा सकता.."
+
+#: market/views.py:2594
+msgid "All positions for this job have been filled."
+msgstr "इस नौकरी के लिए सभी पद भरे जा चुके हैं.."
+
+#: market/views.py:2608
+msgid "Worker selected. Their phone is now visible in your dashboard."
+msgstr "कार्यकर्ता चयनित उनका फ़ोन अब आपके डैशबोर्ड में दिखाई दे रहा है।"
+
+#: market/views.py:2622
+msgid "Vehicle listing is awaiting administrator approval."
+msgstr "वाहन सूची प्रशासक की मंजूरी का इंतजार कर रही है।"
+
+#: market/views.py:2624 templates/market/dashboard.html:22
+msgid "Add a vehicle"
+msgstr "एक वाहन जोड़ें"
+
+#: market/views.py:2660
+msgid "Your bulk requirement is open for farmer offers."
+msgstr "आपकी थोक आवश्यकता किसान ऑफर के लिए खुली है।"
+
+#: market/views.py:2662
+msgid "Post a bulk requirement"
+msgstr "एक बड़ी आवश्यकता पोस्ट करें"
+
+#: market/views.py:2680
+msgid "Your offer cannot exceed the requested quantity."
+msgstr "आपका ऑफ़र अनुरोधित मात्रा से अधिक नहीं हो सकता।"
+
+#: market/views.py:2685
+msgid "You have already offered for this requirement."
+msgstr "आप पहले ही इस आवश्यकता के लिए की पेशकश कर चुके हैं।"
+
+#: market/views.py:2688
+msgid "Your offer has been sent to the company."
+msgstr "आपका प्रस्ताव कंपनी को भेज दिया गया है।"
+
+#: market/views.py:2690
+msgid "Enter a valid quantity and price for your offer."
+msgstr "अपने ऑफ़र के लिए वैध मात्रा और कीमत दर्ज करें।"
+
+#: market/views.py:2711
+msgid "This offer is no longer available."
+msgstr "यह ऑफ़र अब उपलब्ध नहीं है.."
+
+#: market/views.py:2735
+msgid "Farmer offer accepted; a bulk order is now recorded."
+msgstr "किसान का प्रस्ताव स्वीकार किया गया; एक थोक ऑर्डर अब रिकॉर्ड किया गया है।"
+
+#: market/views.py:2800
+msgid "Enter a valid pickup time and distance."
+msgstr "वैध पिकअप समय और दूरी दर्ज करें।"
+
+#: market/views.py:2813
+msgid "Booking request sent. Your phone will be shared after approval."
+msgstr "बुकिंग अनुरोध भेजा गया अनुमोदन के बाद आपका फ़ोन साझा किया जाएगा।"
+
+#: market/views.py:2833
+msgid "This booking action is not available."
+msgstr "यह बुकिंग कार्रवाई उपलब्ध नहीं है.."
+
+#: market/views.py:2843
+#, python-format
+msgid "Booking %(status)s."
+msgstr "बुकिंग की स्थिति: %(status)s।"
+
+#: market/views.py:2860
+msgid "Set your delivery availability to available before accepting a task."
+msgstr "किसी कार्य को स्वीकार करने से पहले अपनी डिलीवरी उपलब्धता को उपलब्ध पर सेट करें।"
+
+#: market/views.py:2883 market/views.py:2922
+msgid "The database is busy. Please retry accepting this task."
+msgstr "डेटाबेस व्यस्त है कृपया इस कार्य को स्वीकार करने का पुनः प्रयास करें।"
+
+#: market/views.py:2905
+msgid ""
+"Another partner accepted this task, or you already have an active delivery."
+msgstr ""
+"किसी अन्य भागीदार ने इस कार्य को स्वीकार कर लिया है, या आपके पास पहले से ही एक सक्रिय "
+"डिलीवरी है।"
+
+#: market/views.py:2916
+msgid ""
+"You already have an active delivery or another partner accepted this task."
+msgstr ""
+"आपके पास पहले से ही सक्रिय डिलीवरी है या किसी अन्य भागीदार ने इस कार्य को स्वीकार कर "
+"लिया है।"
+
+#: market/views.py:2924
+msgid "Delivery task accepted."
+msgstr "डिलिवरी कार्य स्वीकृत.."
+
+#: market/views.py:2964
+msgid "A review has already been submitted for this order."
+msgstr "इस आदेश के लिए एक समीक्षा पहले ही सबमिट की जा चुकी है।"
+
+#: market/views.py:2967
+msgid "Thank you for reviewing your order."
+msgstr "अपने आदेश की समीक्षा करने के लिए धन्यवाद।"
+
+#: market/views.py:2969
+msgid "Choose a rating from 1 to 5."
+msgstr "1 से 5 तक रेटिंग चुनें।"
+
+#: market/views.py:2999
+msgid "Payment verified successfully."
+msgstr "भुगतान सफलतापूर्वक सत्यापित.."
+
+#: market/views.py:3030
+msgid "Laboratory payment verified."
+msgstr "प्रयोगशाला भुगतान सत्यापित।"
+
+#: templates/404.html:9
+msgid "Page not found · InnovateFarmEasy360"
+msgstr "पेज नहीं मिला · InnovateFarmEasy360"
+
+#: templates/404.html:21
+msgid "We couldn't find that page"
+msgstr "हमें वह पृष्ठ नहीं मिला"
+
+#: templates/404.html:22
+msgid "The link may have changed, or the page may have moved."
+msgstr "लिंक बदल गया होगा, या पेज स्थानांतरित हो गया होगा।"
+
+#: templates/404.html:23 templates/500.html:23
+msgid "Return home"
+msgstr "घर लौटना"
+
+#: templates/500.html:9
+msgid "Something went wrong · InnovateFarmEasy360"
+msgstr "कुछ गलत हो गया · InnovateFarmEasy360"
+
+#: templates/500.html:21
+msgid "We hit a temporary problem"
+msgstr "हमें एक अस्थायी समस्या का सामना करना पड़ा"
+
+#: templates/500.html:22
+msgid "Your information is safe. Please try again in a moment."
+msgstr "आपकी जानकारी सुरक्षित है कृपया एक क्षण में पुनः प्रयास करें.."
+
+#: templates/market/area_admin_dashboard.html:5
+msgid "Restricted area workspace"
+msgstr "प्रतिबंधित क्षेत्र कार्यक्षेत्र"
+
+#: templates/market/area_admin_dashboard.html:5
+msgid ""
+"Your permissions apply only to the assigned areas below. You cannot access "
+"payments, change roles or create administrators."
+msgstr ""
+"आपकी अनुमतियाँ केवल नीचे निर्दिष्ट क्षेत्रों पर लागू होती हैं आप भुगतान तक नहीं पहुँच सकते, "
+"भूमिकाएँ नहीं बदल सकते या प्रशासक नहीं बना सकते।"
+
+#: templates/market/area_admin_dashboard.html:5
+msgid "No service areas assigned. Contact the Super Admin."
+msgstr "कोई सेवा क्षेत्र निर्दिष्ट नहीं किया गया सुपर एडमिन से संपर्क करें।"
+
+#: templates/market/area_admin_dashboard.html:6
+msgid "Users in your areas"
+msgstr "आपके क्षेत्रों के उपयोगकर्ता"
+
+#: templates/market/area_admin_dashboard.html:6
+#: templates/market/verify_otp.html:3
+msgid "Verify email"
+msgstr "ईमेल सत्यापित करें"
+
+#: templates/market/area_admin_dashboard.html:6
+msgid "Approve / restore"
+msgstr "स्वीकृत/पुनर्स्थापित करें"
+
+#: templates/market/area_admin_dashboard.html:6
+msgid "Suspend"
+msgstr "निलंबित करें"
+
+#: templates/market/area_admin_dashboard.html:6
+msgid "Reason for rejecting or suspending"
+msgstr "अस्वीकृत या निलंबित करने का कारण"
+
+#: templates/market/area_admin_dashboard.html:6
+msgid "Reason required for reject/suspend"
+msgstr "अस्वीकार/निलंबित करने के लिए कारण आवश्यक है"
+
+#: templates/market/area_admin_dashboard.html:6
+msgid "No users found in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में कोई उपयोगकर्ता नहीं मिला.."
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "Driver and laboratory applications"
+msgstr "ड्राइवर और प्रयोगशाला अनुप्रयोग"
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "Driver ·"
+msgstr "ड्राइवर ·"
+
+#: templates/market/area_admin_dashboard.html:7 templates/market/profile.html:9
+msgid "Pending"
+msgstr "लंबित"
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "· expires"
+msgstr "· समाप्त हो जाता है"
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "Download private licence"
+msgstr "निजी लाइसेंस डाउनलोड करें"
+
+#: templates/market/area_admin_dashboard.html:7
+#: templates/market/area_admin_dashboard.html:8
+#: templates/market/area_admin_dashboard.html:9
+#: templates/market/area_admin_dashboard.html:10
+#: templates/market/area_admin_dealer_review.html:16
+#: templates/market/area_admin_dealer_review.html:40
+msgid "Reason for rejection"
+msgstr "खारिज करने का कारण"
+
+#: templates/market/area_admin_dashboard.html:7
+#: templates/market/area_admin_dashboard.html:8
+#: templates/market/area_admin_dashboard.html:9
+#: templates/market/area_admin_dashboard.html:10
+#: templates/market/area_admin_dealer_review.html:17
+#: templates/market/area_admin_dealer_review.html:41
+msgid "Reason required for rejection"
+msgstr "अस्वीकृति के लिए कारण आवश्यक है"
+
+#: templates/market/area_admin_dashboard.html:7
+#: templates/market/area_admin_dashboard.html:9
+#: templates/market/area_admin_dashboard.html:10
+#: templates/market/area_admin_dealer_review.html:18
+#: templates/market/area_admin_dealer_review.html:42
+msgid "Approve"
+msgstr "मंज़ूरी देना"
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "Laboratory ·"
+msgstr "प्रयोगशाला ·"
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "Download private accreditation"
+msgstr "निजी मान्यता डाउनलोड करें"
+
+#: templates/market/area_admin_dashboard.html:7
+msgid "No driver or laboratory applications in your areas."
+msgstr "आपके क्षेत्र में कोई ड्राइवर या प्रयोगशाला अनुप्रयोग नहीं।"
+
+#: templates/market/area_admin_dashboard.html:8
+msgid "Submitted documents"
+msgstr "दस्तावेज़ जमा किये"
+
+#: templates/market/area_admin_dashboard.html:8
+#: templates/market/profile.html:84
+msgid "Secure download"
+msgstr "सुरक्षित डाउनलोड"
+
+#: templates/market/area_admin_dashboard.html:8
+msgid "Verify"
+msgstr "सत्यापित करें"
+
+#: templates/market/area_admin_dashboard.html:8
+msgid "No documents require review."
+msgstr "किसी दस्तावेज़ की समीक्षा की आवश्यकता नहीं है।"
+
+#: templates/market/area_admin_dashboard.html:9
+msgid "Listings and videos in your areas"
+msgstr "आपके क्षेत्रों में सूचियाँ और वीडियो"
+
+#: templates/market/area_admin_dashboard.html:9
+msgid "No listings found in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में कोई सूची नहीं मिली।"
+
+#: templates/market/area_admin_dashboard.html:10
+msgid "Vehicle listings"
+msgstr "वाहन सूची"
+
+#: templates/market/area_admin_dashboard.html:10
+msgid "· insurance"
+msgstr "· बीमा"
+
+#: templates/market/area_admin_dashboard.html:10
+msgid "· PUC"
+msgstr "· पीयूसी"
+
+#: templates/market/area_admin_dashboard.html:10
+msgid "No vehicle listings in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में कोई वाहन सूची नहीं ।"
+
+#: templates/market/area_admin_dashboard.html:11
+msgid "Orders in your areas"
+msgstr "आपके क्षेत्रों में ऑर्डर"
+
+#: templates/market/area_admin_dashboard.html:11
+#: templates/market/dashboard.html:8 templates/market/dashboard.html:20
+#: templates/market/dashboard.html:35 templates/market/dashboard.html:39
+#: templates/market/dashboard.html:40
+msgid "Order #"
+msgstr "आदेश #"
+
+#: templates/market/area_admin_dashboard.html:11
+msgid "No orders found in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में कोई ऑर्डर नहीं मिला।"
+
+#: templates/market/area_admin_dashboard.html:12
+#: templates/market/super_admin_dashboard.html:5
+msgid "Complaints"
+msgstr "शिकायतें"
+
+#: templates/market/area_admin_dashboard.html:12
+#: templates/market/super_admin_dashboard.html:9
+msgid "Resolution or escalation note"
+msgstr "समाधान या एस्केलेशन नोट"
+
+#: templates/market/area_admin_dashboard.html:12
+#: templates/market/super_admin_dashboard.html:9
+msgid "Complaint status"
+msgstr "शिकायत की स्थिति"
+
+#: templates/market/area_admin_dashboard.html:12
+msgid "Update / escalate"
+msgstr "अद्यतन/बढ़ाना"
+
+#: templates/market/area_admin_dashboard.html:12
+msgid "No complaints in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में कोई शिकायत नहीं।"
+
+#: templates/market/area_admin_dealer_review.html:4
+msgid "Tractor dealer listings"
+msgstr "ट्रैक्टर डीलर सूची"
+
+#: templates/market/area_admin_dealer_review.html:11
+#: templates/market/dealer_invoice.html:14
+#: templates/market/equipment_board.html:21
+#: templates/market/tractor_board.html:32
+msgid "HP ·"
+msgstr "एचपी ·"
+
+#: templates/market/area_admin_dealer_review.html:23
+msgid "No tractor listings need review in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में किसी भी ट्रैक्टर सूची की समीक्षा की आवश्यकता नहीं है।"
+
+#: templates/market/area_admin_dealer_review.html:28
+msgid "Equipment dealer listings"
+msgstr "उपकरण डीलर सूची"
+
+#: templates/market/area_admin_dealer_review.html:47
+msgid "No equipment listings need review in your assigned areas."
+msgstr "आपके निर्दिष्ट क्षेत्रों में किसी भी उपकरण सूची की समीक्षा की आवश्यकता नहीं है।"
+
+#: templates/market/area_admin_dealer_review.html:54
+msgid "Dealer authorisation certificates"
+msgstr "डीलर प्राधिकरण प्रमाण पत्र"
+
+#: templates/market/area_admin_dealer_review.html:59
+msgid "authorisation"
+msgstr "प्राधिकरण"
+
+#: templates/market/area_admin_dealer_review.html:59
+msgid "business document"
+msgstr "व्यवसाय दस्तावेज़"
+
+#: templates/market/area_admin_invite.html:3
+msgid "Accept area administrator invitation"
+msgstr "क्षेत्र व्यवस्थापक आमंत्रण स्वीकार करें"
+
+#: templates/market/area_admin_invite.html:5
+msgid "Secure invitation"
+msgstr "सुरक्षित आमंत्रण"
+
+#: templates/market/area_admin_invite.html:5
+msgid "Set your area administrator password"
+msgstr "अपना क्षेत्र व्यवस्थापक पासवर्ड सेट करें"
+
+#: templates/market/area_admin_invite.html:5
+msgid "This invitation is for"
+msgstr "यह निमंत्रण के लिए है"
+
+#: templates/market/area_admin_invite.html:5
+msgid "and expires in 48 hours."
+msgstr "और 48 घंटों में समाप्त हो जाएगा।"
+
+#: templates/market/area_admin_invite.html:5
+msgid "Accept invitation"
+msgstr "निमंत्रण स्वीकार करो"
+
+#: templates/market/base.html:8
+msgid ""
+"InnovateFarmEasy360 connects India's farmers, buyers, workers and local "
+"service providers."
+msgstr ""
+"InnovateFarmEasy360 भारत के किसानों, खरीदारों, श्रमिकों और स्थानीय सेवा प्रदाताओं को "
+"जोड़ता है।"
+
+#: templates/market/base.html:10 templates/market/base.html:20
+#: templates/market/dealer_invoice.html:7
+#: templates/market/equipment_board.html:22 templates/market/information.html:6
+#: templates/market/invoice.html:8 templates/market/invoice.html:9
+#: templates/market/tractor_board.html:36
+msgid "InnovateFarmEasy360"
+msgstr "InnovateFarmEasy360"
+
+#: templates/market/base.html:10
+msgid "· InnovateFarmEasy360"
+msgstr "· InnovateFarmEasy360"
+
+#: templates/market/base.html:18
+msgid "Skip to content"
+msgstr "मुख्य सामग्री पर जाएँ"
+
+#: templates/market/base.html:20
+msgid "InnovateFarmEasy360 home"
+msgstr "InnovateFarmEasy360 होम"
+
+#: templates/market/base.html:21
+msgid "Open navigation menu"
+msgstr "नेविगेशन मेनू खोलें"
+
+#: templates/market/base.html:21
+msgid "Close navigation menu"
+msgstr "नेविगेशन मेनू बंद करें"
+
+#: templates/market/base.html:26
+msgid "Navigation menu"
+msgstr "नेविगेशन मेनू"
+
+#: templates/market/base.html:27
+msgid "Main navigation"
+msgstr "मुख्य नेविगेशन"
+
+#: templates/market/base.html:30 templates/market/dashboard.html:5
+msgid "Dashboard"
+msgstr "डैशबोर्ड"
+
+#: templates/market/base.html:31
+msgid "Profile"
+msgstr "प्रोफ़ाइल"
+
+#: templates/market/base.html:32
+msgid "Support"
+msgstr "सहायता"
+
+#: templates/market/base.html:33 templates/market/dashboard.html:5
+#: templates/market/notifications.html:3 templates/market/notifications.html:4
+msgid "Notifications"
+msgstr "सूचनाएँ"
+
+#: templates/market/base.html:34
+msgid "Sign out"
+msgstr "साइन आउट"
+
+#: templates/market/base.html:36
+msgid "Home"
+msgstr "होम"
+
+#: templates/market/base.html:45 templates/market/login.html:3
+#: templates/market/login.html:5 templates/market/register.html:8
+msgid "Sign in"
+msgstr "साइन इन"
+
+#: templates/market/base.html:46
+msgid "Register"
+msgstr "पंजीकरण"
+
+#: templates/market/base.html:49
+msgid "Language"
+msgstr "भाषा"
+
+#: templates/market/base.html:49
+msgid "हिन्दी"
+msgstr "हिन्दी"
+
+#: templates/market/base.html:49
+msgid "ગુજરાતી"
+msgstr "ગુજરાતી"
+
+#: templates/market/base.html:49
+msgid "Go"
+msgstr "जाएँ"
+
+#: templates/market/base.html:55
+msgid "🌱 InnovateFarmEasy360"
+msgstr "🌱 InnovateFarmEasy360"
+
+#: templates/market/base.html:55
+msgid "Stronger connections for India's farming communities."
+msgstr "भारत के कृषि समुदायों के लिए मज़बूत संबंध।"
+
+#: templates/market/base.html:55
+msgid "Footer"
+msgstr "फ़ुटर"
+
+#: templates/market/base.html:55
+msgid "About"
+msgstr "हमारे बारे में"
+
+#: templates/market/base.html:55
+msgid "Contact"
+msgstr "संपर्क"
+
+#: templates/market/base.html:55
+msgid "Privacy"
+msgstr "गोपनीयता"
+
+#: templates/market/base.html:55
+msgid "Terms"
+msgstr "नियम"
+
+#: templates/market/base.html:55
+msgid "Refunds"
+msgstr "धनवापसी"
+
+#: templates/market/base.html:55
+msgid "InnovateFarmEasy360 ·"
+msgstr "InnovateFarmEasy360 ·"
+
+#: templates/market/base.html:55
+msgid "Built for Bharat"
+msgstr "भारत के लिए निर्मित"
+
+#: templates/market/bulk_board.html:3
+msgid "Bulk produce requirements"
+msgstr "थोक उत्पादन आवश्यकताएँ"
+
+#: templates/market/bulk_board.html:5
+msgid "Connect harvests to larger buyers"
+msgstr "फ़सलों को बड़े ख़रीदारों से जोड़ें"
+
+#: templates/market/bulk_board.html:5
+msgid ""
+"Companies and mills share their produce needs. Farmers can offer available "
+"harvests."
+msgstr ""
+"कंपनियाँ और मिलें अपनी उपज की ज़रूरतें साझा करती हैं किसान उपलब्ध फसल की पेशकश कर सकते हैं।"
+
+#: templates/market/bulk_board.html:5
+msgid "＋ Post a requirement"
+msgstr "＋ एक आवश्यकता पोस्ट करें"
+
+#: templates/market/bulk_board.html:5
+msgid "View your submitted offers →"
+msgstr "अपने सबमिट किए गए ऑफ़र देखें →"
+
+#: templates/market/bulk_board.html:6 templates/market/driver_board.html:6
+#: templates/market/job_board.html:4 templates/market/lab_board.html:6
+#: templates/market/vehicle_board.html:6
+msgid "Search district"
+msgstr "जिला खोजें"
+
+#: templates/market/bulk_board.html:6
+msgid "Find requirements"
+msgstr "आवश्यकताएँ खोजें"
+
+#: templates/market/bulk_board.html:7
+msgid "Need"
+msgstr "ज़रूरत"
+
+#: templates/market/bulk_board.html:7
+msgid "· target ₹"
+msgstr "· लक्ष्य ₹"
+
+#: templates/market/bulk_board.html:7
+msgid "· closes"
+msgstr "· बंद हो जाता है"
+
+#: templates/market/bulk_board.html:7 templates/market/dashboard.html:20
+#: templates/market/dashboard.html:35
+msgid "Buyer:"
+msgstr "क्रेता:।"
+
+#: templates/market/bulk_board.html:7 templates/market/marketplace.html:47
+msgid "Quantity ("
+msgstr "मात्रा ("
+
+#: templates/market/bulk_board.html:7
+msgid "Your price per"
+msgstr "आपकी कीमत प्रति"
+
+#: templates/market/bulk_board.html:7
+msgid "Message (optional)"
+msgstr "संदेश (वैकल्पिक)"
+
+#: templates/market/bulk_board.html:7
+msgid "Send offer"
+msgstr "प्रस्ताव भेजें"
+
+#: templates/market/bulk_board.html:7
+msgid "Join as a farmer"
+msgstr "एक किसान के रूप में शामिल हों"
+
+#: templates/market/bulk_board.html:7
+msgid "There are no open bulk requirements in this district right now."
+msgstr "इस जिले में अभी कोई खुली थोक आवश्यकताएं नहीं हैं।"
+
+#: templates/market/complaints.html:3
+msgid "Complaints and support"
+msgstr "शिकायतें और समर्थन"
+
+#: templates/market/complaints.html:5
+msgid "Local support"
+msgstr "स्थानीय समर्थन"
+
+#: templates/market/complaints.html:5
+msgid "Submit a complaint"
+msgstr "शिकायत दर्ज करें"
+
+#: templates/market/complaints.html:5
+msgid ""
+"Your complaint is routed to an administrator assigned to your registered "
+"district or pincode."
+msgstr "आपकी शिकायत आपके पंजीकृत जिले या पिनकोड को निर्दिष्ट व्यवस्थापक को भेजी जाती है।"
+
+#: templates/market/complaints.html:5
+msgid "Submit complaint"
+msgstr "शिकायत दर्ज करें"
+
+#: templates/market/complaints.html:6
+msgid "Your complaints"
+msgstr "आपकी शिकायतें"
+
+#: templates/market/complaints.html:6
+msgid "You have not submitted any complaints."
+msgstr "आपने कोई शिकायत दर्ज नहीं की है.."
+
+#: templates/market/contact.html:3
+msgid "Contact us"
+msgstr "हमसे संपर्क करें"
+
+#: templates/market/contact.html:4
+msgid "We’re here to help"
+msgstr "हम मदद के लिए यहां हैं"
+
+#: templates/market/contact.html:4
+msgid "Contact InnovateFarmEasy360"
+msgstr "InnovateFarmEasy360 से संपर्क करें"
+
+#: templates/market/contact.html:4
+msgid ""
+"Tell us what you need help with. Please do not include passwords or payment "
+"credentials."
+msgstr ""
+"हमें बताएं कि आपको के लिए क्या मदद चाहिए। कृपया पासवर्ड या भुगतान क्रेडेंशियल शामिल न करें।"
+
+#: templates/market/contact.html:4
+msgid "Your name"
+msgstr "आपका नाम"
+
+#: templates/market/contact.html:4
+msgid "How can we help?"
+msgstr "हम कैसे मदद कर सकते हैं?."
+
+#: templates/market/contact.html:4
+msgid "Send message"
+msgstr "संदेश भेजें"
+
+#: templates/market/dashboard.html:3
+#, python-format
+msgid "%(role)s dashboard"
+msgstr "%(role)s डैशबोर्ड"
+
+#: templates/market/dashboard.html:5
+msgid "Your workspace"
+msgstr "आपका कार्यक्षेत्र"
+
+#: templates/market/dashboard.html:5
+msgid "Overview"
+msgstr "सिंहावलोकन"
+
+#: templates/market/dashboard.html:5
+msgid "My profile"
+msgstr "मेरी प्रोफाइल"
+
+#: templates/market/dashboard.html:5
+msgid "Admin console"
+msgstr "एडमिन कंसोल"
+
+#: templates/market/dashboard.html:6
+msgid "Namaste,"
+msgstr "नमस्ते,"
+
+#: templates/market/dashboard.html:6
+msgid "Your farm network, at a glance."
+msgstr "आपका फार्म नेटवर्क, एक नज़र में।"
+
+#: templates/market/dashboard.html:6
+msgid "Keep track of work, offers and opportunities in one place."
+msgstr "एक ही स्थान पर काम, ऑफ़र और अवसरों पर नज़र रखें।"
+
+#: templates/market/dashboard.html:7
+msgid "Account review"
+msgstr "खाते की समीक्षा"
+
+#: templates/market/dashboard.html:7
+msgid ""
+"Your email is verified. Complete your profile and submit any required "
+"private documents while an administrator reviews your account."
+msgstr ""
+"आपका ईमेल सत्यापित है जब कोई व्यवस्थापक आपके खाते की समीक्षा कर रहा हो तो अपना "
+"प्रोफ़ाइल पूरा करें और सभी आवश्यक निजी दस्तावेज़ सबमिट करें।"
+
+#: templates/market/dashboard.html:7
+msgid "Review your profile"
+msgstr "अपनी प्रोफ़ाइल की समीक्षा करें"
+
+#: templates/market/dashboard.html:8
+msgid "Order invoices"
+msgstr "आदेश चालान"
+
+#: templates/market/dashboard.html:8
+msgid "View invoice · ₹"
+msgstr "चालान देखें · ₹"
+
+#: templates/market/dashboard.html:10
+msgid "Sales"
+msgstr "बिक्री"
+
+#: templates/market/dashboard.html:10
+msgid "Purchases"
+msgstr "खरीद"
+
+#: templates/market/dashboard.html:10
+msgid "Open farm jobs"
+msgstr "कृषि नौकरियाँ खोलें"
+
+#: templates/market/dashboard.html:10
+msgid "Sell your harvest"
+msgstr "अपनी फसल बेचें"
+
+#: templates/market/dashboard.html:10
+msgid "List crops and set your price."
+msgstr "फसलों की सूची बनाएं और अपना मूल्य निर्धारित करें।"
+
+#: templates/market/dashboard.html:10
+msgid "Buy farm supplies"
+msgstr "कृषि सामग्री खरीदें"
+
+#: templates/market/dashboard.html:10
+msgid "Browse products from local sellers."
+msgstr "स्थानीय विक्रेताओं से उत्पाद ब्राउज़ करें।"
+
+#: templates/market/dashboard.html:10
+msgid "Find workers for your next season."
+msgstr "अपने अगले सीज़न के लिए कर्मचारी खोजें।"
+
+#: templates/market/dashboard.html:10
+msgid "Book a vehicle"
+msgstr "एक वाहन बुक करें"
+
+#: templates/market/dashboard.html:10
+msgid "Arrange transport for your produce."
+msgstr "अपनी उपज के लिए परिवहन की व्यवस्था करें।"
+
+#: templates/market/dashboard.html:10
+msgid "Company requirements"
+msgstr "कंपनी की आवश्यकताएँ"
+
+#: templates/market/dashboard.html:10
+msgid "Offer your harvest to bulk buyers."
+msgstr "थोक खरीदारों को अपनी फसल की पेशकश करें।"
+
+#: templates/market/dashboard.html:12
+msgid "Add a product"
+msgstr "एक उत्पाद जोड़ें"
+
+#: templates/market/dashboard.html:12
+msgid "Manage your shop's online stock."
+msgstr "अपनी दुकान का ऑनलाइन स्टॉक प्रबंधित करें।"
+
+#: templates/market/dashboard.html:12
+msgid "Source farmer produce"
+msgstr "स्रोत किसान उपज"
+
+#: templates/market/dashboard.html:12
+msgid "Browse crops and local supplies."
+msgstr "फसलें और स्थानीय आपूर्तियाँ ब्राउज़ करें।"
+
+#: templates/market/dashboard.html:14
+msgid "Pharmacy licence:"
+msgstr "फार्मेसी लाइसेंस:।"
+
+#: templates/market/dashboard.html:14
+msgid "Verification required"
+msgstr "सत्यापन आवश्यक है"
+
+#: templates/market/dashboard.html:14
+msgid "Your crop-protection and animal-health products can be listed."
+msgstr "आपके फसल-सुरक्षा और पशु-स्वास्थ्य उत्पादों को सूचीबद्ध किया जा सकता है।"
+
+#: templates/market/dashboard.html:14
+msgid ""
+"Add your licence number to your profile and contact an administrator for "
+"review. Product listings are hidden until verification."
+msgstr ""
+"अपनी प्रोफ़ाइल में अपना लाइसेंस नंबर जोड़ें और समीक्षा के लिए व्यवस्थापक से संपर्क करें उत्पाद "
+"सूची सत्यापन तक छिपी रहती है।"
+
+#: templates/market/dashboard.html:14
+msgid "List a farm-care product"
+msgstr "कृषि-देखभाल उत्पाद की सूची बनाएं"
+
+#: templates/market/dashboard.html:14
+msgid "Share verified supplies with local farms."
+msgstr "स्थानीय फ़ार्मों के साथ सत्यापित आपूर्ति साझा करें।"
+
+#: templates/market/dashboard.html:14
+msgid "Browse marketplace"
+msgstr "बाज़ार ब्राउज़ करें"
+
+#: templates/market/dashboard.html:14
+msgid "Keep track of local farm needs."
+msgstr "स्थानीय कृषि आवश्यकताओं पर नज़र रखें।"
+
+#: templates/market/dashboard.html:16
+msgid "Post bulk requirement"
+msgstr "थोक आवश्यकता पोस्ट करें"
+
+#: templates/market/dashboard.html:16
+msgid "Share produce, quantity and district needs."
+msgstr "उपज, मात्रा और जिले की जरूरतें साझा करें।"
+
+#: templates/market/dashboard.html:16
+msgid "Review farmer offers"
+msgstr "किसान प्रस्तावों की समीक्षा करें"
+
+#: templates/market/dashboard.html:16
+msgid "Compare local supply offers."
+msgstr "स्थानीय आपूर्ति प्रस्तावों की तुलना करें।"
+
+#: templates/market/dashboard.html:16
+msgid "Browse produce"
+msgstr "उत्पाद ब्राउज़ करें"
+
+#: templates/market/dashboard.html:16
+msgid "Find available farm listings."
+msgstr "उपलब्ध फार्म सूची खोजें।"
+
+#: templates/market/dashboard.html:18
+msgid "Make your profile work for you"
+msgstr "अपनी प्रोफ़ाइल को अपने लिए उपयोगी बनाएं"
+
+#: templates/market/dashboard.html:18
+msgid ""
+"Add your skills, daily wage and availability in your profile so nearby "
+"farmers can find the right help."
+msgstr ""
+"अपनी प्रोफ़ाइल में अपना कौशल, दैनिक वेतन और उपलब्धता जोड़ें ताकि आस-पास के किसानों को "
+"सही सहायता मिल सके।"
+
+#: templates/market/dashboard.html:18
+msgid "Update worker profile →"
+msgstr "कार्यकर्ता प्रोफ़ाइल अद्यतन करें →"
+
+#: templates/market/dashboard.html:18
+msgid "Find farm work"
+msgstr "खेत का काम ढूंढें"
+
+#: templates/market/dashboard.html:18
+msgid "See open jobs in your district."
+msgstr "अपने जिले में रिक्त नौकरियाँ देखें।"
+
+#: templates/market/dashboard.html:18
+msgid "Farmer requirements"
+msgstr "किसान की आवश्यकताएँ"
+
+#: templates/market/dashboard.html:18
+msgid "See local harvest demand."
+msgstr "स्थानीय फसल की मांग देखें।"
+
+#: templates/market/dashboard.html:20
+msgid "Delivery availability:"
+msgstr "डिलिवरी उपलब्धता:।"
+
+#: templates/market/dashboard.html:20
+msgid "Not available"
+msgstr "उपलब्ध नहीं है"
+
+#: templates/market/dashboard.html:20
+msgid "Recorded earnings from completed deliveries:"
+msgstr "पूर्ण डिलीवरी से रिकॉर्ड आय :।"
+
+#: templates/market/dashboard.html:20 templates/market/dashboard.html:24
+msgid "Set"
+msgstr "तय करना"
+
+#: templates/market/dashboard.html:20
+msgid "not available"
+msgstr "उपलब्ध नहीं है"
+
+#: templates/market/dashboard.html:20 templates/market/dashboard.html:24
+#: templates/market/equipment_board.html:21 templates/market/home.html:12
+#: templates/market/marketplace.html:41 templates/market/tractor_board.html:32
+msgid "available"
+msgstr "उपलब्ध"
+
+#: templates/market/dashboard.html:20
+msgid ""
+"Delivery fees are recorded by the administrator from the agreed delivery "
+"amount; InnovateFarmEasy360 does not make automatic payouts."
+msgstr ""
+"डिलीवरी शुल्क व्यवस्थापक द्वारा सहमत डिलीवरी राशि से दर्ज किया जाता है; "
+"InnovateFarmEasy360 स्वचालित भुगतान नहीं करता है।"
+
+#: templates/market/dashboard.html:20
+msgid "Delivery tasks"
+msgstr "वितरण कार्य"
+
+#: templates/market/dashboard.html:20
+msgid "Pickup:"
+msgstr "पिकअप:।"
+
+#: templates/market/dashboard.html:20
+msgid "Accept task"
+msgstr "कार्य स्वीकार करें"
+
+#: templates/market/dashboard.html:20
+msgid "Mark picked up"
+msgstr "मार्क ने उठाया"
+
+#: templates/market/dashboard.html:20
+msgid "No delivery tasks are available right now."
+msgstr "अभी कोई डिलीवरी कार्य उपलब्ध नहीं है.."
+
+#: templates/market/dashboard.html:22
+msgid "Set capacity, location and rates."
+msgstr "क्षमता, स्थान और दरें निर्धारित करें।"
+
+#: templates/market/dashboard.html:22
+msgid "Browse available vehicles"
+msgstr "उपलब्ध वाहन ब्राउज़ करें"
+
+#: templates/market/dashboard.html:22
+msgid "See the local market."
+msgstr "स्थानीय बाज़ार देखें।"
+
+#: templates/market/dashboard.html:22
+msgid "Booking requests"
+msgstr "बुकिंग अनुरोध"
+
+#: templates/market/dashboard.html:22
+msgid "· Estimated ₹"
+msgstr "· अनुमानित ₹"
+
+#: templates/market/dashboard.html:22
+msgid "Requester:"
+msgstr "अनुरोधकर्ता:."
+
+#: templates/market/dashboard.html:22
+msgid "Approve request"
+msgstr "अनुरोध स्वीकृत करें"
+
+#: templates/market/dashboard.html:22
+msgid "Mark complete"
+msgstr "पूर्ण चिह्नित करें"
+
+#: templates/market/dashboard.html:22
+msgid "Owner:"
+msgstr "स्वामी:."
+
+#: templates/market/dashboard.html:22
+msgid "Contact details are shared after the owner approves your request."
+msgstr "मालिक द्वारा आपके अनुरोध को मंजूरी देने के बाद संपर्क विवरण साझा किए जाते हैं।"
+
+#: templates/market/dashboard.html:22
+msgid "No booking requests yet."
+msgstr "अभी तक कोई बुकिंग अनुरोध नहीं।"
+
+#: templates/market/dashboard.html:24
+msgid "Driver profile approved · Licence"
+msgstr "ड्राइवर प्रोफ़ाइल स्वीकृत · लाइसेंस"
+
+#: templates/market/dashboard.html:24
+msgid "Licence expiry:"
+msgstr "लाइसेंस समाप्ति:."
+
+#: templates/market/dashboard.html:24
+msgid "· Service districts:"
+msgstr "· सेवा जिले:।"
+
+#: templates/market/dashboard.html:24
+msgid "· Earnings from completed trips: ₹"
+msgstr "· पूरी की गई यात्राओं से आय: ₹"
+
+#: templates/market/dashboard.html:24
+msgid "unavailable"
+msgstr "अनुपलब्ध"
+
+#: templates/market/dashboard.html:24
+msgid "Driver approval pending"
+msgstr "ड्राइवर की मंजूरी लंबित है"
+
+#: templates/market/dashboard.html:24
+msgid ""
+"Your profile and private licence document are awaiting administrator review. "
+"You cannot accept trips until approved."
+msgstr ""
+"आपकी प्रोफ़ाइल और निजी लाइसेंस दस्तावेज़ व्यवस्थापक समीक्षा की प्रतीक्षा कर रहे हैं आप "
+"स्वीकृत होने तक यात्राएँ स्वीकार नहीं कर सकते।"
+
+#: templates/market/dashboard.html:24
+msgid "View your submitted licence"
+msgstr "अपना सबमिट किया गया लाइसेंस देखें"
+
+#: templates/market/dashboard.html:24
+msgid "Trip requests and history"
+msgstr "यात्रा अनुरोध और इतिहास"
+
+#: templates/market/dashboard.html:24
+msgid "hours · ₹"
+msgstr "घंटे · ₹"
+
+#: templates/market/dashboard.html:24
+msgid "Requested by you ·"
+msgstr "आपके द्वारा अनुरोध किया गया ·"
+
+#: templates/market/dashboard.html:24
+msgid "Driver contact:"
+msgstr "ड्राइवर से संपर्क करें:।"
+
+#: templates/market/dashboard.html:24
+msgid "Contact details are shared after the driver accepts."
+msgstr "ड्राइवर द्वारा स्वीकार करने के बाद संपर्क विवरण साझा किए जाते हैं।"
+
+#: templates/market/dashboard.html:24
+msgid "Requested by"
+msgstr "द्वारा अनुरोध किया गया"
+
+#: templates/market/dashboard.html:24
+msgid "· Contact details are shared after you accept"
+msgstr "· आपके स्वीकार करने के बाद संपर्क विवरण साझा किए जाते हैं"
+
+#: templates/market/dashboard.html:24
+msgid "Start trip"
+msgstr "यात्रा प्रारंभ करें"
+
+#: templates/market/dashboard.html:24
+msgid "Complete trip"
+msgstr "पूरी यात्रा"
+
+#: templates/market/dashboard.html:24
+msgid "Trip requests and completed-trip history will appear here."
+msgstr "यात्रा अनुरोध और पूरी यात्रा का इतिहास यहां दिखाई देगा।"
+
+#: templates/market/dashboard.html:26
+msgid "Add a test"
+msgstr "एक परीक्षण जोड़ें"
+
+#: templates/market/dashboard.html:26
+msgid "Set testing type, price and turnaround."
+msgstr "परीक्षण प्रकार, कीमत और टर्नअराउंड सेट करें।"
+
+#: templates/market/dashboard.html:26
+msgid "Public lab directory"
+msgstr "सार्वजनिक प्रयोगशाला निर्देशिका"
+
+#: templates/market/dashboard.html:26
+msgid "View your tests as farmers see them."
+msgstr "अपने परीक्षण वैसे ही देखें जैसे किसान उन्हें देखते हैं।"
+
+#: templates/market/dashboard.html:26
+msgid "Payments received"
+msgstr "भुगतान प्राप्त हुआ"
+
+#: templates/market/dashboard.html:26
+msgid "· Approved bookings are recorded against each test."
+msgstr "· स्वीकृत बुकिंग प्रत्येक परीक्षण के विरुद्ध दर्ज की जाती है।"
+
+#: templates/market/dashboard.html:26
+msgid "Secure accreditation document"
+msgstr "सुरक्षित मान्यता दस्तावेज़"
+
+#: templates/market/dashboard.html:26
+msgid "Laboratory approval pending"
+msgstr "प्रयोगशाला की मंजूरी लंबित है"
+
+#: templates/market/dashboard.html:26
+msgid ""
+"Your accreditation document and lab details are awaiting review. Once "
+"approved, add tests and receive bookings."
+msgstr ""
+"आपके मान्यता दस्तावेज़ और लैब विवरण समीक्षा की प्रतीक्षा कर रहे हैं स्वीकृत होने के बाद, "
+"परीक्षण जोड़ें और बुकिंग प्राप्त करें।"
+
+#: templates/market/dashboard.html:26
+msgid "View your private registration document"
+msgstr "अपना निजी पंजीकरण दस्तावेज़ देखें"
+
+#: templates/market/dashboard.html:26
+msgid "Tests and prices"
+msgstr "परीक्षण और कीमतें"
+
+#: templates/market/dashboard.html:26
+msgid "days"
+msgstr "दिन"
+
+#: templates/market/dashboard.html:26
+msgid "No tests listed yet."
+msgstr "अभी तक कोई परीक्षण सूचीबद्ध नहीं है।"
+
+#: templates/market/dashboard.html:26
+msgid "Lab bookings and samples"
+msgstr "लैब बुकिंग और नमूने"
+
+#: templates/market/dashboard.html:26
+#: templates/market/lab_payment_checkout.html:5
+msgid "· Booking #"
+msgstr "· बुकिंग #"
+
+#: templates/market/dashboard.html:26
+msgid "Sample:"
+msgstr "नमूना:।"
+
+#: templates/market/dashboard.html:26
+msgid "· Payment"
+msgstr "· भुगतान"
+
+#: templates/market/dashboard.html:26
+msgid "Download private report"
+msgstr "निजी रिपोर्ट डाउनलोड करें"
+
+#: templates/market/dashboard.html:26
+msgid "Confirm booking"
+msgstr "बुकिंग की पुष्टि करें"
+
+#: templates/market/dashboard.html:26
+msgid "Mark sample received"
+msgstr "मार्क नमूना प्राप्त हुआ"
+
+#: templates/market/dashboard.html:26
+msgid "Start testing"
+msgstr "परीक्षण प्रारंभ करें"
+
+#: templates/market/dashboard.html:26
+msgid "PDF report"
+msgstr "पीडीएफ रिपोर्ट"
+
+#: templates/market/dashboard.html:26
+msgid "Upload private report"
+msgstr "निजी रिपोर्ट अपलोड करें"
+
+#: templates/market/dashboard.html:26
+msgid "Submit report"
+msgstr "रिपोर्ट सबमिट करें"
+
+#: templates/market/dashboard.html:26
+msgid "Confirm cash received"
+msgstr "नकद प्राप्त होने की पुष्टि करें"
+
+#: templates/market/dashboard.html:26
+msgid "Complete and review report"
+msgstr "रिपोर्ट पूरी करें और समीक्षा करें"
+
+#: templates/market/dashboard.html:26
+msgid "Contact lab about payment"
+msgstr "भुगतान के बारे में प्रयोगशाला से संपर्क करें"
+
+#: templates/market/dashboard.html:26
+msgid "Laboratory booking requests will appear here."
+msgstr "प्रयोगशाला बुकिंग अनुरोध यहां दिखाई देंगे।"
+
+#: templates/market/dashboard.html:28
+msgid "Restricted area access"
+msgstr "प्रतिबंधित क्षेत्र तक पहुंच"
+
+#: templates/market/dashboard.html:28
+msgid "Your area-specific review dashboard is available here."
+msgstr "आपका क्षेत्र-विशिष्ट समीक्षा डैशबोर्ड यहां उपलब्ध है।"
+
+#: templates/market/dashboard.html:28
+msgid "Open Area Administrator dashboard"
+msgstr "क्षेत्र प्रशासक डैशबोर्ड खोलें"
+
+#: templates/market/dashboard.html:30
+msgid "Registered users"
+msgstr "पंजीकृत उपयोगकर्ता"
+
+#: templates/market/dashboard.html:30
+msgid "Active listings"
+msgstr "सक्रिय सूचियाँ"
+
+#: templates/market/dashboard.html:30
+msgid "Orders"
+msgstr "आदेश"
+
+#: templates/market/dashboard.html:30
+msgid "Paid volume"
+msgstr "भुगतान की गई मात्रा"
+
+#: templates/market/dashboard.html:30
+msgid "Pending pharma licences"
+msgstr "लंबित फार्मा लाइसेंस"
+
+#: templates/market/dashboard.html:30
+msgid "Review and manage InnovateFarmEasy360"
+msgstr "InnovateFarmEasy360 की समीक्षा करें और प्रबंधित करें"
+
+#: templates/market/dashboard.html:30
+msgid ""
+"Approve pharmacy licences and listings, review accounts and monitor activity."
+msgstr ""
+"फार्मेसी लाइसेंस और लिस्टिंग को मंजूरी दें, खातों की समीक्षा करें और गतिविधि की निगरानी करें।"
+
+#: templates/market/dashboard.html:30
+msgid "Open admin console"
+msgstr "एडमिन कंसोल खोलें"
+
+#: templates/market/dashboard.html:35
+msgid "Recent orders"
+msgstr "हालिया आदेश"
+
+#: templates/market/dashboard.html:35
+msgid "Explore market →"
+msgstr "बाज़ार का अन्वेषण करें →"
+
+#: templates/market/dashboard.html:35
+msgid "Seller:"
+msgstr "विक्रेता:।"
+
+#: templates/market/dashboard.html:35
+msgid "Accept order"
+msgstr "आदेश स्वीकार करें"
+
+#: templates/market/dashboard.html:35
+msgid "Mark ready"
+msgstr "तैयार चिह्नित करें"
+
+#: templates/market/dashboard.html:35
+msgid "Cancel"
+msgstr "रद्द करना"
+
+#: templates/market/dashboard.html:35
+msgid "Rating out of 5"
+msgstr "5 में से रेटिंग"
+
+#: templates/market/dashboard.html:35
+msgid "Your orders will show here when you buy or sell."
+msgstr "जब आप खरीदेंगे या बेचेंगे तो आपके ऑर्डर यहां दिखाई देंगे।"
+
+#: templates/market/dashboard.html:36
+msgid "Your job applications"
+msgstr "आपके नौकरी आवेदन"
+
+#: templates/market/dashboard.html:36
+msgid "View jobs →"
+msgstr "नौकरियाँ देखें →"
+
+#: templates/market/dashboard.html:36
+msgid "Worker contact:"
+msgstr "कार्यकर्ता संपर्क:।"
+
+#: templates/market/dashboard.html:36
+msgid "Select worker"
+msgstr "कार्यकर्ता का चयन करें"
+
+#: templates/market/dashboard.html:36
+msgid "Post a job to find skilled local workers."
+msgstr "कुशल स्थानीय श्रमिकों को खोजने के लिए नौकरी पोस्ट करें।"
+
+#: templates/market/dashboard.html:36
+msgid "Find work →"
+msgstr "काम खोजें →"
+
+#: templates/market/dashboard.html:36
+msgid "/day"
+msgstr "/दिन"
+
+#: templates/market/dashboard.html:36 templates/market/dashboard.html:37
+msgid "Farmer contact:"
+msgstr "किसान संपर्क:।"
+
+#: templates/market/dashboard.html:36
+msgid "Your applications will show here."
+msgstr "आपके एप्लिकेशन यहां दिखाई देंगे"
+
+#: templates/market/dashboard.html:37
+msgid "Farmer offers to your requirements"
+msgstr "किसान आपकी आवश्यकताओं को पूरा करता है"
+
+#: templates/market/dashboard.html:37
+msgid "Your offers to bulk buyers"
+msgstr "थोक खरीदारों के लिए आपके ऑफ़र"
+
+#: templates/market/dashboard.html:37
+msgid "Browse requirements →"
+msgstr "आवश्यकताएँ ब्राउज़ करें →"
+
+#: templates/market/dashboard.html:37
+msgid "at ₹"
+msgstr "₹ पर"
+
+#: templates/market/dashboard.html:37
+msgid "/unit ·"
+msgstr "/इकाई ·"
+
+#: templates/market/dashboard.html:37
+msgid "Company contact:"
+msgstr "कंपनी संपर्क:।"
+
+#: templates/market/dashboard.html:37 templates/market/dashboard.html:39
+msgid "Bulk order #"
+msgstr "थोक ऑर्डर #"
+
+#: templates/market/dashboard.html:37
+msgid "Mark bulk order ready"
+msgstr "थोक ऑर्डर तैयार चिह्नित करें"
+
+#: templates/market/dashboard.html:37
+msgid "Confirm delivery"
+msgstr "डिलिवरी की पुष्टि"
+
+#: templates/market/dashboard.html:37
+msgid "Select offer"
+msgstr "ऑफ़र चुनें"
+
+#: templates/market/dashboard.html:37
+msgid "No bulk offers yet."
+msgstr "अभी तक कोई थोक ऑफर नहीं।"
+
+#: templates/market/dashboard.html:38
+msgid "Your listings"
+msgstr "आपकी लिस्टिंग"
+
+#: templates/market/dashboard.html:38
+msgid "Add listing →"
+msgstr "सूची जोड़ें →"
+
+#: templates/market/dashboard.html:38
+msgid "· update stock"
+msgstr "· स्टॉक अपडेट करें"
+
+#: templates/market/dashboard.html:38
+msgid "Your active listings will appear here."
+msgstr "आपकी सक्रिय लिस्टिंग यहां दिखाई देगी।"
+
+#: templates/market/dashboard.html:39
+msgid "Seller balance"
+msgstr "विक्रेता शेष"
+
+#: templates/market/dashboard.html:39
+msgid ""
+"Recorded amounts owed across your completed and pending sales. "
+"InnovateFarmEasy360 does not issue automatic payouts."
+msgstr ""
+"आपकी पूर्ण और लंबित बिक्री पर रिकॉर्ड की गई बकाया राशि InnovateFarmEasy360 "
+"स्वचालित भुगतान जारी नहीं करता है।"
+
+#: templates/market/dashboard.html:39
+msgid "Seller balances appear when a customer places an order."
+msgstr "जब कोई ग्राहक ऑर्डर देता है तो विक्रेता का शेष दिखाई देता है।"
+
+#: templates/market/dashboard.html:40
+msgid "Payment history"
+msgstr "भुगतान इतिहास"
+
+#: templates/market/dashboard.html:41
+msgid "View all"
+msgstr "सभी को देखें"
+
+#: templates/market/dealer_dashboard_panels.html:4
+msgid "Your tractor requests"
+msgstr "आपका ट्रैक्टर अनुरोध करता है"
+
+#: templates/market/dealer_dashboard_panels.html:14
+msgid "Quote"
+msgstr "उद्धरण"
+
+#: templates/market/dealer_dashboard_panels.html:22
+msgid "Your tractor requests will appear here."
+msgstr "आपके ट्रैक्टर अनुरोध यहां दिखाई देंगे।"
+
+#: templates/market/dealer_dashboard_panels.html:26
+msgid "Your equipment requests"
+msgstr "आपका उपकरण अनुरोध करता है"
+
+#: templates/market/dealer_dashboard_panels.html:41
+msgid "Your equipment requests will appear here."
+msgstr "आपके उपकरण अनुरोध यहां दिखाई देंगे।"
+
+#: templates/market/dealer_dashboard_panels.html:46
+msgid "Tractors and equipment"
+msgstr "ट्रैक्टर और उपकरण"
+
+#: templates/market/dealer_dashboard_panels.html:46
+msgid "Find a tractor"
+msgstr "एक ट्रैक्टर खोजें"
+
+#: templates/market/dealer_dashboard_panels.html:46
+msgid "Compare tractors, ask for a quote or schedule a test drive."
+msgstr "ट्रैक्टरों की तुलना करें, कोटेशन मांगें या टेस्ट ड्राइव शेड्यूल करें।"
+
+#: templates/market/dealer_dashboard_panels.html:46
+msgid "Find equipment"
+msgstr "उपकरण खोजें"
+
+#: templates/market/dealer_dashboard_panels.html:46
+msgid "Buy or rent tools and farm equipment."
+msgstr "उपकरण और कृषि उपकरण खरीदें या किराए पर लें।"
+
+#: templates/market/dealer_dashboard_panels.html:49
+msgid "Tractor dealership"
+msgstr "ट्रैक्टर डीलरशिप"
+
+#: templates/market/dealer_dashboard_panels.html:49
+#: templates/market/dealer_dashboard_panels.html:59
+#: templates/market/equipment_board.html:20
+#: templates/market/tractor_board.html:30
+msgid "Verified dealer"
+msgstr "सत्यापित डीलर"
+
+#: templates/market/dealer_dashboard_panels.html:49
+msgid ""
+"Your authorisation certificates must be verified before the dealer badge "
+"appears."
+msgstr ""
+"डीलर बैज प्रदर्शित होने से पहले आपके प्राधिकरण प्रमाणपत्रों को सत्यापित किया जाना चाहिए।"
+
+#: templates/market/dealer_dashboard_panels.html:49
+#: templates/market/dealer_dashboard_panels.html:59
+msgid "Upload or review documents"
+msgstr "दस्तावेज़ अपलोड करें या समीक्षा करें"
+
+#: templates/market/dealer_dashboard_panels.html:49
+msgid "Your tractor inventory appears here."
+msgstr "आपकी ट्रैक्टर सूची यहां दिखाई देती है।"
+
+#: templates/market/dealer_dashboard_panels.html:50
+msgid "Tractor enquiries"
+msgstr "ट्रैक्टर पूछताछ"
+
+#: templates/market/dealer_dashboard_panels.html:51
+#: templates/market/dealer_dashboard_panels.html:61
+msgid "Rejection reason"
+msgstr "अस्वीकृति का कारण"
+
+#: templates/market/dealer_dashboard_panels.html:51
+#: templates/market/dealer_dashboard_panels.html:61
+msgid "Reason required to reject"
+msgstr "अस्वीकार करने के लिए कारण आवश्यक है"
+
+#: templates/market/dealer_dashboard_panels.html:53
+msgid "Schedule"
+msgstr "अनुसूची"
+
+#: templates/market/dealer_dashboard_panels.html:55
+msgid "Record deposit received"
+msgstr "रिकार्ड जमा प्राप्त हुआ"
+
+#: templates/market/dealer_dashboard_panels.html:56
+msgid "Dealer enquiries appear here."
+msgstr "डीलर पूछताछ यहां दिखाई देती है।"
+
+#: templates/market/dealer_dashboard_panels.html:59
+msgid "Equipment dealership"
+msgstr "उपकरण डीलरशिप"
+
+#: templates/market/dealer_dashboard_panels.html:59
+msgid "List equipment"
+msgstr "सूची उपकरण"
+
+#: templates/market/dealer_dashboard_panels.html:59
+msgid ""
+"Your dealership document must be verified before the dealer badge appears."
+msgstr ""
+"डीलर बैज प्रदर्शित होने से पहले आपके डीलरशिप दस्तावेज़ को सत्यापित किया जाना चाहिए।"
+
+#: templates/market/dealer_dashboard_panels.html:59
+msgid "· stock"
+msgstr "· भंडार"
+
+#: templates/market/dealer_dashboard_panels.html:59
+msgid "Your equipment inventory appears here."
+msgstr "आपकी उपकरण सूची यहां दिखाई देती है।"
+
+#: templates/market/dealer_dashboard_panels.html:60
+msgid "Equipment orders and rentals"
+msgstr "उपकरण ऑर्डर और किराये"
+
+#: templates/market/dealer_dashboard_panels.html:62
+msgid "Equipment requests appear here."
+msgstr "उपकरण अनुरोध यहां दिखाई देते हैं।"
+
+#: templates/market/dealer_invoice.html:3
+msgid "Dealer order record"
+msgstr "डीलर ऑर्डर रिकॉर्ड"
+
+#: templates/market/dealer_invoice.html:8
+#: templates/market/equipment_board.html:22 templates/market/invoice.html:12
+#: templates/market/marketplace.html:35 templates/market/tractor_board.html:35
+#, python-format
+msgid "%(name)s logo"
+msgstr "%(name)s का लोगो"
+
+#: templates/market/dealer_invoice.html:10
+msgid "Tractor booking record"
+msgstr "ट्रैक्टर बुकिंग रिकॉर्ड"
+
+#: templates/market/dealer_invoice.html:10
+msgid "Equipment order record"
+msgstr "उपकरण ऑर्डर रिकॉर्ड"
+
+#: templates/market/dealer_invoice.html:12
+msgid "Record"
+msgstr "अभिलेख"
+
+#: templates/market/dealer_invoice.html:14
+#: templates/market/equipment_board.html:21
+msgid "Tractor"
+msgstr "ट्रैक्टर"
+
+#: templates/market/dealer_invoice.html:14
+msgid "Quoted price"
+msgstr "उद्धृत मूल्य"
+
+#: templates/market/dealer_invoice.html:14
+msgid "Received"
+msgstr "प्राप्त हुआ"
+
+#: templates/market/dealer_invoice.html:14
+msgid "Not yet recorded as received"
+msgstr "अभी तक प्राप्त के रूप में दर्ज नहीं किया गया है"
+
+#: templates/market/dealer_invoice.html:14
+#: templates/market/dealer_invoice.html:17
+#: templates/market/tractor_board.html:22
+msgid "Dealer"
+msgstr "विक्रेता"
+
+#: templates/market/dealer_invoice.html:15
+msgid ""
+"This is a booking/sale record, not a tax invoice or proof of full payment. "
+"Tractor purchases are not charged online."
+msgstr ""
+"यह एक बुकिंग/बिक्री रिकॉर्ड है, कर चालान या पूर्ण भुगतान का प्रमाण नहीं है ट्रैक्टर खरीद "
+"पर ऑनलाइन शुल्क नहीं लिया जाता है।"
+
+#: templates/market/dealer_invoice.html:17
+msgid "Order status"
+msgstr "आदेश की स्थिति"
+
+#: templates/market/dealer_invoice.html:17 templates/market/invoice.html:20
+msgid "Unit price"
+msgstr "यूनिट मूल्य"
+
+#: templates/market/dealer_invoice.html:17 templates/market/invoice.html:21
+msgid "Total"
+msgstr "कुल"
+
+#: templates/market/dealer_invoice.html:17
+msgid "Rental period"
+msgstr "किराये की अवधि"
+
+#: templates/market/dealer_invoice.html:17
+#: templates/market/equipment_board.html:21
+msgid "Refundable deposit"
+msgstr "वापसीयोग्य जमा"
+
+#: templates/market/dealer_invoice.html:17 templates/market/invoice.html:18
+msgid "Buyer"
+msgstr "क्रेता"
+
+#: templates/market/dealer_invoice.html:18
+msgid ""
+"This order record confirms the dealer's accepted order details. It is not "
+"proof of payment."
+msgstr ""
+"यह ऑर्डर रिकॉर्ड डीलर के स्वीकृत ऑर्डर विवरण की पुष्टि करता है यह भुगतान का प्रमाण नहीं "
+"है।"
+
+#: templates/market/dealer_invoice.html:20
+msgid "Print record"
+msgstr "रिकॉर्ड प्रिंट करें"
+
+#: templates/market/dealer_invoice_panels.html:4
+msgid "Tractor booking records and documents"
+msgstr "ट्रैक्टर बुकिंग रिकॉर्ड और दस्तावेज़"
+
+#: templates/market/dealer_invoice_panels.html:11
+msgid "Open booking record"
+msgstr "बुकिंग रिकॉर्ड खोलें"
+
+#: templates/market/dealer_invoice_panels.html:13
+msgid "Private RC"
+msgstr "निजी आर सी"
+
+#: templates/market/dealer_invoice_panels.html:14
+msgid "Private insurance"
+msgstr "निजी बीमा"
+
+#: templates/market/dealer_invoice_panels.html:20
+msgid "Completed tractor bookings will appear here."
+msgstr "पूर्ण ट्रैक्टर बुकिंग यहां दिखाई देगी।"
+
+#: templates/market/dealer_invoice_panels.html:26
+msgid "Equipment order records"
+msgstr "उपकरण ऑर्डर रिकॉर्ड"
+
+#: templates/market/dealer_invoice_panels.html:32
+msgid "Open order record"
+msgstr "ऑर्डर रिकॉर्ड खोलें"
+
+#: templates/market/dealer_invoice_panels.html:36
+msgid "Accepted equipment orders will appear here."
+msgstr "स्वीकृत उपकरण ऑर्डर यहां दिखाई देंगे।"
+
+#: templates/market/dealer_listing_form.html:7
+msgid ""
+"New listings stay private until an Area Administrator approves them. "
+"Uploaded photos and videos must be your dealership's own media."
+msgstr ""
+"नई लिस्टिंग तब तक निजी रहती है जब तक कि क्षेत्र प्रशासक उन्हें मंजूरी नहीं दे देता अपलोड की "
+"गई तस्वीरें और वीडियो आपके डीलरशिप का अपना मीडिया होना चाहिए।"
+
+#: templates/market/dealer_listing_form.html:14
+msgid "Listing photos"
+msgstr "फ़ोटो सूचीबद्ध करना"
+
+#: templates/market/dealer_listing_form.html:14
+msgid ""
+"Up to eight images, each under 10 MB. Tractor listings may include a short "
+"video."
+msgstr ""
+"आठ छवियों तक, प्रत्येक 10 MB ट्रैक्टर लिस्टिंग के अंतर्गत एक लघु वीडियो शामिल हो सकता है।"
+
+#: templates/market/dealer_listing_form.html:15
+msgid "Upload listing media"
+msgstr "सूची मीडिया अपलोड करें"
+
+#: templates/market/dealer_listing_form.html:18
+msgid "Used tractor RC (private PDF)"
+msgstr "प्रयुक्त ट्रैक्टर आरसी (निजी पीडीएफ)"
+
+#: templates/market/dealer_listing_form.html:18
+msgid "Upload private RC"
+msgstr "प्राइवेट आरसी अपलोड करें"
+
+#: templates/market/dealer_listing_form.html:21
+msgid "Used tractor insurance (private PDF)"
+msgstr "प्रयुक्त ट्रैक्टर बीमा (निजी पीडीएफ)"
+
+#: templates/market/dealer_listing_form.html:21
+msgid "Upload private insurance document"
+msgstr "निजी बीमा दस्तावेज़ अपलोड करें"
+
+#: templates/market/dealer_listing_form.html:27
+msgid "Submit for approval"
+msgstr "अनुमोदन के लिए सबमिट करें"
+
+#: templates/market/dealer_stock_panels.html:4
+msgid "Manage tractor stock"
+msgstr "ट्रैक्टर स्टॉक प्रबंधित करें"
+
+#: templates/market/dealer_stock_panels.html:10
+msgid "Available stock"
+msgstr "उपलब्ध स्टॉक"
+
+#: templates/market/dealer_stock_panels.html:12
+#: templates/market/dealer_stock_panels.html:28
+msgid "Update stock"
+msgstr "स्टॉक अपडेट करें"
+
+#: templates/market/dealer_stock_panels.html:14
+msgid "Submit a tractor listing before managing stock."
+msgstr "स्टॉक प्रबंधित करने से पहले ट्रैक्टर सूची जमा करें।"
+
+#: templates/market/dealer_stock_panels.html:20
+msgid "Manage equipment stock"
+msgstr "उपकरण स्टॉक प्रबंधित करें"
+
+#: templates/market/dealer_stock_panels.html:26
+msgid "Available quantity"
+msgstr "उपलब्ध मात्रा"
+
+#: templates/market/dealer_stock_panels.html:30
+msgid "Submit an equipment listing before managing stock."
+msgstr "स्टॉक को प्रबंधित करने से पहले एक उपकरण सूची सबमिट करें।"
+
+#: templates/market/driver_board.html:3
+msgid "Find a driver"
+msgstr "ड्राइवर ढूंढो"
+
+#: templates/market/driver_board.html:5
+msgid "Verified transport professionals"
+msgstr "सत्यापित परिवहन पेशेवर"
+
+#: templates/market/driver_board.html:5
+msgid "Drivers near you"
+msgstr "आपके निकट ड्राइवर"
+
+#: templates/market/driver_board.html:5
+msgid ""
+"Browse approved drivers with valid licences. Licence details are checked "
+"again before each trip is accepted."
+msgstr ""
+"वैध लाइसेंस के साथ अनुमोदित ड्राइवरों को ब्राउज़ करें प्रत्येक यात्रा स्वीकार करने से पहले "
+"लाइसेंस विवरण दोबारा जांचे जाते हैं।"
+
+#: templates/market/driver_board.html:6
+msgid "Service district"
+msgstr "सेवा जिला"
+
+#: templates/market/driver_board.html:6
+msgid "Find drivers"
+msgstr "ड्राइवर खोजें"
+
+#: templates/market/driver_board.html:7
+msgid "Licence verified ·"
+msgstr "लाइसेंस सत्यापित ·"
+
+#: templates/market/driver_board.html:7
+msgid "years of experience"
+msgstr "वर्षों का अनुभव"
+
+#: templates/market/driver_board.html:7
+msgid "Licence expires"
+msgstr "लाइसेंस समाप्त हो रहा है"
+
+#: templates/market/driver_board.html:7
+msgid "Request a trip"
+msgstr "एक यात्रा का अनुरोध करें"
+
+#: templates/market/driver_board.html:7
+#: templates/market/equipment_board.html:23
+msgid "Sign in to request"
+msgstr "अनुरोध करने के लिए साइन इन करें"
+
+#: templates/market/driver_board.html:7
+msgid "No approved drivers are available for this district yet."
+msgstr "इस जिले के लिए अभी तक कोई अनुमोदित ड्राइवर उपलब्ध नहीं है।"
+
+#: templates/market/equipment_board.html:3
+msgid "Equipment and tools"
+msgstr "उपकरण एवं औज़ार"
+
+#: templates/market/equipment_board.html:5
+msgid "Approved equipment dealers"
+msgstr "अनुमोदित उपकरण डीलर"
+
+#: templates/market/equipment_board.html:5
+msgid "Farm equipment and tools"
+msgstr "कृषि उपकरण और औज़ार"
+
+#: templates/market/equipment_board.html:5
+msgid "Find equipment for sale or rent from approved local dealers."
+msgstr "अनुमोदित स्थानीय डीलरों से बिक्री या किराए के लिए उपकरण ढूंढें।"
+
+#: templates/market/equipment_board.html:8
+#: templates/market/equipment_board.html:9
+#: templates/market/tractor_board.html:13
+msgid "Any"
+msgstr "कोई भी"
+
+#: templates/market/equipment_board.html:9
+msgid "Sale or rent"
+msgstr "बिक्री या किराया"
+
+#: templates/market/equipment_board.html:12
+#: templates/market/tractor_board.html:17
+msgid "Minimum price"
+msgstr "न्यूनतम कीमत"
+
+#: templates/market/equipment_board.html:13
+#: templates/market/tractor_board.html:18
+msgid "Maximum price"
+msgstr "अधिकतम कीमत"
+
+#: templates/market/equipment_board.html:14
+msgid "Search equipment"
+msgstr "खोज उपकरण"
+
+#: templates/market/equipment_board.html:21
+msgid "rental period"
+msgstr "किराये की अवधि"
+
+#: templates/market/equipment_board.html:23
+msgid "Rental starts"
+msgstr "किराया शुरू"
+
+#: templates/market/equipment_board.html:23
+msgid "Rental ends"
+msgstr "किराया ख़त्म"
+
+#: templates/market/equipment_board.html:23
+msgid "Request rental"
+msgstr "किराये का अनुरोध करें"
+
+#: templates/market/equipment_board.html:23
+msgid "Request to buy"
+msgstr "खरीदने का अनुरोध करें"
+
+#: templates/market/equipment_board.html:26
+msgid "No approved equipment matches these filters."
+msgstr "कोई भी स्वीकृत उपकरण इन फ़िल्टर से मेल नहीं खाता।"
+
+#: templates/market/forgot_password.html:4
+#: templates/market/reset_password.html:4
+msgid "Account recovery"
+msgstr "खाता पुनर्प्राप्ति"
+
+#: templates/market/forgot_password.html:4 templates/market/login.html:5
+msgid "Forgot your password?"
+msgstr "अपना पासवर्ड भूल गए?।"
+
+#: templates/market/forgot_password.html:4
+msgid "We’ll send a secure one-time code to your registered email address."
+msgstr "हम आपके पंजीकृत ईमेल पते पर एक सुरक्षित वन-टाइम कोड भेजेंगे।"
+
+#: templates/market/forgot_password.html:4
+msgid "Send reset code"
+msgstr "रीसेट कोड भेजें"
+
+#: templates/market/forgot_password.html:4
+msgid "Back to sign in"
+msgstr "साइन इन करने के लिए वापस जाएँ"
+
+#: templates/market/form_page.html:6
+msgid "← Dashboard"
+msgstr "← डैशबोर्ड"
+
+#: templates/market/form_page.html:7
+msgid "InnovateFarmEasy360 workspace"
+msgstr "InnovateFarmEasy360 कार्यक्षेत्र"
+
+#: templates/market/form_page.html:22
+msgid "Upload a listing photo or short video"
+msgstr "एक सूची फ़ोटो या लघु वीडियो अपलोड करें"
+
+#: templates/market/form_page.html:24
+msgid ""
+"JPEG, PNG, WebP, MP4 or WebM, up to 10 MB. Uploads go directly to Cloudinary."
+msgstr "JPEG, PNG, WebP, MP4 या WebM, 10 MB तक अपलोड सीधे Cloudinary पर जाते हैं।"
+
+#: templates/market/form_page.html:25
+msgid "Upload selected media"
+msgstr "चयनित मीडिया अपलोड करें"
+
+#: templates/market/form_page.html:29
+msgid "Save"
+msgstr "बचाना"
+
+#: templates/market/home.html:3
+msgid "Farm together, grow together"
+msgstr "एक साथ खेती करें, एक साथ बढ़ें"
+
+#: templates/market/home.html:6
+msgid "A marketplace rooted in India"
+msgstr "भारत में निहित एक बाज़ार"
+
+#: templates/market/home.html:6
+msgid "Good things grow when we connect."
+msgstr "जब हम से जुड़ते हैं तो अच्छी चीजें बढ़ती हैं।"
+
+#: templates/market/home.html:6
+msgid ""
+"Find fair markets, trusted farm supplies, skilled workers, delivery partners "
+"and vehicles — all in one place."
+msgstr ""
+"उचित बाज़ार, विश्वसनीय कृषि आपूर्ति, कुशल श्रमिक, वितरण भागीदार और वाहन - सभी एक ही "
+"स्थान पर खोजें।"
+
+#: templates/market/home.html:6
+msgid "Explore marketplace"
+msgstr "बाज़ार का अन्वेषण करें"
+
+#: templates/market/home.html:6 templates/market/home.html:13
+msgid "Go to my dashboard"
+msgstr "मेरे डैशबोर्ड पर जाएँ"
+
+#: templates/market/home.html:6
+msgid "Join your community"
+msgstr "अपने समुदाय में शामिल हों"
+
+#: templates/market/home.html:6
+msgid "🌾 Farmer-first"
+msgstr "🌾 किसान-प्रथम"
+
+#: templates/market/home.html:6
+msgid "🤝 Local connections"
+msgstr "🤝स्थानीय कनेक्शन"
+
+#: templates/market/home.html:6
+msgid "🔒 Secure transactions"
+msgstr "🔒 सुरक्षित लेनदेन"
+
+#: templates/market/home.html:7
+msgid "Illustration of a green farm field"
+msgstr "एक हरे खेत का चित्रण"
+
+#: templates/market/home.html:7
+msgid "From field to future"
+msgstr "मैदान से भविष्य तक"
+
+#: templates/market/home.html:7
+msgid "together"
+msgstr "एक साथ"
+
+#: templates/market/home.html:9
+msgid "One connected ecosystem"
+msgstr "एक जुड़ा हुआ पारिस्थितिकी तंत्र"
+
+#: templates/market/home.html:9
+msgid "Every role has a place here"
+msgstr "यहां हर भूमिका का अपना स्थान है"
+
+#: templates/market/home.html:9
+msgid "Choose your role →"
+msgstr "अपनी भूमिका चुनें →"
+
+#: templates/market/home.html:10
+msgid "Farmers"
+msgstr "किसान"
+
+#: templates/market/home.html:10
+msgid "Sell harvests, source supplies and find help."
+msgstr "फ़सलें बेचें, आपूर्ति प्राप्त करें और सहायता प्राप्त करें।"
+
+#: templates/market/home.html:10
+msgid "Shopkeepers"
+msgstr "दुकानदार"
+
+#: templates/market/home.html:10
+msgid "Manage stock and reach local growers."
+msgstr "स्टॉक प्रबंधित करें और स्थानीय उत्पादकों तक पहुंचें।"
+
+#: templates/market/home.html:10
+msgid "Agri-medical shops"
+msgstr "कृषि-चिकित्सा दुकानें"
+
+#: templates/market/home.html:10
+msgid "Offer verified crop and animal care."
+msgstr "सत्यापित फसल और पशु देखभाल प्रदान करें।"
+
+#: templates/market/home.html:10
+msgid "Companies & mills"
+msgstr "कंपनियाँ और मिलें"
+
+#: templates/market/home.html:10
+msgid "Source produce and share bulk needs."
+msgstr "स्रोत उत्पादन और थोक जरूरतों को साझा करें।"
+
+#: templates/market/home.html:10
+msgid "Farm workers"
+msgstr "खेत मजदूर"
+
+#: templates/market/home.html:10
+msgid "Find work that matches your skills."
+msgstr "ऐसा काम ढूंढें जो आपके कौशल से मेल खाता हो।"
+
+#: templates/market/home.html:10
+msgid "Delivery partners"
+msgstr "वितरण भागीदार"
+
+#: templates/market/home.html:10
+msgid "Pick up local tasks and earn."
+msgstr "स्थानीय कार्य चुनें और कमाएं।"
+
+#: templates/market/home.html:10
+msgid "Vehicle owners"
+msgstr "वाहन मालिक"
+
+#: templates/market/home.html:10
+msgid "Put your vehicles to work."
+msgstr "अपने वाहनों को काम पर लगाएं।"
+
+#: templates/market/home.html:10
+msgid "Offer trips with verified driving licences."
+msgstr "सत्यापित ड्राइविंग लाइसेंस के साथ यात्रा की पेशकश करें।"
+
+#: templates/market/home.html:10
+msgid "Testing laboratories"
+msgstr "परीक्षण प्रयोगशालाएँ"
+
+#: templates/market/home.html:10
+msgid "List soil, water, seed and crop tests."
+msgstr "मिट्टी, पानी, बीज और फसल परीक्षणों की सूची बनाएं।"
+
+#: templates/market/home.html:10
+msgid "Tractor dealers"
+msgstr "ट्रैक्टर डीलर"
+
+#: templates/market/home.html:10
+msgid "List tractors and manage test drives, quotations and bookings."
+msgstr "ट्रैक्टरों की सूची बनाएं और टेस्ट ड्राइव, कोटेशन और बुकिंग प्रबंधित करें।"
+
+#: templates/market/home.html:10
+msgid "Equipment & tool dealers"
+msgstr "उपकरण एवं औज़ार विक्रेता"
+
+#: templates/market/home.html:10
+msgid "Sell or rent farm equipment and tools."
+msgstr "कृषि उपकरण और उपकरण बेचें या किराए पर लें।"
+
+#: templates/market/home.html:12
+msgid "Fresh from the community"
+msgstr "समुदाय से ताज़ा"
+
+#: templates/market/home.html:12
+msgid "Explore the marketplace"
+msgstr "बाज़ार का अन्वेषण करें"
+
+#: templates/market/home.html:12
+msgid "See all listings →"
+msgstr "सभी सूचियाँ देखें →"
+
+#: templates/market/home.html:12 templates/market/marketplace.html:29
+#: templates/market/vehicle_board.html:15
+msgid "Your browser does not support video."
+msgstr "आपका ब्राउज़र video का समर्थन नहीं करता है"
+
+#: templates/market/home.html:12
+msgid "New harvests and supplies are on their way."
+msgstr "नई फसल और आपूर्ति आने वाली है।"
+
+#: templates/market/home.html:12
+msgid "Be the first to list."
+msgstr "सूचीबद्ध करने वाले पहले व्यक्ति बनें।"
+
+#: templates/market/home.html:13
+msgid "Start in minutes"
+msgstr "मिनटों में शुरू करें"
+
+#: templates/market/home.html:13
+msgid "Your next great connection starts here."
+msgstr "आपका अगला बढ़िया कनेक्शन यहां शुरू होता है।"
+
+#: templates/market/home.html:13
+msgid "Continue where you left off in your role dashboard."
+msgstr "अपनी भूमिका डैशबोर्ड में वहीं से जारी रखें जहां आपने छोड़ा था।"
+
+#: templates/market/home.html:13
+msgid "Create a free account for your role and build a stronger local network."
+msgstr "अपनी भूमिका के लिए एक निःशुल्क खाता बनाएं और एक मजबूत स्थानीय नेटवर्क बनाएं।"
+
+#: templates/market/home.html:13
+msgid "Get started"
+msgstr "शुरू हो जाओ"
+
+#: templates/market/information.html:10
+msgid ""
+"Our platform brings together farmers, shopkeepers, licensed agri-medical "
+"retailers, processors, farm workers, delivery partners and vehicle owners. "
+"Members can discover local listings, coordinate orders and services, and "
+"keep their activity in one account."
+msgstr ""
+"हमारा मंच किसानों, दुकानदारों, लाइसेंस प्राप्त कृषि-चिकित्सा खुदरा विक्रेताओं, प्रोसेसर, खेत "
+"श्रमिकों, वितरण भागीदारों और वाहन मालिकों को एक साथ लाता है सदस्य स्थानीय लिस्टिंग की "
+"खोज कर सकते हैं, ऑर्डर और सेवाओं का समन्वय कर सकते हैं, और अपनी गतिविधि को एक खाते में रख "
+"सकते हैं।"
+
+#: templates/market/information.html:11
+msgid ""
+"InnovateFarmEasy360 is a connection and marketplace service. Users remain "
+"responsible for accurate listings, legal compliance, safe product handling "
+"and the terms they agree directly with other members."
+msgstr ""
+"InnovateFarmEasy360 एक कनेक्शन और मार्केटप्लेस सेवा है उपयोगकर्ता सटीक लिस्टिंग, कानूनी "
+"अनुपालन, सुरक्षित उत्पाद प्रबंधन और अन्य सदस्यों के साथ सीधे सहमत होने वाली शर्तों के लिए "
+"जिम्मेदार हैं।"
+
+#: templates/market/information.html:13
+msgid "Information we use"
+msgstr "वह जानकारी जिसका हम उपयोग करते हैं"
+
+#: templates/market/information.html:14
+msgid ""
+"We store account details, role and district information, marketplace "
+"activity, order records and security events so the service can operate, "
+"prevent abuse and support transactions. Passwords are stored as secure "
+"hashes. Email codes are hashed and expire after ten minutes."
+msgstr ""
+"हम खाता विवरण, भूमिका और जिले की जानकारी, बाज़ार गतिविधि, ऑर्डर रिकॉर्ड और सुरक्षा "
+"घटनाओं को संग्रहीत करते हैं ताकि सेवा संचालित हो सके, दुरुपयोग रोक सके और लेनदेन का समर्थन "
+"कर सके पासवर्ड सुरक्षित हैश के रूप में संग्रहीत किए जाते हैं ईमेल कोड हैश किए जाते हैं और दस "
+"मिनट के बाद समाप्त हो जाते हैं।"
+
+#: templates/market/information.html:15
+msgid "Sharing and retention"
+msgstr "साझा करना और बनाए रखना"
+
+#: templates/market/information.html:16
+msgid ""
+"We share contact details only with the other party after an order, job "
+"application or vehicle request is accepted. Transaction, payment and "
+"security records are retained as needed to operate the service and meet "
+"legal obligations. We do not sell personal information."
+msgstr ""
+"हम ऑर्डर, नौकरी आवेदन या वाहन अनुरोध स्वीकार होने के बाद ही दूसरे पक्ष के साथ संपर्क "
+"विवरण साझा करते हैं सेवा संचालित करने और कानूनी दायित्वों को पूरा करने के लिए "
+"आवश्यकतानुसार लेनदेन, भुगतान और सुरक्षा रिकॉर्ड बनाए रखे जाते हैं हम व्यक्तिगत जानकारी नहीं "
+"बेचते हैं।"
+
+#: templates/market/information.html:17
+msgid ""
+"Verification documents are stored as authenticated Cloudinary assets. Access "
+"is limited to the submitting account and authorized administrators through "
+"short-lived signed downloads. Payment credentials are handled by Razorpay "
+"and are not stored by InnovateFarmEasy360."
+msgstr ""
+"सत्यापन दस्तावेजों को प्रमाणित क्लाउडिनरी संपत्तियों के रूप में संग्रहीत किया जाता है पहुंच "
+"अल्पकालिक हस्ताक्षरित डाउनलोड के माध्यम से सबमिट करने वाले खाते और अधिकृत प्रशासकों तक "
+"सीमित है भुगतान क्रेडेंशियल्स रेजरपे द्वारा प्रबंधित किए जाते हैं और InnovateFarmEasy360 "
+"द्वारा संग्रहीत नहीं किए जाते हैं।"
+
+#: templates/market/information.html:18
+msgid "Contact us to request account assistance or ask about your information."
+msgstr ""
+"खाता सहायता का अनुरोध करने या अपनी जानकारी के बारे में पूछने के लिए हमसे संपर्क करें।"
+
+#: templates/market/information.html:20
+msgid "Member responsibilities"
+msgstr "सदस्य जिम्मेदारियाँ"
+
+#: templates/market/information.html:21
+msgid ""
+"Provide truthful account, licence and listing information. Do not list "
+"prohibited, counterfeit or unsafe products. Follow applicable Indian laws, "
+"including requirements for agricultural inputs, medicines, transport and "
+"employment. Protect your sign-in details and report suspected misuse."
+msgstr ""
+"सच्चा खाता, लाइसेंस और लिस्टिंग जानकारी प्रदान करें निषिद्ध, नकली या असुरक्षित उत्पादों "
+"को सूचीबद्ध न करें कृषि इनपुट, दवाओं, परिवहन और रोजगार की आवश्यकताओं सहित लागू भारतीय "
+"कानूनों का पालन करें अपने साइन-इन विवरण को सुरक्षित रखें और संदिग्ध दुरुपयोग की रिपोर्ट करें।"
+
+#: templates/market/information.html:22
+msgid "Transactions"
+msgstr "लेन-देन"
+
+#: templates/market/information.html:23
+msgid ""
+"Members are responsible for confirming quality, quantity, delivery "
+"arrangements, taxes and other agreed terms. InnovateFarmEasy360 records "
+"order and payment status but does not guarantee a user's claims or make "
+"automatic seller payouts."
+msgstr ""
+"सदस्य गुणवत्ता, मात्रा, वितरण व्यवस्था, करों और अन्य सहमत शर्तों की पुष्टि करने के लिए "
+"जिम्मेदार हैं InnovateFarmEasy360 ऑर्डर और भुगतान की स्थिति को रिकॉर्ड करता है लेकिन "
+"उपयोगकर्ता के दावों की गारंटी नहीं देता है या स्वचालित विक्रेता भुगतान नहीं करता है।"
+
+#: templates/market/information.html:24
+msgid ""
+"We may restrict accounts or listings to address suspected fraud, safety "
+"issues or legal obligations. These terms may be updated as the service "
+"changes."
+msgstr ""
+"हम संदिग्ध धोखाधड़ी, सुरक्षा मुद्दों या कानूनी दायित्वों को संबोधित करने के लिए खातों या "
+"लिस्टिंग को प्रतिबंधित कर सकते हैं इन शर्तों को सेवा में बदलाव के रूप में अपडेट किया जा सकता "
+"है।"
+
+#: templates/market/information.html:26
+msgid "Payment and order support"
+msgstr "भुगतान और ऑर्डर समर्थन"
+
+#: templates/market/information.html:27
+msgid ""
+"Cash-on-delivery orders are settled directly between the buyer and seller. "
+"Online payment records reflect the gateway status. InnovateFarmEasy360 does "
+"not make automatic payouts; seller balances are recorded for reconciliation."
+msgstr ""
+"कैश-ऑन-डिलीवरी ऑर्डर सीधे खरीदार और विक्रेता के बीच तय किए जाते हैं ऑनलाइन भुगतान "
+"रिकॉर्ड गेटवे स्थिति दर्शाते हैं InnovateFarmEasy360 स्वचालित भुगतान नहीं करता है; "
+"विक्रेता शेष के लिए रिकॉर्ड किया जाता है सुलह.."
+
+#: templates/market/information.html:28
+msgid ""
+"For a failed or duplicate online payment, contact us with your registered "
+"email and order reference. Refund requests are reviewed against the payment "
+"provider's records and the order's status. Approved refunds are returned "
+"through the original payment method where supported; processing times depend "
+"on the payment provider and bank."
+msgstr ""
+"विफल या डुप्लिकेट ऑनलाइन भुगतान के लिए, अपने पंजीकृत ईमेल और ऑर्डर संदर्भ के साथ हमसे संपर्क "
+"करें रिफंड अनुरोधों की समीक्षा भुगतान प्रदाता के रिकॉर्ड और ऑर्डर की स्थिति के आधार पर की "
+"जाती है स्वीकृत रिफंड मूल भुगतान विधि के माध्यम से लौटाए जाते हैं जहां समर्थित; प्रसंस्करण "
+"समय भुगतान प्रदाता पर निर्भर करता है और बैंक.."
+
+#: templates/market/information.html:29
+msgid ""
+"Contact support promptly if an order is cancelled, not delivered or "
+"materially different from its listing. Include relevant order details so we "
+"can assist."
+msgstr ""
+"यदि कोई ऑर्डर रद्द हो जाता है, डिलीवर नहीं होता है या उसकी लिस्टिंग से भिन्न होता है "
+"तो तुरंत सहायता से संपर्क करें प्रासंगिक ऑर्डर विवरण शामिल करें ताकि हम सहायता कर सकें।"
+
+#: templates/market/information.html:31
+msgid "Last updated: December 2026. For support, use our"
+msgstr "अंतिम अद्यतन: दिसंबर 2026 समर्थन के लिए, हमारा उपयोग करें"
+
+#: templates/market/information.html:31
+msgid "contact form"
+msgstr "संपर्क करें प्रपत्र"
+
+#: templates/market/invoice.html:4
+#, python-format
+msgid "Invoice for order #%(order_id)s"
+msgstr "ऑर्डर के लिए चालान #%(order_id)s"
+
+#: templates/market/invoice.html:8
+msgid "Order invoice #"
+msgstr "आदेश चालान #"
+
+#: templates/market/invoice.html:14
+msgid "Status:"
+msgstr "स्थिति:."
+
+#: templates/market/invoice.html:14
+msgid "· Issued"
+msgstr "· जारी किए गए"
+
+#: templates/market/invoice.html:16
+msgid "Product"
+msgstr "उत्पाद"
+
+#: templates/market/invoice.html:17
+msgid "Seller"
+msgstr "विक्रेता"
+
+#: templates/market/invoice.html:22
+msgid "Payment"
+msgstr "भुगतान"
+
+#: templates/market/invoice.html:25
+msgid "Seller contact:"
+msgstr "विक्रेता से संपर्क करें:।"
+
+#: templates/market/invoice.html:25
+msgid "· Buyer contact:"
+msgstr "· क्रेता संपर्क:।"
+
+#: templates/market/invoice.html:27
+msgid ""
+"Contact details become available to the buyer and seller after order "
+"acceptance."
+msgstr "ऑर्डर स्वीकृति के बाद खरीदार और विक्रेता के लिए संपर्क विवरण उपलब्ध हो जाते हैं।"
+
+#: templates/market/invoice.html:29
+msgid "Print invoice"
+msgstr "चालान प्रिंट करें"
+
+#: templates/market/job_board.html:4
+msgid "Local work, local opportunity"
+msgstr "स्थानीय कार्य, स्थानीय अवसर"
+
+#: templates/market/job_board.html:4
+msgid "Find seasonal and daily work opportunities shared by farmers."
+msgstr "किसानों द्वारा साझा किए गए मौसमी और दैनिक कार्य के अवसर खोजें।"
+
+#: templates/market/job_board.html:4
+msgid "＋ Post a job"
+msgstr "＋ नौकरी पोस्ट करें"
+
+#: templates/market/job_board.html:4
+msgid "Find jobs"
+msgstr "नौकरी ढूंढे"
+
+#: templates/market/job_board.html:4
+msgid "worker"
+msgstr "कार्यकर्ता"
+
+#: templates/market/job_board.html:4
+msgid "/ day"
+msgstr "/ दिन"
+
+#: templates/market/job_board.html:4
+msgid "Message to farmer (optional)"
+msgstr "किसान को संदेश (वैकल्पिक)"
+
+#: templates/market/job_board.html:4
+msgid "Apply for this job"
+msgstr "इस नौकरी के लिए आवेदन करें"
+
+#: templates/market/job_board.html:4
+msgid "Join as a worker"
+msgstr "एक कार्यकर्ता के रूप में जुड़ें"
+
+#: templates/market/job_board.html:4
+msgid "No open jobs found in this district."
+msgstr "इस जिले में कोई खुली नौकरी नहीं मिली.."
+
+#: templates/market/lab_board.html:3
+msgid "Agricultural testing laboratories"
+msgstr "कृषि परीक्षण प्रयोगशालाएँ"
+
+#: templates/market/lab_board.html:5
+msgid "Soil, water, seed and crop testing"
+msgstr "मिट्टी, पानी, बीज और फसल का परीक्षण"
+
+#: templates/market/lab_board.html:5
+msgid "Find a laboratory"
+msgstr "एक प्रयोगशाला खोजें"
+
+#: templates/market/lab_board.html:5
+msgid ""
+"Book tests from approved laboratories serving your district. Results are "
+"delivered as private reports."
+msgstr ""
+"आपके जिले में सेवा प्रदान करने वाली अनुमोदित प्रयोगशालाओं से बुक परीक्षण परिणाम निजी "
+"रिपोर्ट के रूप में वितरित किए जाते हैं।"
+
+#: templates/market/lab_board.html:6
+msgid "Service area"
+msgstr "सेवा क्षेत्र"
+
+#: templates/market/lab_board.html:6
+msgid "Find laboratories"
+msgstr "प्रयोगशालाएँ खोजें"
+
+#: templates/market/lab_board.html:7
+msgid "day"
+msgstr "दिन"
+
+#: templates/market/lab_board.html:7
+msgid "Book and pay"
+msgstr "बुक करें और भुगतान करें"
+
+#: templates/market/lab_board.html:7
+msgid "Sign in to book"
+msgstr "बुक करने के लिए साइन इन करें"
+
+#: templates/market/lab_board.html:7
+msgid "No approved laboratory tests are currently listed."
+msgstr "वर्तमान में कोई अनुमोदित प्रयोगशाला परीक्षण सूचीबद्ध नहीं है।"
+
+#: templates/market/lab_payment_checkout.html:3
+msgid "Laboratory payment"
+msgstr "प्रयोगशाला भुगतान"
+
+#: templates/market/lab_payment_checkout.html:5
+msgid "Secure Razorpay checkout"
+msgstr "सुरक्षित रेज़रपे चेकआउट"
+
+#: templates/market/lab_payment_checkout.html:5
+msgid "Amount:"
+msgstr "राशि:."
+
+#: templates/market/lab_payment_checkout.html:5
+msgid "Pay securely with Razorpay"
+msgstr "रेज़रपे के साथ सुरक्षित रूप से भुगतान करें"
+
+#: templates/market/login.html:5
+msgid "Welcome back"
+msgstr "वापसी पर स्वागत है"
+
+#: templates/market/login.html:5
+msgid "Sign in to InnovateFarmEasy360"
+msgstr "InnovateFarmEasy360 में साइन इन करें"
+
+#: templates/market/login.html:5
+msgid "Pick up where your community left off."
+msgstr "वहीं से शुरू करें जहां आपके समुदाय ने छोड़ा था।"
+
+#: templates/market/login.html:5
+msgid "New to InnovateFarmEasy360?"
+msgstr "InnovateFarmEasy360? पर नया।"
+
+#: templates/market/login.html:5
+msgid "Create an account"
+msgstr "खाता बनाएं"
+
+#: templates/market/marketplace.html:6
+msgid "Buy and sell locally"
+msgstr "स्थानीय स्तर पर खरीदें और बेचें"
+
+#: templates/market/marketplace.html:8
+msgid "Discover crops, farm supplies and services from your community."
+msgstr "अपने समुदाय से फसलों, कृषि आपूर्तियों और सेवाओं की खोज करें।"
+
+#: templates/market/marketplace.html:11
+msgid "＋ Create a listing"
+msgstr "＋ एक सूची बनाएं"
+
+#: templates/market/marketplace.html:14
+msgid "Join to list or order →"
+msgstr "सूची या ऑर्डर में शामिल हों →"
+
+#: templates/market/marketplace.html:18
+msgid "Search"
+msgstr "खोजना"
+
+#: templates/market/marketplace.html:18
+msgid "e.g. wheat, seeds"
+msgstr "e.g गेहूं, बीज"
+
+#: templates/market/marketplace.html:19
+msgid "All categories"
+msgstr "सभी श्रेणियां"
+
+#: templates/market/marketplace.html:20
+msgid "Any district"
+msgstr "कोई भी जिला"
+
+#: templates/market/marketplace.html:21
+msgid "Min ₹"
+msgstr "न्यूनतम ₹"
+
+#: templates/market/marketplace.html:22
+msgid "Max ₹"
+msgstr "अधिकतम ₹"
+
+#: templates/market/marketplace.html:23
+msgid "Apply filters"
+msgstr "फ़िल्टर लागू करें"
+
+#: templates/market/marketplace.html:48
+msgid "Order"
+msgstr "आदेश देना"
+
+#: templates/market/marketplace.html:53
+msgid "Sign in to order"
+msgstr "ऑर्डर करने के लिए साइन इन करें"
+
+#: templates/market/marketplace.html:58
+msgid "No listings match those filters yet"
+msgstr "अभी तक कोई सूची उन फ़िल्टर से मेल नहीं खाती"
+
+#: templates/market/marketplace.html:58
+msgid "Try a different district or category."
+msgstr "कोई भिन्न जिला या श्रेणी आज़माएँ।"
+
+#: templates/market/notifications.html:4
+msgid "Your activity"
+msgstr "आपकी गतिविधि"
+
+#: templates/market/notifications.html:4
+msgid "Updates about orders, applications, bookings and reviews."
+msgstr "ऑर्डर, एप्लिकेशन, बुकिंग और समीक्षाओं के बारे में अपडेट।"
+
+#: templates/market/notifications.html:4
+msgid "Mark all as read"
+msgstr "सभी को पढ़ा हुआ मार्क करें"
+
+#: templates/market/notifications.html:4
+msgid "You’re all caught up. New updates will appear here."
+msgstr "आप सभी को पता चल गया है नए अपडेट यहां दिखाई देंगे।"
+
+#: templates/market/payment_checkout.html:4
+msgid "Complete payment"
+msgstr "पूर्ण भुगतान"
+
+#: templates/market/payment_checkout.html:7
+msgid "Secure checkout"
+msgstr "सुरक्षित चेकआउट"
+
+#: templates/market/payment_checkout.html:8
+msgid "Pay for order #"
+msgstr "ऑर्डर के लिए भुगतान करें #"
+
+#: templates/market/payment_checkout.html:9
+msgid "Amount due:"
+msgstr "बकाया राशि:."
+
+#: templates/market/payment_checkout.html:10
+msgid ""
+"Your payment is processed securely by Razorpay. InnovateFarmEasy360 does not "
+"store your card or bank credentials."
+msgstr ""
+"आपका भुगतान रेज़रपे द्वारा सुरक्षित रूप से संसाधित किया जाता है InnovateFarmEasy360 आपके "
+"कार्ड या बैंक क्रेडेंशियल्स को संग्रहीत नहीं करता है।"
+
+#: templates/market/payment_checkout.html:20
+msgid "Continue to Razorpay"
+msgstr "रेज़रपे जारी रखें"
+
+#: templates/market/payment_checkout.html:22
+msgid "Review this order later"
+msgstr "इस आदेश की समीक्षा बाद में करें"
+
+#: templates/market/profile.html:3 templates/market/profile.html:7
+msgid "Your profile"
+msgstr "आपकी प्रोफ़ाइल"
+
+#: templates/market/profile.html:8
+msgid "Email:"
+msgstr "ईमेल:."
+
+#: templates/market/profile.html:8
+msgid "· Account verification:"
+msgstr "· खाता सत्यापन:."
+
+#: templates/market/profile.html:11
+msgid "Account approval:"
+msgstr "खाता अनुमोदन:."
+
+#: templates/market/profile.html:18
+msgid "Upload dealership logo (JPEG, PNG or WebP)"
+msgstr "डीलरशिप लोगो (जेपीईजी, पीएनजी या वेबपी) अपलोड करें"
+
+#: templates/market/profile.html:18
+msgid "Upload dealership logo"
+msgstr "डीलरशिप लोगो अपलोड करें"
+
+#: templates/market/profile.html:23 templates/market/register.html:6
+msgid "Profile photo (optional)"
+msgstr "प्रोफ़ाइल फ़ोटो (वैकल्पिक)"
+
+#: templates/market/profile.html:23 templates/market/register.html:6
+msgid "JPEG, PNG or WebP, up to 5 MB."
+msgstr "JPEG, PNG या WebP, 5 MB तक।"
+
+#: templates/market/profile.html:23 templates/market/register.html:6
+msgid "Upload profile photo"
+msgstr "प्रोफ़ाइल फ़ोटो अपलोड करें"
+
+#: templates/market/profile.html:24
+msgid "Save profile"
+msgstr "प्रोफ़ाइल बचा"
+
+#: templates/market/profile.html:29
+msgid "Payout details"
+msgstr "भुगतान विवरण"
+
+#: templates/market/profile.html:30
+msgid ""
+"Bank and UPI details are encrypted at rest and shown only as masks. Never "
+"enter Aadhaar details."
+msgstr ""
+"बैंक और UPI विवरण बाकी समय एन्क्रिप्टेड होते हैं और केवल मास्क के रूप में दिखाए जाते हैं कभी "
+"भी आधार विवरण दर्ज न करें।"
+
+#: templates/market/profile.html:32
+msgid "Saved:"
+msgstr "सहेजा गया:।"
+
+#: templates/market/profile.html:32
+msgid "Bank"
+msgstr "किनारा"
+
+#: templates/market/profile.html:32
+msgid "· UPI"
+msgstr "· यूपीआई"
+
+#: templates/market/profile.html:44
+msgid "Save encrypted payout details"
+msgstr "एन्क्रिप्टेड भुगतान विवरण सहेजें"
+
+#: templates/market/profile.html:49
+msgid "Verification documents"
+msgstr "सत्यापन दस्तावेज़"
+
+#: templates/market/profile.html:50
+msgid ""
+"Documents are uploaded to Cloudinary as authenticated private assets. Only "
+"you and administrators can access a short-lived download link."
+msgstr ""
+"दस्तावेज़ प्रमाणित निजी संपत्तियों के रूप में क्लाउडिनरी पर अपलोड किए जाते हैं केवल आप और "
+"व्यवस्थापक एक अल्पकालिक डाउनलोड लिंक तक पहुंच सकते हैं।"
+
+#: templates/market/profile.html:62
+msgid "Authorised tractor brand"
+msgstr "अधिकृत ट्रैक्टर ब्रांड"
+
+#: templates/market/profile.html:68
+msgid "Choose a licence or verification document"
+msgstr "कोई लाइसेंस या सत्यापन दस्तावेज़ चुनें"
+
+#: templates/market/profile.html:70
+msgid "PDF, JPEG, PNG or WebP, up to 10 MB."
+msgstr "पीडीएफ, जेपीईजी, पीएनजी या वेबपी, 10 MB तक।"
+
+#: templates/market/profile.html:72
+msgid "Upload private document"
+msgstr "निजी दस्तावेज़ अपलोड करें"
+
+#: templates/market/profile.html:74
+msgid "Submit document for review"
+msgstr "समीक्षा के लिए दस्तावेज़ सबमिट करें"
+
+#: templates/market/profile.html:82
+msgid "Submitted"
+msgstr "प्रस्तुत किया गया"
+
+#: templates/market/profile.html:87
+msgid "No documents have been submitted."
+msgstr "कोई दस्तावेज़ प्रस्तुत नहीं किया गया है.."
+
+#: templates/market/register.html:3 templates/market/register.html:5
+#, python-format
+msgid "Join as %(role)s"
+msgstr "%(role)s के रूप में शामिल हों"
+
+#: templates/market/register.html:5
+msgid "← Change role"
+msgstr "← भूमिका बदलें"
+
+#: templates/market/register.html:5
+msgid "Create your account"
+msgstr "अपना खाता बनाएं"
+
+#: templates/market/register.html:5
+msgid ""
+"After registering, we’ll email a one-time code to activate your account. "
+"Driver, laboratory and dealer profiles also require Area Administrator "
+"review. Dealers can upload authorisation documents from their profile after "
+"email verification."
+msgstr ""
+"पंजीकरण करने के बाद, हम आपके खाते को सक्रिय करने के लिए एक बार का कोड ईमेल करेंगे "
+"ड्राइवर, प्रयोगशाला और डीलर प्रोफाइल के लिए क्षेत्र प्रशासक की समीक्षा की भी आवश्यकता "
+"होती है डीलर ईमेल सत्यापन के बाद अपने प्रोफ़ाइल से प्राधिकरण दस्तावेज़ अपलोड कर सकते हैं।"
+
+#: templates/market/register.html:7
+msgid "Driving licence photo or scan"
+msgstr "ड्राइविंग लाइसेंस फोटो या स्कैन"
+
+#: templates/market/register.html:7
+msgid "Private upload, PDF/JPEG/PNG/WebP, up to 10 MB."
+msgstr "निजी अपलोड, PDF/JPEG/PNG/WebP, 10 MB तक।"
+
+#: templates/market/register.html:7
+msgid "Upload private licence"
+msgstr "निजी लाइसेंस अपलोड करें"
+
+#: templates/market/register.html:7
+msgid "Lab registration or accreditation document"
+msgstr "लैब पंजीकरण या मान्यता दस्तावेज़"
+
+#: templates/market/register.html:7
+msgid "Upload private accreditation document"
+msgstr "निजी मान्यता दस्तावेज़ अपलोड करें"
+
+#: templates/market/register.html:8
+msgid "Create account & verify email"
+msgstr "खाता बनाएं और ईमेल सत्यापित करें"
+
+#: templates/market/register.html:8
+msgid "Already registered?"
+msgstr "पहले से ही पंजीकृत?।"
+
+#: templates/market/register_roles.html:3
+msgid "Choose your role"
+msgstr "अपनी भूमिका चुनें"
+
+#: templates/market/register_roles.html:5
+msgid "Welcome to the community"
+msgstr "समुदाय में आपका स्वागत है"
+
+#: templates/market/register_roles.html:5
+msgid "How do you work with agriculture?"
+msgstr "आप कृषि के साथ कैसे काम करते हैं?।"
+
+#: templates/market/register_roles.html:5
+msgid "Choose a role to set up a profile tailored to the work you do."
+msgstr ""
+"आपके द्वारा किए जाने वाले कार्य के अनुरूप प्रोफ़ाइल स्थापित करने के लिए एक भूमिका चुनें।"
+
+#: templates/market/register_roles.html:5
+msgid "Register as"
+msgstr "के रूप में पंजीकरण करें"
+
+#: templates/market/register_roles.html:5
+msgid ""
+"Administrator access is managed securely and is never available through "
+"public registration."
+msgstr ""
+"व्यवस्थापक पहुंच सुरक्षित रूप से प्रबंधित की जाती है और सार्वजनिक पंजीकरण के माध्यम से कभी "
+"उपलब्ध नहीं होती है।"
+
+#: templates/market/reset_password.html:3
+#: templates/market/reset_password.html:4
+msgid "Choose a new password"
+msgstr "नया पासवर्ड चुनें"
+
+#: templates/market/reset_password.html:4
+msgid "Enter the code sent to"
+msgstr "भेजे गए कोड को दर्ज करें"
+
+#: templates/market/reset_password.html:4
+msgid "and create a password with at least 10 characters."
+msgstr "और कम से कम 10 अक्षर वाला पासवर्ड बनाएं।"
+
+#: templates/market/reset_password.html:4
+msgid "Six-digit code"
+msgstr "छह अंकों का कोड"
+
+#: templates/market/reset_password.html:4
+msgid "New password"
+msgstr "नया पासवर्ड"
+
+#: templates/market/reset_password.html:4
+msgid "Send a new reset code"
+msgstr "एक नया रीसेट कोड भेजें"
+
+#: templates/market/super_admin_dashboard.html:3
+msgid "Super Admin"
+msgstr "सुपर एडमिन"
+
+#: templates/market/super_admin_dashboard.html:5
+msgid "Super Admin controls"
+msgstr "सुपर एडमिन नियंत्रण"
+
+#: templates/market/super_admin_dashboard.html:5
+msgid "Administration and audit"
+msgstr "प्रशासन एवं लेखापरीक्षा"
+
+#: templates/market/super_admin_dashboard.html:5
+msgid "Users"
+msgstr "उपयोगकर्ता"
+
+#: templates/market/super_admin_dashboard.html:5
+msgid "Open complaints"
+msgstr "शिकायतें खोलें"
+
+#: templates/market/super_admin_dashboard.html:5
+msgid "Paid transactions"
+msgstr "भुगतान किया गया लेनदेन"
+
+#: templates/market/super_admin_dashboard.html:5
+msgid "Open full Django administration"
+msgstr "पूर्ण Django प्रशासन खोलें"
+
+#: templates/market/super_admin_dashboard.html:6
+msgid "Create a service area"
+msgstr "एक सेवा क्षेत्र बनाएँ"
+
+#: templates/market/super_admin_dashboard.html:6
+msgid "Add area"
+msgstr "क्षेत्र जोड़ें"
+
+#: templates/market/super_admin_dashboard.html:7
+msgid "Invite an Area Administrator"
+msgstr "एक क्षेत्र प्रशासक को आमंत्रित करें"
+
+#: templates/market/super_admin_dashboard.html:7
+msgid ""
+"Invitations expire after 48 hours. The invited person sets their own "
+"password."
+msgstr ""
+"निमंत्रण 48 घंटों के बाद समाप्त हो जाते हैं आमंत्रित व्यक्ति अपना पासवर्ड स्वयं सेट करता है।"
+
+#: templates/market/super_admin_dashboard.html:7
+msgid "Send invitation"
+msgstr "निमंत्रण भेजना"
+
+#: templates/market/super_admin_dashboard.html:8
+msgid "Manage Area Administrators"
+msgstr "क्षेत्र प्रशासकों को प्रबंधित करें"
+
+#: templates/market/super_admin_dashboard.html:8
+msgid "No areas assigned"
+msgstr "कोई क्षेत्र निर्दिष्ट नहीं"
+
+#: templates/market/super_admin_dashboard.html:8
+msgid "permissions:"
+msgstr "अनुमतियाँ:."
+
+#: templates/market/super_admin_dashboard.html:8
+msgid "No Area Administrators yet."
+msgstr "अभी तक कोई क्षेत्र प्रशासक नहीं।"
+
+#: templates/market/super_admin_dashboard.html:8
+msgid "Reassign areas / set active status and permissions"
+msgstr "क्षेत्रों को पुन: असाइन करें / सक्रिय स्थिति और अनुमतियाँ सेट करें"
+
+#: templates/market/super_admin_dashboard.html:9
+msgid "Complaints across all areas"
+msgstr "सभी क्षेत्रों में शिकायतें"
+
+#: templates/market/super_admin_dashboard.html:9
+msgid "Save complaint"
+msgstr "शिकायत सहेजें"
+
+#: templates/market/super_admin_dashboard.html:9
+msgid "No complaints."
+msgstr "कोई शिकायत नहीं.."
+
+#: templates/market/super_admin_dashboard.html:10
+msgid "Recent administrator audit log"
+msgstr "हालिया व्यवस्थापक ऑडिट लॉग"
+
+#: templates/market/super_admin_dashboard.html:10
+msgid "Administrator actions will be recorded here."
+msgstr "प्रशासक की कार्रवाइयां यहां रिकॉर्ड की जाएंगी.."
+
+#: templates/market/tractor_board.html:6
+msgid "Verified local dealerships"
+msgstr "सत्यापित स्थानीय डीलरशिप"
+
+#: templates/market/tractor_board.html:7
+msgid "Tractors for your farm"
+msgstr "आपके खेत के लिए ट्रैक्टर"
+
+#: templates/market/tractor_board.html:8
+msgid ""
+"Compare new and used tractors from approved dealers. Large purchases start "
+"with a quotation and booking deposit; no full online tractor payment is "
+"collected."
+msgstr ""
+"अनुमोदित डीलरों से नए और प्रयुक्त ट्रैक्टरों की तुलना करें बड़ी खरीदारी कोटेशन और बुकिंग जमा "
+"के साथ शुरू होती है; कोई पूर्ण ऑनलाइन ट्रैक्टर भुगतान एकत्र नहीं किया जाता है।"
+
+#: templates/market/tractor_board.html:11
+msgid "Brand or model"
+msgstr "ब्रांड या मॉडल"
+
+#: templates/market/tractor_board.html:14
+msgid "Minimum HP"
+msgstr "न्यूनतम एचपी"
+
+#: templates/market/tractor_board.html:15
+msgid "Maximum HP"
+msgstr "अधिकतम एचपी"
+
+#: templates/market/tractor_board.html:19
+msgid "Search tractors"
+msgstr "ट्रैक्टर खोजें"
+
+#: templates/market/tractor_board.html:22
+#: templates/market/tractor_board.html:45
+msgid "Compare selected tractors"
+msgstr "चुने हुए ट्रैक्टरों की तुलना करें"
+
+#: templates/market/tractor_board.html:22
+msgid "Horsepower"
+msgstr "अश्वशक्ति"
+
+#: templates/market/tractor_board.html:22
+msgid "HP"
+msgstr "एच पी"
+
+#: templates/market/tractor_board.html:22
+msgid "Warranty"
+msgstr "वारंटी"
+
+#: templates/market/tractor_board.html:22
+msgid "months"
+msgstr "महीने"
+
+#: templates/market/tractor_board.html:29
+msgid "Your browser does not support video playback."
+msgstr "आपका ब्राउज़र वीडियो प्लेबैक का समर्थन नहीं करता है"
+
+#: templates/market/tractor_board.html:33
+msgid "hours run"
+msgstr "घंटे चलते हैं"
+
+#: templates/market/tractor_board.html:38
+msgid "Request"
+msgstr "अनुरोध"
+
+#: templates/market/tractor_board.html:38
+msgid "Contact dealer"
+msgstr "डीलर से संपर्क करें"
+
+#: templates/market/tractor_board.html:39
+msgid "Sign in to contact dealer"
+msgstr "डीलर से संपर्क करने के लिए साइन इन करें"
+
+#: templates/market/tractor_board.html:40
+msgid "Compare"
+msgstr "तुलना करना"
+
+#: templates/market/tractor_board.html:43
+msgid "No approved tractors match these filters."
+msgstr "कोई भी स्वीकृत ट्रैक्टर इन फ़िल्टर से मेल नहीं खाता।"
+
+#: templates/market/vehicle_board.html:3
+msgid "Farm vehicles"
+msgstr "कृषि वाहन"
+
+#: templates/market/vehicle_board.html:5
+msgid "Move produce and equipment"
+msgstr "उत्पादन और उपकरण ले जाएँ"
+
+#: templates/market/vehicle_board.html:5
+msgid "Vehicles near you"
+msgstr "आपके निकट वाहन"
+
+#: templates/market/vehicle_board.html:5
+msgid "Browse vehicles approved for sale or rent by local owners."
+msgstr "स्थानीय मालिकों द्वारा बिक्री या किराए के लिए अनुमोदित वाहनों को ब्राउज़ करें।"
+
+#: templates/market/vehicle_board.html:5
+msgid "＋ Add a vehicle"
+msgstr "＋ वाहन जोड़ें"
+
+#: templates/market/vehicle_board.html:6
+msgid "Find vehicles"
+msgstr "वाहन खोजें"
+
+#: templates/market/vehicle_board.html:12
+msgid "· For"
+msgstr "· के लिए"
+
+#: templates/market/vehicle_board.html:16
+msgid "Capacity"
+msgstr "क्षमता"
+
+#: templates/market/vehicle_board.html:16
+msgid "kg"
+msgstr "किग्रा"
+
+#: templates/market/vehicle_board.html:16
+msgid "/km"
+msgstr "/ किमी"
+
+#: templates/market/vehicle_board.html:16
+msgid "· Asking price ₹"
+msgstr "· पूछी गई कीमत ₹"
+
+#: templates/market/vehicle_board.html:21
+msgid "Pickup district"
+msgstr "पिकअप जिला"
+
+#: templates/market/vehicle_board.html:23
+msgid "Estimated distance (km)"
+msgstr "अनुमानित दूरी (किमी)"
+
+#: templates/market/vehicle_board.html:24
+msgid "Estimated booking duration (hours)"
+msgstr "अनुमानित बुकिंग अवधि (घंटे)"
+
+#: templates/market/vehicle_board.html:25
+msgid "Request booking"
+msgstr "बुकिंग का अनुरोध करें"
+
+#: templates/market/vehicle_board.html:28
+msgid "Sign in to browse"
+msgstr "ब्राउज़ करने के लिए साइन इन करें"
+
+#: templates/market/vehicle_board.html:33
+msgid "No vehicles found in this district."
+msgstr "इस जिले में कोई वाहन नहीं मिला.."
+
+#: templates/market/verify_otp.html:4
+msgid "One more step"
+msgstr "एक और कदम"
+
+#: templates/market/verify_otp.html:4
+msgid "Check your inbox"
+msgstr "अपने इनबॉक्स की जाँच करें"
+
+#: templates/market/verify_otp.html:4
+msgid "Enter the six-digit"
+msgstr "छह अंक दर्ज करें"
+
+#: templates/market/verify_otp.html:4
+msgid "administrator sign-in code"
+msgstr "व्यवस्थापक साइन-इन कोड"
+
+#: templates/market/verify_otp.html:4
+msgid "code"
+msgstr "कोड"
+
+#: templates/market/verify_otp.html:4
+msgid "sent to"
+msgstr "को भेजा"
+
+#: templates/market/verify_otp.html:4
+msgid ". It expires in 10 minutes."
+msgstr "यह 10 मिनट में समाप्त हो जाता है.."
+
+#: templates/market/verify_otp.html:4
+msgid "Verification code"
+msgstr "सत्यापन कोड"
+
+#: templates/market/verify_otp.html:4
+msgid "Verify and activate account"
+msgstr "खाता सत्यापित करें और सक्रिय करें"
+
+#: templates/market/verify_otp.html:4
+msgid "Send a new code"
+msgstr "एक नया कोड भेजें"
+
+#~ msgid "Jobs"
+#~ msgstr "काम"

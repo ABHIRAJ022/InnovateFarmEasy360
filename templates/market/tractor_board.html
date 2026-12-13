@@ -1,0 +1,46 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Tractors" %}{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <span class="eyebrow">{% trans "Verified local dealerships" %}</span>
+  <h1>{% trans "Tractors for your farm" %}</h1>
+  <p>{% trans "Compare new and used tractors from approved dealers. Large purchases start with a quotation and booking deposit; no full online tractor payment is collected." %}</p>
+</section>
+<form method="get" class="filter-panel">
+  <div class="field"><label for="tractor-search">{% trans "Brand or model" %}</label><input id="tractor-search" name="q" value="{{ filters.q }}" maxlength="100"></div>
+  <div class="field"><label for="tractor-brand">{% trans "Brand" %}</label><input id="tractor-brand" name="brand" value="{{ filters.brand }}" maxlength="100"></div>
+  <div class="field"><label for="tractor-type">{% trans "Condition" %}</label><select id="tractor-type" name="type"><option value="">{% trans "Any" %}</option><option value="new" {% if filters.type == "new" %}selected{% endif %}>{% trans "New" %}</option><option value="used" {% if filters.type == "used" %}selected{% endif %}>{% trans "Used" %}</option></select></div>
+  <div class="field"><label for="min-hp">{% trans "Minimum HP" %}</label><input id="min-hp" type="number" min="1" name="min_hp" value="{{ filters.min_hp }}"></div>
+  <div class="field"><label for="max-hp">{% trans "Maximum HP" %}</label><input id="max-hp" type="number" min="1" name="max_hp" value="{{ filters.max_hp }}"></div>
+  <div class="field"><label for="tractor-district">{% trans "District" %}</label><input id="tractor-district" name="district" value="{{ filters.district }}" maxlength="80"></div>
+  <div class="field"><label for="tractor-min-price">{% trans "Minimum price" %}</label><input id="tractor-min-price" type="number" min="0" step="0.01" name="min_price" value="{{ filters.min_price }}"></div>
+  <div class="field"><label for="tractor-max-price">{% trans "Maximum price" %}</label><input id="tractor-max-price" type="number" min="0" step="0.01" name="max_price" value="{{ filters.max_price }}"></div>
+  <button class="button" type="submit">{% trans "Search tractors" %}</button>
+</form>
+{% if comparisons %}
+<section class="dashboard-section"><h2>{% trans "Compare selected tractors" %}</h2><div class="table-wrap"><table><thead><tr><th>{% trans "Dealer" %}</th>{% for tractor in comparisons %}<th>{{ tractor.brand }} {{ tractor.model_name }}</th>{% endfor %}</tr></thead><tbody><tr><th>{% trans "Condition" %}</th>{% for tractor in comparisons %}<td>{{ tractor.get_condition_display }}</td>{% endfor %}</tr><tr><th>{% trans "Horsepower" %}</th>{% for tractor in comparisons %}<td>{{ tractor.horsepower }} {% trans "HP" %}</td>{% endfor %}</tr><tr><th>{% trans "Year" %}</th>{% for tractor in comparisons %}<td>{{ tractor.year }}</td>{% endfor %}</tr><tr><th>{% trans "Price" %}</th>{% for tractor in comparisons %}<td>₹{{ tractor.price }}</td>{% endfor %}</tr><tr><th>{% trans "Warranty" %}</th>{% for tractor in comparisons %}<td>{{ tractor.warranty_months }} {% trans "months" %}</td>{% endfor %}</tr></tbody></table></div></section>
+{% endif %}
+<section class="listing-grid">
+  {% for tractor in listings %}
+    <article class="listing-card">
+      {% if tractor.photos %}<img class="listing-image" src="{{ tractor.photos.0 }}" alt="{{ tractor.brand }} {{ tractor.model_name }}">{% else %}<div class="listing-placeholder" aria-hidden="true">🚜</div>{% endif %}
+      <div class="listing-card-body">
+        {% if tractor.video_url %}<video class="listing-video" controls preload="metadata"><source src="{{ tractor.video_url }}">{% trans "Your browser does not support video playback." %}</video>{% endif %}
+        <div class="trust-row"><span class="pill">{{ tractor.get_condition_display }} · {{ tractor.year }}</span>{% if tractor.dealer.dealer_verified %}<span class="status status-good">{% trans "Verified dealer" %}</span>{% endif %}</div>
+        <h2>{{ tractor.brand }} {{ tractor.model_name }}</h2>
+        <p>{{ tractor.horsepower }} {% trans "HP ·" %} {{ tractor.district }} · {{ tractor.stock }} {% trans "available" %}</p>
+        {% if tractor.condition == "used" %}<p>{{ tractor.hours_run }} {% trans "hours run" %}</p>{% endif %}
+        <p class="price">₹{{ tractor.price }}</p>
+        {% if tractor.dealer.company_logo_url %}<img class="dealer-logo" src="{{ tractor.dealer.company_logo_url }}" alt="{% blocktrans with name=tractor.dealer.business_name %}{{ name }} logo{% endblocktrans %}">{% endif %}
+        <p class="fine-print">{{ tractor.dealer.business_name }} · <span class="brand-mark" aria-hidden="true">🌱</span> {% trans "InnovateFarmEasy360" %}</p>
+        {% if user.is_authenticated and user.role == "farmer" and user.account_status == "approved" %}
+          <form method="post" action="{% url 'tractor_enquiry_create' tractor.id %}" class="stack-form">{% csrf_token %}<label for="tractor-request-{{ tractor.id }}">{% trans "Request" %}</label><select id="tractor-request-{{ tractor.id }}" name="request_type"><option value="enquiry">{% trans "Enquiry" %}</option><option value="quotation">{% trans "Quotation" %}</option><option value="test_drive">{% trans "Test drive" %}</option></select><button class="button" type="submit">{% trans "Contact dealer" %}</button></form>
+        {% elif not user.is_authenticated %}<a class="button button-small" href="{% url 'login' %}">{% trans "Sign in to contact dealer" %}</a>{% endif %}
+        <label class="compare-control"><input type="checkbox" form="tractor-compare" name="compare" value="{{ tractor.id }}" {% if tractor.id|stringformat:"s" in comparison_ids %}checked{% endif %}> {% trans "Compare" %}</label>
+      </div>
+    </article>
+  {% empty %}<p class="empty-state">{% trans "No approved tractors match these filters." %}</p>{% endfor %}
+</section>
+<form id="tractor-compare" method="get"><input type="hidden" name="q" value="{{ filters.q }}"><input type="hidden" name="brand" value="{{ filters.brand }}"><button class="button button-outline" type="submit">{% trans "Compare selected tractors" %}</button></form>
+{% endblock %}
