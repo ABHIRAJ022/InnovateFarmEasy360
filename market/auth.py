@@ -12,7 +12,13 @@ class EmailBackend(ModelBackend):
         except get_user_model().DoesNotExist:
             get_user_model()().set_password(password)
             return None
-        return user if user.check_password(password) and user.is_active else None
+        return (
+            user
+            if user.check_password(password)
+            and user.is_active
+            and user.account_status == user.AccountStatus.APPROVED
+            else None
+        )
 
     def get_user(self, user_id):
         try:

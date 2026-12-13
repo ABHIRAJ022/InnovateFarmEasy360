@@ -14,6 +14,7 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.password_validation import validate_password
+from django.core.paginator import Paginator
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, OperationalError, connection, transaction
@@ -29,7 +30,10 @@ from django.views.i18n import set_language as django_set_language
 
 from .forms import (
     AdminInvitationForm,
+    AdminReviewForm,
     AdminReassignmentForm,
+    AreaAdminApplicationForm,
+    AreaAdminApplicationReviewForm,
     AreaScopeForm,
     BulkRequirementForm,
     ComplaintActionForm,
@@ -61,6 +65,7 @@ from .forms import (
 from .models import (
     AdminAuditLog,
     AdminInvitation,
+    AreaAdminApplication,
     AreaAdminAssignment,
     BulkOrder,
     BulkRequirement,
@@ -179,7 +184,11 @@ def client_ip(request):
 
 def signed_in_destination(user):
     if user.account_status != User.AccountStatus.APPROVED:
-        return redirect("profile")
+        return redirect("login")
+    if is_super_admin(user):
+        return redirect("super_admin_dashboard")
+    if user.role == User.Role.AREA_ADMIN:
+        return redirect("area_admin_dashboard")
     return redirect("dashboard")
 
 
@@ -205,6 +214,39 @@ def set_language_preference(request):
     if request.user.is_authenticated and language in dict(settings.LANGUAGES):
         UserModel.objects.filter(pk=request.user.pk).update(preferred_language=language)
     return response
+
+
+def _area_admin_assignments_for_user(user, capability="users"):
+    assignments = AreaAdminAssignment.objects.filter(
+        administrator__role=User.Role.AREA_ADMIN,
+        administrator__account_status=User.AccountStatus.APPROVED,
+        administrator__is_active=True,
+    ).select_related("administrator", "area")
+    matched = []
+    district = (user.district or "").strip().casefold()
+    pincode = (user.pincode or "").strip()
+    for assignment in assignments:
+        if capability not in assignment.permissions:
+            continue
+        area = assignment.area
+        if (
+            area.district and area.district.casefold() == district
+        ) or (area.pincode and area.pincode == pincode):
+            matched.append(assignment)
+    return matched
+
+
+def _area_admin_coverage_query(capability="users"):
+    assignments = AreaAdminAssignment.objects.filter(
+        administrator__role=User.Role.AREA_ADMIN,
+        administrator__account_status=User.AccountStatus.APPROVED,
+        administrator__is_active=True,
+    ).select_related("administrator", "area")
+    eligible = [
+        assignment for assignment in assignments
+        if capability in assignment.permissions
+    ]
+    return area_scope_query(eligible, "district", "pincode")
 
 
 def role_required(*roles):
@@ -251,6 +293,115 @@ def information_page(request, page):
     }
     title, body = pages[page]
     return render(request, "market/information.html", {"title": title, "body": body})
+
+
+def notify_account_approval_request(user):
+    assignments = _area_admin_assignments_for_user(user)
+    area_admins = UserModel.objects.filter(
+        pk__in=[assignment.administrator_id for assignment in assignments]
+    )
+    if area_admins.exists():
+        recipients = area_admins
+        url = "/area-admin/"
+    else:
+        recipients = UserModel.objects.filter(
+            role=User.Role.ADMIN,
+            is_superuser=True,
+            account_status=User.AccountStatus.APPROVED,
+            is_active=True,
+        )
+        url = "/super-admin/"
+    for recipient in recipients:
+        notify(recipient, lambda: _("A verified user account is waiting for approval."), url)
+    notify(user, lambda: _("Your verified account is waiting for approval."), "/login/")
+
+
+def notify_super_admins(message, url="/super-admin/"):
+    administrators = UserModel.objects.filter(
+        role=User.Role.ADMIN,
+        is_superuser=True,
+        account_status=User.AccountStatus.APPROVED,
+        is_active=True,
+    )
+    for administrator in administrators:
+        notify(administrator, message, url)
+
+
+def notify_professional_review(user):
+    if user.role in {User.Role.DRIVER, User.Role.LAB_OWNER}:
+        notify_super_admins(
+            lambda: _("A professional profile is waiting for Super Admin review.")
+        )
+
+
+def area_admin_apply(request):
+    if request.user.is_authenticated:
+        return signed_in_destination(request.user)
+    form = AreaAdminApplicationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"].strip().lower()
+        existing = UserModel.objects.filter(email__iexact=email).first()
+        if existing and (
+            existing.role != User.Role.AREA_ADMIN
+            or existing.account_status != User.AccountStatus.REJECTED
+        ):
+            form.add_error("email", _("An account already uses this email or an application is pending."))
+        else:
+            with transaction.atomic():
+                if existing:
+                    applicant = existing
+                    applicant.first_name = form.cleaned_data["first_name"]
+                    applicant.last_name = form.cleaned_data["last_name"]
+                    applicant.phone = form.cleaned_data["phone"]
+                    applicant.preferred_language = form.cleaned_data["preferred_language"]
+                    applicant.account_status = User.AccountStatus.PENDING
+                    applicant.status_reason = ""
+                    applicant.email_verified = False
+                    applicant.is_active = False
+                    applicant.set_password(form.cleaned_data["password"])
+                    applicant.save(
+                        update_fields=[
+                            "first_name",
+                            "last_name",
+                            "phone",
+                            "preferred_language",
+                            "account_status",
+                            "status_reason",
+                            "email_verified",
+                            "is_active",
+                            "password",
+                        ]
+                    )
+                else:
+                    applicant = UserModel(
+                        email=email,
+                        role=User.Role.AREA_ADMIN,
+                        first_name=form.cleaned_data["first_name"],
+                        last_name=form.cleaned_data["last_name"],
+                        phone=form.cleaned_data["phone"],
+                        preferred_language=form.cleaned_data["preferred_language"],
+                        account_status=User.AccountStatus.PENDING,
+                        email_verified=False,
+                        is_active=False,
+                        is_staff=False,
+                        is_superuser=False,
+                    )
+                    applicant.set_password(form.cleaned_data["password"])
+                    applicant.save()
+                application = AreaAdminApplication.objects.create(
+                    user=applicant,
+                    requested_areas=form.cleaned_data["requested_areas"],
+                )
+            request.session["pending_area_admin_application_id"] = application.pk
+            request.session.pop("pending_verify_email", None)
+            try:
+                issue_otp(email, OTPChallenge.Purpose.VERIFY, client_ip(request))
+            except ServiceError as error:
+                messages.error(request, str(error))
+                return redirect("verify_otp")
+            messages.success(request, _("Check your email to verify your Area Administrator application."))
+            return redirect("verify_otp")
+    return render(request, "market/area_admin_apply.html", {"form": form})
 
 
 @require_http_methods(["GET", "POST"])
@@ -424,7 +575,20 @@ def verify_otp_view(request):
     if request.user.is_authenticated:
         return signed_in_destination(request.user)
     admin_login_email = request.session.get("pending_admin_login_email")
-    email = admin_login_email or request.session.get("pending_verify_email")
+    application_id = request.session.get("pending_area_admin_application_id")
+    application = None
+    if application_id:
+        application = AreaAdminApplication.objects.filter(
+            pk=application_id,
+            status=AreaAdminApplication.Status.PENDING,
+        ).select_related("user").first()
+        if not application:
+            request.session.pop("pending_area_admin_application_id", None)
+    email = (
+        admin_login_email
+        or (application.user.email if application else None)
+        or request.session.get("pending_verify_email")
+    )
     purpose = (
         OTPChallenge.Purpose.ADMIN_LOGIN if admin_login_email else OTPChallenge.Purpose.VERIFY
     )
@@ -447,12 +611,47 @@ def verify_otp_view(request):
                 request.session["admin_otp_verified"] = True
                 login(request, user, backend="market.auth.EmailBackend")
                 return apply_preferred_language(redirect("dashboard"), user)
+            if application:
+                with transaction.atomic():
+                    application = AreaAdminApplication.objects.select_for_update().select_related("user").get(
+                        pk=application.pk,
+                        status=AreaAdminApplication.Status.PENDING,
+                    )
+                    application.email_verified = True
+                    application.save(update_fields=["email_verified"])
+                    user.email_verified = True
+                    user.is_active = False
+                    user.account_status = User.AccountStatus.PENDING
+                    user.save(update_fields=["email_verified", "is_active", "account_status"])
+                request.session.pop("pending_area_admin_application_id", None)
+                request.session["area_admin_application_status_id"] = application.pk
+                for administrator in UserModel.objects.filter(
+                    role=User.Role.ADMIN,
+                    is_superuser=True,
+                    is_active=True,
+                    account_status=User.AccountStatus.APPROVED,
+                ):
+                    notify(
+                        administrator,
+                        lambda: _("A verified Area Administrator application is waiting for review."),
+                        "/super-admin/",
+                    )
+                notify(
+                    user,
+                    lambda: _("Your Area Administrator application was verified and is awaiting review."),
+                    "/login/",
+                )
+                messages.success(request, _("Your application was verified and sent to the Super Admin."))
+                return redirect("area_admin_application_status")
             user.email_verified = True
-            user.is_active = True
-            user.save(update_fields=["email_verified", "is_active"])
+            user.is_active = False
+            user.account_status = User.AccountStatus.PENDING
+            user.save(update_fields=["email_verified", "is_active", "account_status"])
             del request.session["pending_verify_email"]
-            login(request, user, backend="market.auth.EmailBackend")
-            return apply_preferred_language(signed_in_destination(user), user)
+            request.session["account_review_user_id"] = user.pk
+            notify_account_approval_request(user)
+            messages.success(request, _("Your email is verified. Your account is waiting for approval."))
+            return redirect("account_status")
         else:
             status = otp_failure_status(email, purpose)
             if status == "expired":
@@ -471,7 +670,20 @@ def verify_otp_view(request):
 @require_POST
 def resend_otp(request):
     admin_login_email = request.session.get("pending_admin_login_email")
-    email = admin_login_email or request.session.get("pending_verify_email")
+    application_id = request.session.get("pending_area_admin_application_id")
+    application = (
+        AreaAdminApplication.objects.filter(
+            pk=application_id,
+            status=AreaAdminApplication.Status.PENDING,
+        ).select_related("user").first()
+        if application_id
+        else None
+    )
+    email = (
+        admin_login_email
+        or (application.user.email if application else None)
+        or request.session.get("pending_verify_email")
+    )
     if not email:
         return redirect("register_roles")
     try:
@@ -516,8 +728,85 @@ def login_view(request):
                         return redirect("verify_otp")
                 login(request, user)
                 return apply_preferred_language(signed_in_destination(user), user)
+            applicant = UserModel.objects.filter(email__iexact=email).first()
+            if (
+                applicant
+                and applicant.check_password(form.cleaned_data["password"])
+                and applicant.account_status != User.AccountStatus.APPROVED
+            ):
+                if not applicant.email_verified:
+                    request.session["pending_verify_email"] = applicant.email
+                    return redirect("verify_otp")
+                if applicant.role == User.Role.AREA_ADMIN:
+                    application = applicant.area_admin_applications.order_by("-created_at").first()
+                    request.session["area_admin_application_status_id"] = application.pk if application else None
+                    return redirect("area_admin_application_status")
+                request.session["account_review_user_id"] = applicant.pk
+                return redirect("account_status")
             messages.error(request, _("Email or password is incorrect, or the account is not verified."))
     return render(request, "market/login.html", {"form": form})
+
+
+def account_status(request):
+    applicant_id = request.session.get("account_review_user_id")
+    applicant = get_object_or_404(
+        UserModel.objects.exclude(account_status=User.AccountStatus.APPROVED),
+        pk=applicant_id,
+    )
+    form = ProfileForm(
+        request.POST if request.method == "POST" else None,
+        instance=applicant,
+    )
+    if request.method == "POST" and form.is_valid():
+        photo_url = form.cleaned_data["profile_photo_url"]
+        if photo_url and photo_url != applicant.profile_photo_url:
+            try:
+                validate_profile_photo_url(
+                    photo_url,
+                    f"innovatefarm/{applicant.pk}/profile-photo",
+                )
+            except (ServiceError, ValidationError) as error:
+                form.add_error("profile_photo_url", str(error))
+        if form.is_valid():
+            with transaction.atomic():
+                applicant = UserModel.objects.select_for_update().get(pk=applicant.pk)
+                form.instance = applicant
+                form.save()
+                if applicant.account_status == User.AccountStatus.REJECTED and "resubmit" in request.POST:
+                    applicant.account_status = User.AccountStatus.PENDING
+                    applicant.status_reason = ""
+                    applicant.is_active = False
+                    applicant.save(update_fields=["account_status", "status_reason", "is_active"])
+            if applicant.account_status == User.AccountStatus.PENDING and "resubmit" in request.POST:
+                notify_account_approval_request(applicant)
+                messages.success(request, _("Your updated details were resubmitted for approval."))
+            else:
+                messages.success(request, _("Your profile has been updated."))
+            return redirect("account_status")
+    documents = applicant.verification_documents.select_related("reviewer").all()
+    return render(
+        request,
+        "market/account_status.html",
+        {
+            "applicant": applicant,
+            "form": form,
+            "documents": documents,
+            "document_form": VerificationDocumentForm(user=applicant),
+        },
+    )
+
+
+def area_admin_application_status(request):
+    application_id = request.session.get("area_admin_application_status_id")
+    application = get_object_or_404(
+        AreaAdminApplication.objects.select_related("user"),
+        pk=application_id,
+    )
+    return render(
+        request,
+        "market/area_admin_application_status.html",
+        {"application": application},
+    )
 
 
 @require_POST
@@ -621,7 +910,9 @@ def register_roles(request):
 @login_required
 def dashboard(request):
     if request.user.account_status != User.AccountStatus.APPROVED:
-        return redirect("profile")
+        return redirect("login")
+    if is_super_admin(request.user):
+        return redirect("super_admin_dashboard")
     if request.user.role == User.Role.AREA_ADMIN:
         return redirect("area_admin_dashboard")
     return redirect("role_dashboard", role=ROLE_ROUTES.get(request.user.role, "farmer"))
@@ -630,7 +921,9 @@ def dashboard(request):
 @login_required
 def role_dashboard(request, role):
     if request.user.account_status != User.AccountStatus.APPROVED:
-        return redirect("profile")
+        return redirect("login")
+    if is_super_admin(request.user):
+        return redirect("super_admin_dashboard")
     if request.user.role == User.Role.AREA_ADMIN:
         return redirect("area_admin_dashboard")
     if (
@@ -875,6 +1168,9 @@ def lab_test_create(request):
         test = form.save(commit=False)
         test.lab = lab
         test.save()
+        notify_super_admins(
+            lambda: _("A laboratory test is waiting for Super Admin review.")
+        )
         messages.success(request, _("Laboratory test and price added."))
         return redirect("dashboard")
     return render(request, "market/form_page.html", {"form": form, "title": _("Add a laboratory test")})
@@ -1124,9 +1420,19 @@ def complaint_create(request):
 @login_required
 def area_admin_dashboard(request):
     scopes = area_admin_scopes(request.user)
-    users = UserModel.objects.filter(area_scope_query(scopes)).exclude(
+    search = request.GET.get("q", "").strip()
+    user_queryset = UserModel.objects.filter(area_scope_query(scopes)).exclude(
         role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN]
-    ).order_by("email")[:40] if area_admin_can(request.user, "users") else UserModel.objects.none()
+    ).order_by("email") if area_admin_can(request.user, "users") else UserModel.objects.none()
+    if search:
+        user_queryset = user_queryset.filter(
+            Q(email__icontains=search)
+            | Q(first_name__icontains=search)
+            | Q(last_name__icontains=search)
+            | Q(district__icontains=search)
+            | Q(pincode__icontains=search)
+        )
+    users = Paginator(user_queryset, 25).get_page(request.GET.get("page"))
     documents = VerificationDocument.objects.filter(
         area_scope_query(scopes, "user__district", "user__pincode")
     ).select_related("user")[:40] if area_admin_can(request.user, "documents") else VerificationDocument.objects.none()
@@ -1143,8 +1449,12 @@ def area_admin_dashboard(request):
         area_scope_query(scopes, "district", "owner__pincode")
     ).select_related("owner")[:40] if area_admin_can(request.user, "listings") else Vehicle.objects.none()
     complaints = Complaint.objects.filter(area_scope_query(scopes)).select_related("submitted_by")[:40] if area_admin_can(request.user, "complaints") else Complaint.objects.none()
-    drivers = DriverProfile.objects.filter(area_scope_query(scopes, "user__district", "user__pincode")).select_related("user") if area_admin_can(request.user, "professionals") else DriverProfile.objects.none()
-    labs = LabProfile.objects.filter(area_scope_query(scopes, "user__district", "user__pincode")).select_related("user") if area_admin_can(request.user, "professionals") else LabProfile.objects.none()
+    drivers = DriverProfile.objects.filter(
+        area_scope_query(scopes, "user__district", "user__pincode")
+    ).select_related("user").order_by("user__email") if area_admin_can(request.user, "professionals") else DriverProfile.objects.none()
+    labs = LabProfile.objects.filter(
+        area_scope_query(scopes, "user__district", "user__pincode")
+    ).select_related("user").order_by("user__email") if area_admin_can(request.user, "professionals") else LabProfile.objects.none()
     orders = Order.objects.filter(
         area_scope_query(scopes, "listing__district", "buyer__pincode")
         | area_scope_query(scopes, "listing__district", "seller__pincode")
@@ -1155,6 +1465,10 @@ def area_admin_dashboard(request):
         {
             "areas": scopes,
             "users": users,
+            "search": search,
+            "pending_user_count": user_queryset.filter(
+                account_status=User.AccountStatus.PENDING,
+            ).count(),
             "documents": documents,
             "listings": listings,
             "tractor_dealer_listings": tractor_dealer_listings,
@@ -1177,52 +1491,93 @@ def area_admin_dashboard(request):
 
 
 @role_required(User.Role.AREA_ADMIN)
-@require_POST
 def area_admin_user_action(request, user_id):
     if not area_admin_can(request.user, "users"):
         raise PermissionDenied
     scopes = area_admin_scopes(request.user)
     target = get_object_or_404(UserModel.objects.filter(area_scope_query(scopes)), pk=user_id)
-    if target.is_staff or target.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
+    if target.pk == request.user.pk or target.is_staff or target.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
         raise PermissionDenied
-    action = request.POST.get("action")
-    reason = request.POST.get("reason", "").strip()[:500]
-    if action == "verify":
-        target.email_verified = True
-        target.save(update_fields=["email_verified"])
-    elif action == "approve":
-        if not target.email_verified:
-            messages.error(request, _("Verify the user's email before approving the account."))
-            return redirect("area_admin_dashboard")
-        target.account_status = User.AccountStatus.APPROVED
-        target.status_reason = ""
-        target.is_active = True
-        target.save(update_fields=["account_status", "status_reason", "is_active"])
-    elif action in {"reject", "suspend"}:
-        if not reason:
-            messages.error(request, _("A reason is required to reject or suspend an account."))
-            return redirect("area_admin_dashboard")
-        target.account_status = (
-            User.AccountStatus.REJECTED if action == "reject" else User.AccountStatus.SUSPENDED
+    if request.method == "GET":
+        return render(
+            request,
+            "market/area_admin_user_detail.html",
+            {
+                "target": target,
+                "documents": target.verification_documents.order_by("-submitted_at"),
+                "form": AdminReviewForm(initial={"expected_status": target.account_status}),
+            },
         )
-        target.status_reason = reason
-        target.is_active = False
-        target.save(update_fields=["account_status", "status_reason", "is_active"])
-    elif action == "activate":
-        target.is_active = True
-        target.account_status = User.AccountStatus.APPROVED
-        target.status_reason = ""
-        target.save(update_fields=["is_active", "account_status", "status_reason"])
-    else:
+    if request.method != "POST":
+        return HttpResponseBadRequest()
+    form = AdminReviewForm(request.POST, initial={"expected_status": target.account_status})
+    if not form.is_valid():
+        return render(
+            request,
+            "market/area_admin_user_detail.html",
+            {
+                "target": target,
+                "documents": target.verification_documents.order_by("-submitted_at"),
+                "form": form,
+            },
+        )
+    action = form.cleaned_data["action"]
+    reason = form.cleaned_data.get("reason", "").strip()
+    if action not in {"approve", "reject", "suspend", "restore"}:
         raise PermissionDenied
-    record_admin_action(request.user, f"user_{action}", target, f"Area admin {action}d user {target.email}", request)
-    notify(target, lambda: "Your account status was updated by the area administrator.")
+    with transaction.atomic():
+        locked = UserModel.objects.select_for_update().get(pk=target.pk)
+        previous_status = locked.account_status
+        if form.cleaned_data["expected_status"] != previous_status:
+            raise PermissionDenied(_("This account has already received a decision. Reload and review its current status."))
+        if action in {"approve", "reject"} and previous_status != User.AccountStatus.PENDING:
+            raise PermissionDenied(_("Only a pending account can be approved or rejected."))
+        if action in {"approve", "restore"} and not locked.email_verified:
+            raise PermissionDenied(_("Only an email-verified pending account can be approved."))
+        if action == "restore" and previous_status != User.AccountStatus.SUSPENDED:
+            raise PermissionDenied
+        if action == "suspend" and previous_status not in {
+            User.AccountStatus.PENDING,
+            User.AccountStatus.APPROVED,
+        }:
+            raise PermissionDenied
+        status = {
+            "approve": User.AccountStatus.APPROVED,
+            "restore": User.AccountStatus.APPROVED,
+            "reject": User.AccountStatus.REJECTED,
+            "suspend": User.AccountStatus.SUSPENDED,
+        }[action]
+        changed = UserModel.objects.filter(
+            pk=locked.pk,
+            account_status=previous_status,
+        ).update(
+            account_status=status,
+            status_reason="" if status == User.AccountStatus.APPROVED else reason,
+            is_active=status == User.AccountStatus.APPROVED,
+        )
+        if changed != 1:
+            raise PermissionDenied
+        locked.refresh_from_db()
+        locked.save(update_fields=["account_status", "status_reason", "is_active"])
+        record_admin_action(
+            request.user, f"user_{action}", locked,
+            f"Area Administrator {action}d user {locked.email}", request,
+            {"reason": reason},
+        )
+    notify(
+        locked,
+        lambda: _("Your account status was updated by the area administrator."),
+        "/login/",
+    )
+    if locked.account_status == User.AccountStatus.APPROVED:
+        notify_professional_review(locked)
     return redirect("area_admin_dashboard")
 
 
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_document_action(request, document_id):
+    raise PermissionDenied
     if not area_admin_can(request.user, "documents"):
         raise PermissionDenied
     scopes = area_admin_scopes(request.user)
@@ -1259,6 +1614,7 @@ def area_admin_document_action(request, document_id):
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_listing_action(request, listing_id):
+    raise PermissionDenied
     listing = get_object_or_404(
         Listing.objects.filter(area_scope_query(area_admin_scopes(request.user))),
         pk=listing_id,
@@ -1290,6 +1646,7 @@ def area_admin_listing_action(request, listing_id):
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_dealer_listing_action(request, kind, listing_id):
+    raise PermissionDenied
     if not area_admin_can(request.user, "listings"):
         raise PermissionDenied
     scopes = area_admin_scopes(request.user)
@@ -1339,6 +1696,7 @@ def area_admin_dealer_listing_action(request, kind, listing_id):
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_vehicle_action(request, vehicle_id):
+    raise PermissionDenied
     if not area_admin_can(request.user, "listings"):
         raise PermissionDenied
     scopes = area_admin_scopes(request.user)
@@ -1381,6 +1739,7 @@ def area_admin_vehicle_action(request, vehicle_id):
 @role_required(User.Role.AREA_ADMIN)
 @require_POST
 def area_admin_professional_action(request, user_id):
+    raise PermissionDenied
     if not area_admin_can(request.user, "professionals"):
         raise PermissionDenied
     scopes = area_admin_scopes(request.user)
@@ -1492,6 +1851,80 @@ def super_admin_complaint_action(request, complaint_id):
 @login_required
 def super_admin_dashboard(request):
     require_super_admin(request.user)
+    search = request.GET.get("q", "").strip()
+    pending_users = UserModel.objects.filter(
+        account_status__in=[
+            User.AccountStatus.PENDING,
+            User.AccountStatus.REJECTED,
+            User.AccountStatus.SUSPENDED,
+        ]
+    ).exclude(role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN]).exclude(
+        _area_admin_coverage_query("users")
+    )
+    if search:
+        pending_users = pending_users.filter(
+            Q(email__icontains=search)
+            | Q(first_name__icontains=search)
+            | Q(last_name__icontains=search)
+            | Q(district__icontains=search)
+            | Q(pincode__icontains=search)
+        )
+    pending_users = Paginator(pending_users.order_by("email"), 25).get_page(
+        request.GET.get("user_page")
+    )
+    applications = AreaAdminApplication.objects.filter(
+        status=AreaAdminApplication.Status.PENDING,
+        email_verified=True,
+    ).select_related("user")
+    if search:
+        applications = applications.filter(
+            Q(user__email__icontains=search)
+            | Q(user__first_name__icontains=search)
+            | Q(user__last_name__icontains=search)
+        )
+    documents = VerificationDocument.objects.filter(
+        status=VerificationDocument.Status.PENDING
+    ).select_related("user")
+    listings = Listing.objects.filter(status=Listing.Status.PENDING).select_related("seller")
+    vehicles = Vehicle.objects.filter(status=Vehicle.Status.PENDING).select_related("owner")
+    tractors = TractorListing.objects.filter(status=Listing.Status.PENDING).select_related("dealer")
+    equipment = EquipmentListing.objects.filter(status=Listing.Status.PENDING).select_related("dealer")
+    lab_tests = LabTest.objects.filter(status=Listing.Status.PENDING).select_related("lab__user")
+    driver_profiles = DriverProfile.objects.filter(
+        approved=False,
+        user__account_status=User.AccountStatus.APPROVED,
+    ).select_related("user").order_by("user__email")
+    lab_profiles = LabProfile.objects.filter(
+        approved=False,
+        user__account_status=User.AccountStatus.APPROVED,
+    ).select_related("user").order_by("user__email")
+    if search:
+        documents = documents.filter(
+            Q(user__email__icontains=search) | Q(brand_name__icontains=search)
+        )
+        listings = listings.filter(Q(title__icontains=search) | Q(seller__email__icontains=search))
+        vehicles = vehicles.filter(
+            Q(vehicle_type__icontains=search)
+            | Q(registration_number__icontains=search)
+            | Q(owner__email__icontains=search)
+        )
+        tractors = tractors.filter(
+            Q(brand__icontains=search) | Q(model_name__icontains=search) | Q(dealer__email__icontains=search)
+        )
+        equipment = equipment.filter(
+            Q(brand__icontains=search) | Q(model_name__icontains=search) | Q(dealer__email__icontains=search)
+        )
+        lab_tests = lab_tests.filter(Q(name__icontains=search) | Q(lab__lab_name__icontains=search))
+        driver_profiles = driver_profiles.filter(
+            Q(user__email__icontains=search)
+            | Q(licence_number__icontains=search)
+            | Q(user__district__icontains=search)
+        )
+        lab_profiles = lab_profiles.filter(
+            Q(user__email__icontains=search)
+            | Q(lab_name__icontains=search)
+            | Q(registration_number__icontains=search)
+        )
     admins = list(
         UserModel.objects.filter(role=User.Role.AREA_ADMIN)
         .prefetch_related("area_assignments__area")
@@ -1513,18 +1946,467 @@ def super_admin_dashboard(request):
             "area_form": AreaScopeForm(),
             "reassignment_form": AdminReassignmentForm(),
             "admins": admins,
+            "search": search,
+            "pending_users": pending_users,
+            "area_admin_applications": Paginator(applications.order_by("-created_at"), 25).get_page(
+                request.GET.get("application_page")
+            ),
+            "pending_documents": Paginator(documents.order_by("-submitted_at"), 25).get_page(
+                request.GET.get("document_page")
+            ),
+            "pending_listings": Paginator(listings.order_by("-created_at"), 25).get_page(
+                request.GET.get("listing_page")
+            ),
+            "pending_vehicles": Paginator(vehicles.order_by("-pk"), 25).get_page(
+                request.GET.get("vehicle_page")
+            ),
+            "pending_tractors": Paginator(tractors.order_by("-created_at"), 25).get_page(
+                request.GET.get("tractor_page")
+            ),
+            "pending_equipment": Paginator(equipment.order_by("-created_at"), 25).get_page(
+                request.GET.get("equipment_page")
+            ),
+            "pending_lab_tests": Paginator(lab_tests.order_by("-created_at"), 25).get_page(
+                request.GET.get("lab_page")
+            ),
+            "pending_driver_profiles": Paginator(driver_profiles, 25).get_page(
+                request.GET.get("driver_page")
+            ),
+            "pending_lab_profiles": Paginator(lab_profiles, 25).get_page(
+                request.GET.get("lab_profile_page")
+            ),
             "areas": ServiceArea.objects.order_by("district", "pincode"),
             "complaints": Complaint.objects.select_related("submitted_by")[:20],
             "audit_logs": AdminAuditLog.objects.select_related("actor")[:50],
             "complaint_status_choices": Complaint.Status.choices,
             "stats": {
                 "users": UserModel.objects.count(),
+                "pending_users": UserModel.objects.filter(
+                    account_status__in=[
+                        User.AccountStatus.PENDING,
+                        User.AccountStatus.REJECTED,
+                        User.AccountStatus.SUSPENDED,
+                    ]
+                ).exclude(role__in=[User.Role.ADMIN, User.Role.AREA_ADMIN]).count(),
+                "area_admin_applications": AreaAdminApplication.objects.filter(
+                    status=AreaAdminApplication.Status.PENDING,
+                    email_verified=True,
+                ).count(),
+                "pending_assets": (
+                    VerificationDocument.objects.filter(status=VerificationDocument.Status.PENDING).count()
+                    + Listing.objects.filter(status=Listing.Status.PENDING).count()
+                    + Vehicle.objects.filter(status=Vehicle.Status.PENDING).count()
+                    + TractorListing.objects.filter(status=Listing.Status.PENDING).count()
+                    + EquipmentListing.objects.filter(status=Listing.Status.PENDING).count()
+                    + LabTest.objects.filter(status=Listing.Status.PENDING).count()
+                    + DriverProfile.objects.filter(
+                        approved=False,
+                        user__account_status=User.AccountStatus.APPROVED,
+                    ).count()
+                    + LabProfile.objects.filter(
+                        approved=False,
+                        user__account_status=User.AccountStatus.APPROVED,
+                    ).count()
+                ),
                 "complaints": Complaint.objects.count(),
                 "open_complaints": Complaint.objects.exclude(status=Complaint.Status.RESOLVED).count(),
                 "payments": Payment.objects.filter(status=Payment.Status.PAID).count()
                 + LabPayment.objects.filter(status=Payment.Status.PAID).count(),
             },
         },
+    )
+
+
+@login_required
+def super_admin_review(request, kind, object_id):
+    require_super_admin(request.user)
+    if kind == "area-admin-application":
+        item = get_object_or_404(
+            AreaAdminApplication.objects.select_related("user"),
+            pk=object_id,
+            status=AreaAdminApplication.Status.PENDING,
+            email_verified=True,
+        )
+        item_user = item.user
+    else:
+        review_models = {
+            "user": (UserModel, {"account_status__in": [User.AccountStatus.PENDING, User.AccountStatus.REJECTED, User.AccountStatus.SUSPENDED]}),
+            "document": (VerificationDocument, {"status": VerificationDocument.Status.PENDING}),
+            "listing": (Listing, {"status": Listing.Status.PENDING}),
+            "vehicle": (Vehicle, {"status": Vehicle.Status.PENDING}),
+            "tractor": (TractorListing, {"status": Listing.Status.PENDING}),
+            "equipment": (EquipmentListing, {"status": Listing.Status.PENDING}),
+            "lab-test": (LabTest, {"status": Listing.Status.PENDING}),
+            "driver-profile": (DriverProfile, {"approved": False}),
+            "lab-profile": (LabProfile, {"approved": False}),
+        }
+        if kind not in review_models:
+            raise Http404
+        model, filters = review_models[kind]
+        item = get_object_or_404(model, pk=object_id, **filters)
+        item_user = (
+            item.user if kind in {"document", "driver-profile", "lab-profile"}
+            else item.seller if kind == "listing"
+            else item.owner if kind == "vehicle"
+            else item.dealer if kind in {"tractor", "equipment"}
+            else item.lab.user if kind == "lab-test"
+            else item
+        )
+
+    if kind == "area-admin-application":
+        form = AreaAdminApplicationReviewForm(
+            request.POST or None,
+            initial={"areas": [], "permissions": [choice[0] for choice in AdminInvitationForm.permission_choices]},
+        )
+        requested_areas = item.requested_areas if isinstance(item.requested_areas, list) else []
+        details = [
+            (_("Applicant"), item_user.get_full_name() or item_user.email),
+            (_("Email"), item_user.email),
+            (_("Phone"), item_user.phone),
+            (_("Requested areas"), ", ".join(
+                f"{entry.get('district', '')} {entry.get('pincode', '')}".strip()
+                for entry in requested_areas if isinstance(entry, dict)
+            )),
+            (_("Email verified"), item.email_verified),
+        ]
+    else:
+        form = AdminReviewForm(
+            request.POST or None,
+            initial={"expected_status": item.account_status} if kind == "user" else None,
+        )
+        details = []
+        if kind == "user":
+            details = [
+                (_("Name"), item.get_full_name()),
+                (_("Email"), item.email),
+                (_("Role"), item.get_role_display()),
+                (_("Phone"), item.phone),
+                (_("Address"), item.address),
+                (_("Village"), item.village),
+                (_("District / PIN code"), f"{item.district} {item.pincode}".strip()),
+                (_("Account status"), item.get_account_status_display()),
+                (_("Reason"), item.status_reason),
+            ]
+        elif kind == "document":
+            details = [
+                (_("Document owner"), item.user.email),
+                (_("Document type"), item.get_kind_display()),
+                (_("Brand"), item.brand_name),
+                (_("Submitted"), item.submitted_at),
+            ]
+        elif kind in {"listing", "tractor", "equipment"}:
+            details = [
+                (_("Owner"), item_user.email),
+                (_("District"), item.district),
+                (_("Status"), item.get_status_display()),
+            ]
+            for field_name in ("title", "brand", "model_name", "category", "description", "specifications",
+                               "condition", "horsepower", "year", "price", "warranty_months",
+                               "hours_run", "compatible_tractor_hp", "listing_type", "stock"):
+                if hasattr(item, field_name):
+                    details.append((_(field_name.replace("_", " ").title()), getattr(item, field_name)))
+        elif kind == "vehicle":
+            details = [
+                (_("Owner"), item.owner.email),
+                (_("Vehicle"), f"{item.vehicle_type} · {item.registration_number}"),
+                (_("District"), item.district),
+                (_("Insurance expiry"), item.insurance_expiry),
+                (_("PUC expiry"), item.puc_expiry),
+                (_("Documents valid"), item.documents_valid),
+            ]
+        elif kind in {"driver-profile", "lab-profile"}:
+            details = [
+                (_("Account"), item_user.email),
+                (_("District / PIN code"), f"{item_user.district} {item_user.pincode}".strip()),
+            ]
+            field_names = (
+                ("licence_number", "licence_type", "licence_expiry", "experience_years", "service_districts")
+                if kind == "driver-profile"
+                else ("lab_name", "registration_number", "address", "service_areas")
+            )
+            for field_name in field_names:
+                details.append((_(field_name.replace("_", " ").title()), getattr(item, field_name)))
+        elif kind == "lab-test":
+            details = [
+                (_("Laboratory"), item.lab.lab_name),
+                (_("Owner"), item.lab.user.email),
+                (_("Test"), item.name),
+                (_("Category"), item.get_category_display()),
+                (_("Description"), item.description),
+                (_("Price"), item.price),
+                (_("Turnaround days"), item.turnaround_days),
+            ]
+        photos = getattr(item, "photos", [])
+        if not isinstance(photos, list):
+            photos = []
+    if request.method == "POST" and form.is_valid():
+        action = form.cleaned_data["action"]
+        reason = form.cleaned_data.get("reason", "").strip()
+        try:
+            with transaction.atomic():
+                if kind == "area-admin-application":
+                    application = AreaAdminApplication.objects.select_for_update().get(pk=item.pk)
+                    applicant = UserModel.objects.select_for_update().get(pk=application.user_id)
+                    if (
+                        application.status != AreaAdminApplication.Status.PENDING
+                        or not application.email_verified
+                        or not applicant.email_verified
+                        or applicant.pk == request.user.pk
+                    ):
+                        raise PermissionDenied
+                    if action == "approve":
+                        areas = list(form.cleaned_data["areas"])
+                        changed = AreaAdminApplication.objects.filter(
+                            pk=application.pk,
+                            status=AreaAdminApplication.Status.PENDING,
+                        ).update(
+                            status=AreaAdminApplication.Status.APPROVED,
+                            reviewed_by=request.user,
+                            reviewed_at=timezone.now(),
+                            review_reason="",
+                        )
+                        if changed != 1:
+                            raise PermissionDenied
+                        applicant.role = User.Role.AREA_ADMIN
+                        applicant.account_status = User.AccountStatus.APPROVED
+                        applicant.status_reason = ""
+                        applicant.is_active = True
+                        applicant.is_staff = False
+                        applicant.is_superuser = False
+                        applicant.save(update_fields=[
+                            "role", "account_status", "status_reason", "is_active", "is_staff", "is_superuser"
+                        ])
+                        AreaAdminAssignment.objects.bulk_create([
+                            AreaAdminAssignment(
+                                administrator=applicant,
+                                area=area,
+                                permissions=form.cleaned_data["permissions"],
+                            )
+                            for area in areas
+                        ])
+                    elif action == "reject":
+                        changed = AreaAdminApplication.objects.filter(
+                            pk=application.pk,
+                            status=AreaAdminApplication.Status.PENDING,
+                        ).update(
+                            status=AreaAdminApplication.Status.REJECTED,
+                            reviewed_by=request.user,
+                            reviewed_at=timezone.now(),
+                            review_reason=reason,
+                        )
+                        if changed != 1:
+                            raise PermissionDenied
+                        applicant.account_status = User.AccountStatus.REJECTED
+                        applicant.status_reason = reason
+                        applicant.is_active = False
+                        applicant.save(update_fields=["account_status", "status_reason", "is_active"])
+                    else:
+                        raise PermissionDenied
+                    record_admin_action(
+                        request.user,
+                        f"area_admin_application_{action}d",
+                        application,
+                        f"{action.title()}d Area Administrator application for {applicant.email}",
+                        request,
+                        {"reason": reason, "areas": [str(area) for area in form.cleaned_data.get("areas", [])]},
+                    )
+                    notify(
+                        applicant,
+                        lambda: _("Your Area Administrator application was approved.")
+                        if action == "approve"
+                        else _("Your Area Administrator application was rejected. Check the reason and apply again."),
+                        "/area-admin/" if action == "approve" else "/area-admin/apply/",
+                    )
+                elif kind == "user":
+                    target = UserModel.objects.select_for_update().get(pk=item.pk)
+                    if target.pk == request.user.pk or target.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
+                        raise PermissionDenied
+                    previous_status = target.account_status
+                    if form.cleaned_data["expected_status"] != previous_status:
+                        raise PermissionDenied(
+                            _("This account has already received a decision. Reload and review its current status.")
+                        )
+                    if previous_status not in {
+                        User.AccountStatus.PENDING,
+                        User.AccountStatus.REJECTED,
+                        User.AccountStatus.SUSPENDED,
+                    }:
+                        raise PermissionDenied
+                    if action in {"approve", "reject"} and previous_status != User.AccountStatus.PENDING:
+                        raise PermissionDenied(_("Only a pending account can be approved or rejected."))
+                    if action in {"approve", "restore"} and not target.email_verified:
+                        raise PermissionDenied(_("Verify the user's email before approving the account."))
+                    if action not in {"approve", "reject", "suspend", "restore"}:
+                        raise PermissionDenied
+                    status = {
+                        "approve": User.AccountStatus.APPROVED,
+                        "restore": User.AccountStatus.APPROVED,
+                        "reject": User.AccountStatus.REJECTED,
+                        "suspend": User.AccountStatus.SUSPENDED,
+                    }[action]
+                    if action == "suspend" and previous_status not in {
+                        User.AccountStatus.PENDING,
+                        User.AccountStatus.APPROVED,
+                    }:
+                        raise PermissionDenied
+                    if action == "restore" and previous_status != User.AccountStatus.SUSPENDED:
+                        raise PermissionDenied
+                    changed = UserModel.objects.filter(
+                        pk=target.pk,
+                        account_status=previous_status,
+                    ).update(
+                        account_status=status,
+                        status_reason="" if status == User.AccountStatus.APPROVED else reason,
+                        is_active=status == User.AccountStatus.APPROVED,
+                    )
+                    if changed != 1:
+                        raise PermissionDenied
+                    target.refresh_from_db()
+                    target.save(update_fields=["account_status", "status_reason", "is_active"])
+                    record_admin_action(
+                        request.user, f"user_{action}", target,
+                        f"Super Admin {action}d user {target.email}", request, {"reason": reason},
+                    )
+                    notify(target, lambda: _("Your account status was updated by the Super Admin."), "/login/")
+                    if status == User.AccountStatus.APPROVED:
+                        notify_professional_review(target)
+                else:
+                    _decide_super_admin_asset(request, kind, item, action, reason)
+        except PermissionDenied:
+            raise
+        messages.success(request, _("The review decision was saved."))
+        return redirect("super_admin_dashboard")
+    private_documents = item_user.verification_documents.order_by("-submitted_at") if item_user else []
+    return render(
+        request,
+        "market/super_admin_review.html",
+        {
+            "item": item,
+            "item_kind": kind,
+            "item_user": item_user,
+            "details": details,
+            "photos": photos if kind != "area-admin-application" else [],
+            "private_documents": private_documents,
+            "form": form,
+        },
+    )
+
+
+def _decide_super_admin_asset(request, kind, item, action, reason):
+    if action not in {"approve", "reject"}:
+        raise PermissionDenied
+    locked_item = item.__class__.objects.select_for_update().get(pk=item.pk)
+    if kind == "document":
+        owner = locked_item.user
+        pending = locked_item.status == VerificationDocument.Status.PENDING
+    elif kind == "listing":
+        owner = locked_item.seller
+        pending = locked_item.status == Listing.Status.PENDING
+    elif kind == "vehicle":
+        owner = locked_item.owner
+        pending = locked_item.status == Vehicle.Status.PENDING
+    elif kind in {"tractor", "equipment"}:
+        owner = locked_item.dealer
+        pending = locked_item.status == Listing.Status.PENDING
+    elif kind == "lab-test":
+        owner = locked_item.lab.user
+        pending = locked_item.status == Listing.Status.PENDING
+    elif kind in {"driver-profile", "lab-profile"}:
+        owner = locked_item.user
+        pending = not locked_item.approved
+    else:
+        raise Http404
+    if owner.pk == request.user.pk or not pending:
+        raise PermissionDenied
+    if action == "approve":
+        if owner.account_status != User.AccountStatus.APPROVED:
+            raise PermissionDenied(_("Approve the account before its documents or listings."))
+        if kind == "listing" and owner.role == User.Role.PHARMA and (
+            not owner.licence_verified or not owner.licence_expiry or owner.licence_expiry < timezone.localdate()
+        ):
+            raise PermissionDenied(_("Approve a current pharmacy licence before this listing."))
+        if (
+            kind == "document"
+            and locked_item.kind == VerificationDocument.Kind.PHARMACY_LICENCE
+            and owner.role == User.Role.PHARMA
+            and (not owner.licence_expiry or owner.licence_expiry < timezone.localdate())
+        ):
+            raise PermissionDenied(_("A current pharmacy licence is required."))
+        if kind == "vehicle" and not locked_item.documents_valid:
+            raise PermissionDenied(_("Current insurance and PUC are required to approve a vehicle."))
+        if kind in {"tractor", "equipment"} and not owner.dealer_verified:
+            raise PermissionDenied(_("Verify the dealership documents before approving its listings."))
+        if kind == "driver-profile" and not locked_item.licence_valid:
+            raise PermissionDenied(_("A current driving licence is required to approve this profile."))
+        if kind == "lab-test" and not locked_item.lab.approved:
+            raise PermissionDenied(_("Approve the laboratory profile before its tests."))
+    if kind == "document":
+        changed = VerificationDocument.objects.filter(
+            pk=locked_item.pk,
+            status=VerificationDocument.Status.PENDING,
+        ).update(
+            status=VerificationDocument.Status.VERIFIED
+            if action == "approve"
+            else VerificationDocument.Status.REJECTED,
+            reviewer=request.user,
+            review_note="" if action == "approve" else reason,
+            reviewed_at=timezone.now(),
+        )
+        if changed != 1:
+            raise PermissionDenied
+        if locked_item.kind == VerificationDocument.Kind.PHARMACY_LICENCE and owner.role == User.Role.PHARMA:
+            owner.licence_verified = action == "approve"
+            owner.save(update_fields=["licence_verified"])
+    elif kind == "listing":
+        changed = Listing.objects.filter(pk=locked_item.pk, status=Listing.Status.PENDING).update(
+            status=Listing.Status.APPROVED if action == "approve" else Listing.Status.REJECTED,
+            active=action == "approve",
+            verified=action == "approve",
+            review_reason="" if action == "approve" else reason,
+        )
+        if changed != 1:
+            raise PermissionDenied
+    elif kind in {"vehicle", "tractor", "equipment"}:
+        approved_status = Vehicle.Status.APPROVED if kind == "vehicle" else Listing.Status.APPROVED
+        rejected_status = Vehicle.Status.REJECTED if kind == "vehicle" else Listing.Status.REJECTED
+        changed = locked_item.__class__.objects.filter(
+            pk=locked_item.pk,
+            status=Vehicle.Status.PENDING if kind == "vehicle" else Listing.Status.PENDING,
+        ).update(
+            status=approved_status if action == "approve" else rejected_status,
+            active=action == "approve",
+            review_reason="" if action == "approve" else reason,
+        )
+        if changed != 1:
+            raise PermissionDenied
+    elif kind == "lab-test":
+        changed = LabTest.objects.filter(pk=locked_item.pk, status=Listing.Status.PENDING).update(
+            status=Listing.Status.APPROVED if action == "approve" else Listing.Status.REJECTED,
+            active=action == "approve",
+        )
+        if changed != 1:
+            raise PermissionDenied
+    else:
+        changed = locked_item.__class__.objects.filter(pk=locked_item.pk, approved=False).update(
+            approved=action == "approve",
+            review_reason="" if action == "approve" else reason,
+        )
+        if changed != 1:
+            raise PermissionDenied
+    record_admin_action(
+        request.user,
+        f"{kind.replace('-', '_')}_{action}",
+        locked_item,
+        f"Super Admin {action}d {kind} #{locked_item.pk}",
+        request,
+        {"reason": reason},
+    )
+    notify(
+        owner,
+        lambda: _("Your submitted item was approved.")
+        if action == "approve"
+        else _("Your submitted item was rejected. Check the reason and update it."),
+        "/profile/",
     )
 
 
@@ -1745,6 +2627,17 @@ def profile(request):
     )
 
 
+def _profile_owner_for_request(request):
+    if request.user.is_authenticated:
+        return request.user
+    applicant_id = request.session.get("account_review_user_id")
+    if not applicant_id:
+        return None
+    return UserModel.objects.exclude(
+        account_status=User.AccountStatus.APPROVED
+    ).filter(pk=applicant_id).first()
+
+
 @login_required
 @require_POST
 def payout_details_save(request):
@@ -1762,36 +2655,43 @@ def payout_details_save(request):
     return redirect("profile")
 
 
-@login_required
 @require_POST
 def document_upload_signature(request):
+    owner = _profile_owner_for_request(request)
+    if not owner:
+        raise PermissionDenied
     try:
-        signature = create_document_upload_signature(request.user)
+        signature = create_document_upload_signature(owner)
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=503)
     return JsonResponse(signature)
 
 
-@login_required
 @require_POST
 def profile_photo_upload_signature(request):
+    owner = _profile_owner_for_request(request)
+    if not owner:
+        raise PermissionDenied
     try:
-        signature = create_profile_photo_signature(request.user)
+        signature = create_profile_photo_signature(owner)
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=503)
     return JsonResponse(signature)
 
 
-@login_required
 @require_POST
 def document_submit(request):
-    form = VerificationDocumentForm(request.POST, user=request.user)
+    owner = _profile_owner_for_request(request)
+    if not owner:
+        raise PermissionDenied
+    return_to_status = not request.user.is_authenticated
+    form = VerificationDocumentForm(request.POST, user=owner)
     if not form.is_valid():
         messages.error(request, _("Upload a supported document before submitting it for review."))
-        return redirect("profile")
+        return redirect("account_status" if return_to_status else "profile")
     try:
         document = validate_verification_asset(
-            request.user,
+            owner,
             form.cleaned_data["kind"],
             form.cleaned_data["public_id"],
             form.cleaned_data["resource_type"],
@@ -1803,22 +2703,30 @@ def document_submit(request):
     except (ServiceError, ValidationError) as error:
         messages.error(request, str(error))
     else:
+        notify_super_admins(
+            lambda: _("A verification document is waiting for Super Admin review.")
+        )
         messages.success(
             request,
             _("%(document)s submitted for administrator review.")
             % {"document": document.get_kind_display()},
         )
-    return redirect("profile")
+    return redirect("account_status" if return_to_status else "profile")
 
 
-@login_required
 @require_GET
 def verification_document_download(request, document_id):
     document = get_object_or_404(VerificationDocument, pk=document_id)
+    owner = _profile_owner_for_request(request)
     permitted = (
-        document.user_id == request.user.pk
-        or is_super_admin(request.user)
+        (owner and document.user_id == owner.pk)
         or (
+            request.user.is_authenticated
+            and is_super_admin(request.user)
+        )
+        or (
+            request.user.is_authenticated
+            and
             request.user.role == User.Role.AREA_ADMIN
             and object_matches_area(request.user, document.user.district, document.user.pincode)
         )
@@ -1863,7 +2771,10 @@ def tractor_listing_create(request):
                 listing.status = Listing.Status.PENDING
                 listing.active = False
                 listing.save()
-                messages.success(request, _("Tractor listing submitted for area review."))
+                notify_super_admins(
+                    lambda: _("A tractor listing is waiting for Super Admin review.")
+                )
+                messages.success(request, _("Tractor listing submitted for Super Admin review."))
                 return redirect("dashboard")
         else:
             listing = form.save(commit=False)
@@ -1871,7 +2782,10 @@ def tractor_listing_create(request):
             listing.status = Listing.Status.PENDING
             listing.active = False
             listing.save()
-            messages.success(request, _("Tractor listing submitted for area review."))
+            notify_super_admins(
+                lambda: _("A tractor listing is waiting for Super Admin review.")
+            )
+            messages.success(request, _("Tractor listing submitted for Super Admin review."))
             return redirect("dashboard")
     return render(request, "market/dealer_listing_form.html", {
         "form": form,
@@ -1890,7 +2804,10 @@ def equipment_listing_create(request):
         listing.status = Listing.Status.PENDING
         listing.active = False
         listing.save()
-        messages.success(request, _("Equipment listing submitted for area review."))
+        notify_super_admins(
+            lambda: _("An equipment listing is waiting for Super Admin review.")
+        )
+        messages.success(request, _("Equipment listing submitted for Super Admin review."))
         return redirect("dashboard")
     return render(request, "market/dealer_listing_form.html", {
         "form": form,
@@ -2402,6 +3319,9 @@ def listing_create(request):
         listing.active = False
         listing.verified = False
         listing.save()
+        notify_super_admins(
+            lambda: _("A product listing is waiting for Super Admin review.")
+        )
         messages.success(request, _("Your listing is awaiting administrator approval."))
         return redirect("dashboard")
     return render(request, "market/form_page.html", {"form": form, "title": _("Create a listing")})
@@ -2425,6 +3345,9 @@ def listing_edit(request, listing_id):
         updated.verified = False
         updated.review_reason = ""
         updated.save()
+        notify_super_admins(
+            lambda: _("An edited product listing is waiting for Super Admin review.")
+        )
         messages.success(request, _("Your listing changes are awaiting administrator approval."))
         return redirect("dashboard")
     return render(request, "market/form_page.html", {"form": form, "title": _("Update listing and stock")})
@@ -2619,6 +3542,9 @@ def vehicle_create(request):
         vehicle.status = Vehicle.Status.PENDING
         vehicle.active = False
         vehicle.save()
+        notify_super_admins(
+            lambda: _("A vehicle listing is waiting for Super Admin review.")
+        )
         messages.success(request, _("Vehicle listing is awaiting administrator approval."))
         return redirect("role_dashboard", role="vehicle")
     return render(request, "market/form_page.html", {"form": form, "title": _("Add a vehicle")})

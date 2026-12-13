@@ -149,6 +149,9 @@ FORM_FIELD_LABELS = {
     "quoted_price": _("Quotation price"),
     "booking_deposit": _("Booking deposit"),
     "scheduled_at": _("Test drive time"),
+    "requested_areas": _("Requested districts and PIN codes"),
+    "areas": _("Final service areas"),
+    "review_reason": _("Reason"),
 }
 
 
@@ -516,6 +519,109 @@ class AdminReassignmentForm(TranslatableFormMixin, forms.Form):
 
     def clean_permissions(self):
         return self.cleaned_data.get("permissions", [])
+
+
+class AreaAdminApplicationForm(TranslatableFormMixin, forms.Form):
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField()
+    phone = forms.CharField(max_length=16)
+    preferred_language = forms.ChoiceField(
+        choices=[("en", _("English")), ("hi", _("Hindi")), ("gu", _("Gujarati"))]
+    )
+    requested_areas = forms.CharField(
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 5}),
+        help_text=_("Enter one district or PIN code per line. You may write a district and PIN code separated by a comma."),
+    )
+    password = forms.CharField(widget=forms.PasswordInput, min_length=10)
+    password_confirm = forms.CharField(widget=forms.PasswordInput, min_length=10)
+
+    def clean_requested_areas(self):
+        requested = []
+        seen = set()
+        for line in self.cleaned_data["requested_areas"].splitlines():
+            parts = [part.strip() for part in line.split(",")]
+            if len(parts) == 1:
+                district, pincode = parts[0], ""
+            elif len(parts) == 2:
+                district, pincode = parts
+            else:
+                raise forms.ValidationError(_("Use one district or PIN code per line, optionally separated by a comma."))
+            if not district and not pincode:
+                continue
+            if district and len(district) > 80:
+                raise forms.ValidationError(_("District names must be 80 characters or fewer."))
+            if pincode and (not pincode.isdigit() or len(pincode) != 6):
+                raise forms.ValidationError(_("Enter a valid six-digit PIN code."))
+            key = (district.casefold(), pincode)
+            if key not in seen:
+                seen.add(key)
+                requested.append({"district": district, "pincode": pincode})
+        if not requested:
+            raise forms.ValidationError(_("Enter at least one requested district or PIN code."))
+        return requested
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("password") != cleaned.get("password_confirm"):
+            self.add_error("password_confirm", _("Passwords do not match."))
+        elif cleaned.get("password"):
+            candidate = User(email=cleaned.get("email", ""), first_name=cleaned.get("first_name", ""))
+            try:
+                validate_password(cleaned["password"], candidate)
+            except forms.ValidationError as error:
+                self.add_error("password", error)
+        return cleaned
+
+
+class AreaAdminApplicationReviewForm(TranslatableFormMixin, forms.Form):
+    action = forms.ChoiceField(
+        choices=[("approve", _("Approve")), ("reject", _("Reject"))]
+    )
+    areas = forms.ModelMultipleChoiceField(
+        queryset=ServiceArea.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    permissions = forms.MultipleChoiceField(
+        choices=AdminInvitationForm.permission_choices,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    reason = forms.CharField(max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["areas"].queryset = ServiceArea.objects.order_by("district", "pincode")
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["permissions"] = cleaned.get("permissions", [])
+        if cleaned.get("action") == "approve" and not cleaned.get("areas"):
+            self.add_error("areas", _("Select at least one final service area to approve this application."))
+        if cleaned.get("action") == "reject" and not cleaned.get("reason", "").strip():
+            self.add_error("reason", _("A reason is required to reject an application."))
+        return cleaned
+
+
+class AdminReviewForm(TranslatableFormMixin, forms.Form):
+    action = forms.ChoiceField(
+        choices=[
+            ("approve", _("Approve")),
+            ("reject", _("Reject")),
+            ("suspend", _("Suspend")),
+            ("restore", _("Restore")),
+        ]
+    )
+    expected_status = forms.CharField(max_length=12, required=False, widget=forms.HiddenInput)
+    reason = forms.CharField(max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("action") in {"reject", "suspend"} and not cleaned.get("reason", "").strip():
+            self.add_error("reason", _("A reason is required for this decision."))
+        return cleaned
 
 
 class AreaScopeForm(TranslatableFormMixin, forms.ModelForm):

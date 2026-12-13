@@ -31,6 +31,7 @@ from django.contrib.staticfiles import finders
 from .models import (
     AdminAuditLog,
     AdminInvitation,
+    AreaAdminApplication,
     AreaAdminAssignment,
     BulkOrder,
     BulkRequirement,
@@ -166,6 +167,13 @@ def registration_data(role=User.Role.FARMER, **overrides):
     data.update(role_data.get(role, {}))
     data.update(overrides)
     return data
+
+
+def force_login_admin(client, user):
+    client.force_login(user)
+    session = client.session
+    session["admin_otp_verified"] = True
+    session.save()
 
 
 class CodespacesSecurityTests(TestCase):
@@ -338,7 +346,7 @@ class AuthenticationTests(TestCase):
         self.assertNotIn("Driver trip request status", notification.message)
         self.assertRegex(notification.message, r"[\u0900-\u097f]")
 
-    def test_registration_activates_only_after_hashed_one_time_code(self):
+    def test_registration_verifies_email_but_waits_for_account_approval(self):
         response = self.client.post(
             reverse("register", kwargs={"role": User.Role.FARMER}),
             registration_data(email="asha@example.test"),
@@ -355,8 +363,9 @@ class AuthenticationTests(TestCase):
         user.refresh_from_db()
         challenge.refresh_from_db()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("profile"))
-        self.assertTrue(user.is_active)
+        self.assertEqual(response.url, reverse("account_status"))
+        self.assertFalse(user.is_active)
+        self.assertEqual(user.account_status, User.AccountStatus.PENDING)
         self.assertTrue(user.email_verified)
         self.assertIsNotNone(challenge.consumed_at)
         self.assertFalse(verify_otp(user.email, OTPChallenge.Purpose.VERIFY, code))
@@ -398,7 +407,7 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(email="member@example.test").exists())
 
-    def test_registration_keeps_pending_users_on_their_profile(self):
+    def test_registration_keeps_pending_users_on_their_approval_status(self):
         role_fields = {
             User.Role.FARMER: {},
             User.Role.SHOPKEEPER: {"business_name": "Local Shop"},
@@ -426,18 +435,16 @@ class AuthenticationTests(TestCase):
                 code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
                 response = self.client.post(reverse("verify_otp"), {"code": code})
                 self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.url, reverse("profile"))
-                self.assertEqual(self.client.get(reverse("dashboard")).url, reverse("profile"))
-                self.client.post(reverse("logout"))
+                self.assertEqual(response.url, reverse("account_status"))
+                self.assertEqual(self.client.get(reverse("account_status")).status_code, 200)
 
                 response = self.client.post(
                     reverse("login"),
                     {"email": f"{role}@example.test", "password": "StrongPassword123!"},
                 )
                 self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.url, reverse("profile"))
+                self.assertEqual(response.url, reverse("account_status"))
                 self.assertEqual(self.client.get(response.url).status_code, 200)
-                self.client.post(reverse("logout"))
 
     def test_registration_errors_keep_nonsecret_values_and_show_clear_messages(self):
         User.objects.create_user(email="existing@example.test", password="StrongPassword123!")
@@ -500,6 +507,7 @@ class AuthenticationTests(TestCase):
         response = self.client.post(reverse("verify_otp"), {"code": new_code})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(User.objects.get(email="resend@example.test").email_verified)
+        self.assertFalse(User.objects.get(email="resend@example.test").is_active)
 
     def test_email_failure_keeps_pending_account_and_resend_can_recover(self):
         with (
@@ -523,7 +531,8 @@ class AuthenticationTests(TestCase):
         response = self.client.post(reverse("verify_otp"), {"code": code})
         self.assertEqual(response.status_code, 302)
         user.refresh_from_db()
-        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_active)
+        self.assertEqual(user.account_status, User.AccountStatus.PENDING)
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
     def test_development_console_email_prints_the_one_time_code(self):
@@ -1221,7 +1230,10 @@ class PageRenderingTests(TestCase):
                     registration_document_format="pdf",
                 )
             with self.subTest(role=role):
-                self.client.force_login(user)
+                if role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
+                    force_login_admin(self.client, user)
+                else:
+                    self.client.force_login(user)
                 if role == User.Role.AREA_ADMIN:
                     response = self.client.get(reverse("area_admin_dashboard"))
                 else:
@@ -1419,11 +1431,12 @@ class AddedRoleSecurityTests(TestCase):
         self.client.post(reverse("verify_otp"), {"code": code})
         user = User.objects.get(email="pending-access@example.test")
         self.assertEqual(user.account_status, User.AccountStatus.PENDING)
-        self.assertEqual(self.client.get(reverse("profile")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("marketplace")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("account_status")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("profile")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("marketplace")).status_code, 302)
         dashboard = self.client.get(reverse("role_dashboard", kwargs={"role": "farmer"}))
         self.assertEqual(dashboard.status_code, 302)
-        self.assertEqual(dashboard.url, reverse("profile"))
+        self.assertEqual(dashboard.url, reverse("login"))
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_administrator_login_requires_email_otp(self):
@@ -1479,7 +1492,8 @@ class AddedRoleSecurityTests(TestCase):
             reverse("payout_details_save"),
             {"upi_id": "pending@example"},
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("account_status"))
         self.assertFalse(PayoutDetails.objects.filter(user=pending).exists())
 
     def test_lab_owner_cannot_exceed_ten_active_requests(self):
@@ -1505,6 +1519,8 @@ class AddedRoleSecurityTests(TestCase):
             category=LabTest.Category.SOIL,
             description="Soil report",
             price=Decimal("200"),
+            status=Listing.Status.APPROVED,
+            active=True,
         )
         for index in range(10):
             LabBooking.objects.create(
@@ -1545,7 +1561,7 @@ class AddedRoleSecurityTests(TestCase):
             district="Ahmedabad",
             is_active=True,
         )
-        self.client.force_login(area_admin)
+        force_login_admin(self.client, area_admin)
         response = self.client.post(
             reverse("area_admin_user_action", kwargs={"user_id": target.pk}),
             {"action": "suspend", "reason": "Not permitted"},
@@ -1570,7 +1586,7 @@ class AddedRoleSecurityTests(TestCase):
             area=area,
             permissions=["listings"],
         )
-        self.client.force_login(area_admin)
+        force_login_admin(self.client, area_admin)
 
         response = self.client.get(reverse("area_admin_dashboard"))
 
@@ -1674,7 +1690,8 @@ class AddedRoleSecurityTests(TestCase):
                 response = self.client.post(reverse("verify_otp"), {"code": "123456"}, follow=True)
                 self.assertEqual(response.status_code, 200)
                 user.refresh_from_db()
-                self.assertTrue(user.is_active)
+                self.assertFalse(user.is_active)
+                self.assertEqual(user.account_status, User.AccountStatus.PENDING)
                 self.assertTrue(user.email_verified)
                 self.assertContains(response, "Driver" if role == User.Role.DRIVER else "Laboratory")
         self.assertEqual(validate_upload.call_count, 2)
@@ -1815,7 +1832,7 @@ class AddedRoleSecurityTests(TestCase):
             resource_type="raw",
             file_format="pdf",
         )
-        self.client.force_login(area_admin)
+        force_login_admin(self.client, area_admin)
         response = self.client.post(
             reverse("area_admin_user_action", kwargs={"user_id": outside_user.pk}),
             {"action": "suspend"},
@@ -1856,7 +1873,7 @@ class AddedRoleSecurityTests(TestCase):
             pincode="380001",
         )
         client = Client(enforce_csrf_checks=True)
-        client.force_login(area_admin)
+        force_login_admin(client, area_admin)
         response = client.get(reverse("area_admin_dashboard"))
         csrf_token = re.search(
             rb'name="csrfmiddlewaretoken" value="([^"]+)"',
@@ -1933,9 +1950,9 @@ class AddedRoleSecurityTests(TestCase):
         )
         area_admin.set_password("StrongPassword123!")
         area_admin.save()
-        self.client.force_login(area_admin)
+        force_login_admin(self.client, area_admin)
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.client.force_login(self.super_admin)
+        force_login_admin(self.client, self.super_admin)
         self.assertEqual(self.client.get(url).status_code, 200)
         self.assertEqual(private_download.call_count, 3)
 
@@ -2047,7 +2064,7 @@ class AddedRoleSecurityTests(TestCase):
         from django.core import mail
 
         area = ServiceArea.objects.create(district="Ahmedabad")
-        self.client.force_login(self.super_admin)
+        force_login_admin(self.client, self.super_admin)
         response = self.client.post(
             reverse("super_admin_invite"),
             {"email": "invited-admin@example.test", "areas": [str(area.pk)]},
@@ -2071,6 +2088,219 @@ class AddedRoleSecurityTests(TestCase):
         self.assertEqual(list(invited.area_assignments.values_list("area_id", flat=True)), [area.pk])
         self.assertEqual(list(invited.area_assignments.values_list("permissions", flat=True)), [[]])
         self.assertTrue(AdminAuditLog.objects.filter(action="area_admin_created").exists())
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class ApprovalWorkflowTests(TestCase):
+    def setUp(self):
+        self.super_admin = User.objects.create_superuser(
+            email="super-admin@example.test",
+            password="StrongPassword123!",
+        )
+        self.area = ServiceArea.objects.create(district="Ahmedabad", pincode="380001")
+        self.area_admin = User(
+            email="area-admin@example.test",
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        self.area_admin.set_password("StrongPassword123!")
+        self.area_admin.save()
+        AreaAdminAssignment.objects.create(
+            administrator=self.area_admin,
+            area=self.area,
+            permissions=["users", "documents", "listings", "orders"],
+        )
+
+    @staticmethod
+    def login_admin(client, user):
+        client.force_login(user)
+        session = client.session
+        session["admin_otp_verified"] = True
+        session.save()
+
+    def make_pending_farmer(self, email="farmer@example.test", district="Ahmedabad"):
+        return User.objects.create_user(
+            email=email,
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            district=district,
+            pincode="380001" if district == "Ahmedabad" else "395001",
+            email_verified=True,
+            account_status=User.AccountStatus.PENDING,
+            is_active=False,
+        )
+
+    def test_area_admin_approval_blocks_login_until_account_is_approved(self):
+        farmer = self.make_pending_farmer()
+        response = self.client.post(
+            reverse("login"),
+            {"email": farmer.email, "password": "StrongPassword123!"},
+        )
+        self.assertRedirects(response, reverse("account_status"))
+        self.assertContains(self.client.get(reverse("account_status")), "Pending approval")
+
+        self.login_admin(self.client, self.area_admin)
+        response = self.client.get(reverse("area_admin_user_action", args=[farmer.pk]))
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            reverse("area_admin_user_action", args=[farmer.pk]),
+            {"action": "approve", "expected_status": User.AccountStatus.PENDING},
+        )
+        self.assertRedirects(response, reverse("area_admin_dashboard"))
+        farmer.refresh_from_db()
+        self.assertTrue(farmer.is_active)
+        self.assertEqual(farmer.account_status, User.AccountStatus.APPROVED)
+        self.assertTrue(
+            AdminAuditLog.objects.filter(actor=self.area_admin, action="user_approve", target_id=str(farmer.pk)).exists()
+        )
+
+    def test_area_admin_cannot_review_users_outside_assigned_areas(self):
+        outside_farmer = self.make_pending_farmer("outside@example.test", "Surat")
+        self.login_admin(self.client, self.area_admin)
+        response = self.client.get(reverse("area_admin_user_action", args=[outside_farmer.pk]))
+        self.assertEqual(response.status_code, 404)
+        response = self.client.post(
+            reverse("area_admin_user_action", args=[outside_farmer.pk]),
+            {"action": "approve", "expected_status": User.AccountStatus.PENDING},
+        )
+        self.assertEqual(response.status_code, 404)
+        outside_farmer.refresh_from_db()
+        self.assertFalse(outside_farmer.is_active)
+
+    def test_area_admin_application_requires_otp_and_super_admin_decision(self):
+        response = self.client.post(
+            reverse("area_admin_apply"),
+            {
+                "first_name": "Anita",
+                "last_name": "Shah",
+                "email": "new-area-admin@example.test",
+                "phone": "+919876543210",
+                "preferred_language": "en",
+                "requested_areas": "Ahmedabad, 380001",
+                "password": "StrongPassword123!",
+                "password_confirm": "StrongPassword123!",
+            },
+        )
+        self.assertRedirects(response, reverse("verify_otp"))
+        applicant = User.objects.get(email="new-area-admin@example.test")
+        application = AreaAdminApplication.objects.get(user=applicant)
+        self.assertEqual(applicant.role, User.Role.AREA_ADMIN)
+        self.assertFalse(applicant.is_active)
+        self.assertFalse(application.email_verified)
+
+        code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        response = self.client.post(reverse("verify_otp"), {"code": code})
+        self.assertRedirects(response, reverse("area_admin_application_status"))
+        applicant.refresh_from_db()
+        application.refresh_from_db()
+        self.assertFalse(applicant.is_active)
+        self.assertTrue(application.email_verified)
+        self.assertEqual(application.status, AreaAdminApplication.Status.PENDING)
+
+        self.login_admin(self.client, self.super_admin)
+        review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "area-admin-application", "object_id": application.pk},
+        )
+        response = self.client.get(review_url)
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            review_url,
+            {
+                "action": "approve",
+                "areas": [str(self.area.pk)],
+                "permissions": ["users", "documents"],
+            },
+        )
+        self.assertRedirects(response, reverse("super_admin_dashboard"))
+        applicant.refresh_from_db()
+        application.refresh_from_db()
+        self.assertTrue(applicant.is_active)
+        self.assertEqual(applicant.account_status, User.AccountStatus.APPROVED)
+        self.assertEqual(application.status, AreaAdminApplication.Status.APPROVED)
+        self.assertEqual(
+            list(applicant.area_assignments.values_list("permissions", flat=True)),
+            [["users", "documents"]],
+        )
+        self.assertTrue(
+            AdminAuditLog.objects.filter(
+                actor=self.super_admin,
+                action="area_admin_application_approved",
+                target_id=str(application.pk),
+            ).exists()
+        )
+        self.assertEqual(self.client.post(review_url, {"action": "approve"}).status_code, 404)
+
+    def test_admin_rejection_requires_a_reason_and_records_decision(self):
+        application_user = User(
+            email="reject-me@example.test",
+            role=User.Role.AREA_ADMIN,
+            email_verified=True,
+            is_active=False,
+            account_status=User.AccountStatus.PENDING,
+        )
+        application_user.set_password("StrongPassword123!")
+        application_user.save()
+        application = AreaAdminApplication.objects.create(
+            user=application_user,
+            email_verified=True,
+            requested_areas=[{"district": "Ahmedabad", "pincode": ""}],
+        )
+        self.login_admin(self.client, self.super_admin)
+        review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "area-admin-application", "object_id": application.pk},
+        )
+        response = self.client.post(review_url, {"action": "reject", "reason": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A reason is required to reject an application.")
+        response = self.client.post(
+            review_url,
+            {"action": "reject", "reason": "Area coverage is full."},
+        )
+        self.assertRedirects(response, reverse("super_admin_dashboard"))
+        application_user.refresh_from_db()
+        application.refresh_from_db()
+        self.assertEqual(application.status, AreaAdminApplication.Status.REJECTED)
+        self.assertEqual(application_user.status_reason, "Area coverage is full.")
+        self.assertFalse(application_user.is_active)
+
+    def test_area_admin_cannot_approve_documents_or_listings(self):
+        farmer = User.objects.create_user(
+            email="document-owner@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            district="Ahmedabad",
+            pincode="380001",
+        )
+        document = VerificationDocument.objects.create(
+            user=farmer,
+            kind=VerificationDocument.Kind.BUSINESS,
+            public_id="private/document",
+            resource_type="raw",
+            file_format="pdf",
+        )
+        self.login_admin(self.client, self.area_admin)
+        response = self.client.post(
+            reverse("area_admin_document_action", args=[document.pk]),
+            {"action": "verify"},
+        )
+        self.assertEqual(response.status_code, 403)
+        document.refresh_from_db()
+        self.assertEqual(document.status, VerificationDocument.Status.PENDING)
+
+        self.login_admin(self.client, self.super_admin)
+        response = self.client.post(
+            reverse("super_admin_review", kwargs={"kind": "document", "object_id": document.pk}),
+            {"action": "reject", "reason": "Unreadable copy."},
+        )
+        self.assertRedirects(response, reverse("super_admin_dashboard"))
+        document.refresh_from_db()
+        self.assertEqual(document.status, VerificationDocument.Status.REJECTED)
+        self.assertEqual(document.reviewer, self.super_admin)
+        self.assertEqual(document.review_note, "Unreadable copy.")
 
 
 @override_settings(RAZORPAY_KEY_ID="rzp_test_id", RAZORPAY_KEY_SECRET="test-secret")
@@ -2195,7 +2425,8 @@ class DealerRoleWorkflowTests(TestCase):
         self.tractor_dealer.save(update_fields=["account_status"])
         self.client.force_login(self.tractor_dealer)
         response = self.client.get(reverse("tractor_listing_create"))
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("account_status"))
 
     def test_dealer_can_pause_and_restore_approved_stock(self):
         listing = TractorListing.objects.create(
@@ -2250,7 +2481,7 @@ class DealerRoleWorkflowTests(TestCase):
             price=Decimal("650000"),
             district="Surat",
         )
-        self.client.force_login(administrator)
+        force_login_admin(self.client, administrator)
         response = self.client.post(
             reverse(
                 "area_admin_dealer_listing_action",
@@ -2652,17 +2883,18 @@ class SignedInNavigationTests(TestCase):
         )
         for status, destination in (
             (User.AccountStatus.APPROVED, reverse("dashboard")),
-            (User.AccountStatus.PENDING, reverse("profile")),
+            (User.AccountStatus.PENDING, reverse("account_status")),
         ):
             with self.subTest(status=status):
                 user = self.create_role_user(User.Role.FARMER, status)
-                self.client.force_login(user)
                 for url in auth_urls:
                     with self.subTest(url=url, method="GET"):
+                        self.client.force_login(user)
                         response = self.client.get(url)
                         self.assertEqual(response.status_code, 302)
                         self.assertEqual(response.url, destination)
                     with self.subTest(url=url, method="POST"):
+                        self.client.force_login(user)
                         response = self.client.post(url, {})
                         self.assertEqual(response.status_code, 302)
                         self.assertEqual(response.url, destination)
@@ -2704,7 +2936,9 @@ class SignedInNavigationTests(TestCase):
     )
     def test_signed_in_user_can_request_a_profile_photo_upload_signature(self, create_signature):
         user = self.create_role_user(User.Role.WORKER, User.AccountStatus.PENDING)
-        self.client.force_login(user)
+        session = self.client.session
+        session["account_review_user_id"] = user.pk
+        session.save()
         response = self.client.post(reverse("profile_photo_upload_signature"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["signature"], "signed")

@@ -1,0 +1,32 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Account approval status" %}{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide">
+  <span class="eyebrow">{{ applicant.get_role_display }}</span>
+  <h1>{% trans "Account approval status" %}</h1>
+  <p>{% trans "Email" %}: <strong>{{ applicant.email }}</strong></p>
+  <p>{% trans "Email verification" %}: {% if applicant.email_verified %}{% trans "Verified" %}{% else %}{% trans "Not verified" %}{% endif %}</p>
+  <p>{% trans "Account status" %}: <strong>{{ applicant.get_account_status_display }}</strong></p>
+  {% if applicant.status_reason %}<p>{% trans "Reason" %}: {{ applicant.status_reason }}</p>{% endif %}
+  {% if applicant.account_status != "suspended" %}
+  <h2>{% trans "Profile and documents" %}</h2>
+  <p>{% trans "You are not signed in. You may only correct your profile and submit documents while the account is waiting for approval." %}</p>
+  <form method="post" class="stack-form">{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    <div class="field"><label for="profile-photo-file">{% trans "Profile photo (optional)" %}</label><input id="profile-photo-file" data-profile-photo-file type="file" accept="image/jpeg,image/png,image/webp"><small>{% trans "JPEG, PNG or WebP, up to 5 MB." %}</small><button class="button button-outline" data-profile-photo-upload data-field-name="profile_photo_url" data-signature-url="{% url 'profile_photo_upload_signature' %}" type="button">{% trans "Upload profile photo" %}</button><span data-upload-status role="status" aria-live="polite"></span>{{ form.profile_photo_url.errors }}</div>
+    {% if applicant.account_status == "rejected" %}<button class="button" type="submit" name="resubmit" value="1">{% trans "Save changes and resubmit for approval" %}</button>{% else %}<button class="button" type="submit">{% trans "Save profile" %}</button>{% endif %}
+  </form>
+  <hr><h2>{% trans "Verification documents" %}</h2>
+  <form method="post" action="{% url 'document_submit' %}" class="stack-form" id="document-form">{% csrf_token %}
+    {{ document_form.public_id }}{{ document_form.resource_type }}{{ document_form.file_format }}
+    <div class="field"><label for="{{ document_form.kind.id_for_label }}">{% trans "Document type" %}</label>{{ document_form.kind }}{{ document_form.kind.errors }}</div>
+    {% if document_form.brand_name %}<div class="field"><label for="{{ document_form.brand_name.id_for_label }}">{% trans "Authorised tractor brand" %}</label>{{ document_form.brand_name }}{{ document_form.brand_name.errors }}</div>{% endif %}
+    <div class="field"><label for="verification-file">{% trans "Choose a licence or verification document" %}</label><input id="verification-file" data-document-file type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>{% trans "PDF, JPEG, PNG or WebP, up to 10 MB." %}</small></div>
+    <button class="button button-outline" data-cloudinary-document-upload data-signature-url="{% url 'document_upload_signature' %}" type="button">{% trans "Upload private document" %}</button><span data-upload-status role="status" aria-live="polite"></span><button class="button" type="submit">{% trans "Submit document for review" %}</button>
+  </form>
+  {% endif %}
+  <div class="content-list">{% for document in documents %}<article class="content-card"><div><span class="pill">{{ document.get_status_display }}</span><h3>{{ document.get_kind_display }}{% if document.brand_name %} · {{ document.brand_name }}{% endif %}</h3>{% if document.review_note %}<p>{{ document.review_note }}</p>{% endif %}</div><a class="button button-small button-outline" href="{% url 'verification_document_download' document.id %}">{% trans "Secure download" %}</a></article>{% empty %}<p class="empty-state">{% trans "No verification documents have been submitted." %}</p>{% endfor %}</div>
+  <p class="form-foot"><a href="{% url 'login' %}">{% trans "Return to sign in" %}</a></p>
+</section>
+{% endblock %}

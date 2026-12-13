@@ -1,0 +1,17 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Super Admin review" %}{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide">
+  <a class="back-link" href="{% url 'super_admin_dashboard' %}">{% trans "← Super Admin dashboard" %}</a>
+  <span class="eyebrow">{% trans "Super Admin review" %}</span>
+  <h1>{% if item_kind == "area-admin-application" %}{% trans "Area Administrator application" %}{% else %}{% trans "Review submitted item" %}{% endif %}</h1>
+  <dl class="detail-list">{% for label,value in details %}<dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd>{% endfor %}</dl>
+  {% if photos %}<h2>{% trans "Uploaded photos" %}</h2><div class="media-grid">{% for photo in photos %}<img src="{{ photo }}" alt="{% trans "Submitted listing photo" %}" loading="lazy">{% endfor %}</div>{% endif %}
+  {% if item_kind == "driver-profile" %}<p><a class="button button-outline" href="{% url 'driver_licence_download' item.id %}">{% trans "Open private driving licence" %}</a></p>{% endif %}
+  {% if item_kind == "lab-profile" %}<p><a class="button button-outline" href="{% url 'lab_registration_document_download' item.id %}">{% trans "Open private accreditation document" %}</a></p>{% endif %}
+  {% if item_kind == "tractor" and item.condition == "used" %}<p><a class="button button-outline" href="{% url 'tractor_private_document_download' item.id 'rc' %}">{% trans "Open private RC document" %}</a> <a class="button button-outline" href="{% url 'tractor_private_document_download' item.id 'insurance' %}">{% trans "Open private insurance document" %}</a></p>{% endif %}
+  {% if private_documents %}<h2>{% trans "Private documents" %}</h2><div class="content-list">{% for document in private_documents %}<article class="content-card"><div><h3>{{ document.get_kind_display }}{% if document.brand_name %} · {{ document.brand_name }}{% endif %}</h3><p>{{ document.user.email }} · {{ document.get_status_display }}</p></div><a class="button button-small button-outline" href="{% url 'verification_document_download' document.id %}">{% trans "Secure download" %}</a></article>{% endfor %}</div>{% endif %}
+  <form method="post" class="stack-form">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endif %}{% endfor %}<button class="button" type="submit">{% trans "Save decision" %}</button></form>
+</section>
+{% endblock %}

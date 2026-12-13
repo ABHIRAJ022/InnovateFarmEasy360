@@ -1,0 +1,15 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Area Administrator application status" %}{% endblock %}
+{% block content %}
+<section class="form-panel">
+  <span class="eyebrow">{% trans "Area Administrator application" %}</span>
+  <h1>{% trans "Application status" %}</h1>
+  <p>{% trans "Email" %}: <strong>{{ application.user.email }}</strong></p>
+  <p>{% trans "Email verification" %}: {% if application.email_verified %}{% trans "Verified" %}{% else %}{% trans "Not verified" %}{% endif %}</p>
+  <p>{% trans "Review status" %}: <strong>{{ application.get_status_display }}</strong></p>
+  {% if application.review_reason %}<p>{% trans "Reason" %}: {{ application.review_reason }}</p>{% endif %}
+  <h2>{% trans "Requested areas" %}</h2><ul>{% for area in application.requested_areas %}<li>{{ area.district }} {{ area.pincode }}</li>{% endfor %}</ul>
+  {% if application.status == "rejected" %}<a class="button" href="{% url 'area_admin_apply' %}">{% trans "Correct details and apply again" %}</a>{% else %}<a class="button button-outline" href="{% url 'login' %}">{% trans "Return to sign in" %}</a>{% endif %}
+</section>
+{% endblock %}

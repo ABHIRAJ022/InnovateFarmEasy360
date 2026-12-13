@@ -1,25 +1,11 @@
 from django.contrib.auth import logout
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
-from django.utils.translation import gettext as _
 
 from .models import User
 
 
 class PendingAccountAccessMiddleware:
-    allowed_prefixes = (
-        "/dashboard/",
-        "/profile/",
-        "/verification/documents/",
-        "/uploads/cloudinary/document-signature/",
-        "/uploads/cloudinary/profile-signature/",
-        "/register/",
-        "/login/",
-        "/verify/",
-        "/verify-otp/",
-        "/logout/",
-        "/complaints/new/",
-    )
+    administrator_prefixes = ("/admin/", "/super-admin/", "/area-admin/")
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -28,8 +14,8 @@ class PendingAccountAccessMiddleware:
         user = request.user
         if (
             user.is_authenticated
-            and user.role == User.Role.ADMIN
-            and request.path.startswith("/admin/")
+            and user.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}
+            and request.path.startswith(self.administrator_prefixes)
             and not request.session.get("admin_otp_verified")
         ):
             logout(request)
@@ -37,9 +23,14 @@ class PendingAccountAccessMiddleware:
         if (
             user.is_authenticated
             and user.account_status != User.AccountStatus.APPROVED
-            and not request.path.startswith(self.allowed_prefixes)
         ):
-            raise PermissionDenied(_("Your account is limited to profile and document actions until approved."))
+            applicant_id = user.pk
+            is_area_admin = user.role == User.Role.AREA_ADMIN
+            logout(request)
+            if not is_area_admin:
+                request.session["account_review_user_id"] = applicant_id
+                return redirect("account_status")
+            return redirect("login")
         return self.get_response(request)
 
 

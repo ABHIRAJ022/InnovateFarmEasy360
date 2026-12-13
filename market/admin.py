@@ -119,8 +119,10 @@ class UserAdmin(DjangoUserAdmin):
     list_display = ("email", "first_name", "role", "district", "account_status", "is_active", "licence_verified")
     list_filter = ("role", "account_status", "is_active", "licence_verified", "is_staff")
     search_fields = ("email", "first_name", "last_name", "phone", "licence_number")
-    actions = [verify_licences]
-    readonly_fields = ("role", "is_staff", "is_superuser")
+    readonly_fields = (
+        "role", "is_staff", "is_superuser", "account_status", "status_reason",
+        "email_verified", "is_active",
+    )
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Personal information", {"fields": ("first_name", "last_name", "phone", "address", "village", "district", "pincode", "state", "preferred_language", "profile_photo_url")}),
@@ -198,7 +200,7 @@ class ListingAdmin(AuditedModelAdmin):
     list_display = ("title", "seller", "category", "district", "price", "quantity", "status", "active", "verified")
     list_filter = ("category", "status", "active", "verified", "district")
     search_fields = ("title", "seller__email", "district")
-    actions = [approve_listings]
+    readonly_fields = ("status", "active", "verified", "review_reason")
 
     def save_model(self, request, obj, form, change):
         previous = self.get_object(request, obj.pk) if change else None
@@ -224,8 +226,10 @@ class VerificationDocumentAdmin(AuditedModelAdmin):
     list_display = ("user", "kind", "status", "submitted_at", "reviewer", "document_link")
     list_filter = ("kind", "status", "submitted_at")
     search_fields = ("user__email", "public_id")
-    readonly_fields = ("user", "kind", "public_id", "resource_type", "file_format", "submitted_at")
-    actions = [verify_documents, reject_documents]
+    readonly_fields = (
+        "user", "kind", "brand_name", "public_id", "resource_type", "file_format",
+        "submitted_at", "status", "reviewer", "review_note", "reviewed_at",
+    )
 
     @admin.display(description="Private document")
     def document_link(self, obj):
@@ -256,9 +260,7 @@ for model in (
     BulkRequirement,
     FarmerOffer,
     BulkOrder,
-    TractorListing,
     TractorEnquiry,
-    EquipmentListing,
     EquipmentOrder,
 ):
     admin.site.register(model, AuditedModelAdmin)
@@ -269,7 +271,7 @@ class VehicleAdmin(AuditedModelAdmin):
     list_display = ("vehicle_type", "registration_number", "owner", "district", "status", "insurance_expiry", "puc_expiry", "active")
     list_filter = ("status", "active", "listing_type", "district")
     search_fields = ("vehicle_type", "registration_number", "owner__email")
-    actions = [approve_vehicles]
+    readonly_fields = ("status", "active", "review_reason")
 
     def save_model(self, request, obj, form, change):
         previous = self.get_object(request, obj.pk) if change else None
@@ -289,6 +291,7 @@ class DriverProfileAdmin(AuditedModelAdmin):
     list_display = ("user", "licence_number", "licence_expiry", "approved", "is_available")
     list_filter = ("approved", "is_available")
     search_fields = ("user__email", "licence_number", "service_districts")
+    readonly_fields = ("approved", "review_reason")
 
 
 @admin.register(DriverTrip)
@@ -303,6 +306,7 @@ class LabProfileAdmin(AuditedModelAdmin):
     list_display = ("lab_name", "user", "registration_number", "approved")
     list_filter = ("approved",)
     search_fields = ("lab_name", "user__email", "registration_number", "service_areas")
+    readonly_fields = ("approved", "review_reason")
 
 
 @admin.register(LabTest)
@@ -310,6 +314,23 @@ class LabTestAdmin(AuditedModelAdmin):
     list_display = ("name", "lab", "category", "price", "active")
     list_filter = ("category", "active")
     search_fields = ("name", "lab__lab_name")
+    readonly_fields = ("status", "active")
+
+
+@admin.register(TractorListing)
+class TractorListingAdmin(AuditedModelAdmin):
+    list_display = ("brand", "model_name", "dealer", "district", "status", "active")
+    list_filter = ("status", "active", "condition", "district")
+    search_fields = ("brand", "model_name", "dealer__email")
+    readonly_fields = ("status", "active", "review_reason")
+
+
+@admin.register(EquipmentListing)
+class EquipmentListingAdmin(AuditedModelAdmin):
+    list_display = ("category", "brand", "model_name", "dealer", "district", "status", "active")
+    list_filter = ("status", "active", "category", "listing_type", "district")
+    search_fields = ("brand", "model_name", "dealer__email")
+    readonly_fields = ("status", "active", "review_reason")
 
 
 @admin.register(LabBooking)

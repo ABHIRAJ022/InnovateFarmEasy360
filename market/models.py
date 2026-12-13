@@ -134,6 +134,8 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
         from django.contrib.auth.models import Group
 
+        if self.role == self.Role.AREA_ADMIN and self.account_status != self.AccountStatus.APPROVED:
+            return
         group = Group.objects.filter(name=f"role:{self.role}").first()
         if group and not self.groups.filter(pk=group.pk).exists():
             self.groups.add(group)
@@ -782,12 +784,17 @@ class LabTest(models.Model):
         CROP = "crop", _("Crop testing")
 
     lab = models.ForeignKey(LabProfile, on_delete=models.CASCADE, related_name="tests")
+    status = models.CharField(
+        max_length=10,
+        choices=Listing.Status.choices,
+        default=Listing.Status.PENDING,
+    )
     name = models.CharField(max_length=140)
     category = models.CharField(max_length=10, choices=Category.choices)
     description = models.TextField()
     price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     turnaround_days = models.PositiveSmallIntegerField(default=3)
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -870,6 +877,38 @@ class AreaAdminAssignment(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["administrator", "area"], name="unique_area_admin_assignment")
+        ]
+
+
+class AreaAdminApplication(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending review")
+        APPROVED = "approved", _("Approved")
+        REJECTED = "rejected", _("Rejected")
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="area_admin_applications")
+    requested_areas = models.JSONField(default=list)
+    email_verified = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    review_reason = models.CharField(max_length=500, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_area_admin_applications",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_area_admin_application",
+            )
         ]
 
 

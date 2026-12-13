@@ -1,0 +1,14 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Apply as Area Administrator" %}{% endblock %}
+{% block content %}
+<section class="form-panel form-panel-wide">
+  <span class="eyebrow">{% trans "Area Administrator application" %}</span>
+  <h1>{% trans "Apply as Area Administrator" %}</h1>
+  <p>{% trans "Verify your email first. Your application and requested districts or PIN codes will go to the Super Admin. Applying does not grant administrator access." %}</p>
+  <form method="post" class="stack-form">{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}
+    <button class="button button-wide" type="submit">{% trans "Submit application and verify email" %}</button>
+  </form>
+</section>
+{% endblock %}
