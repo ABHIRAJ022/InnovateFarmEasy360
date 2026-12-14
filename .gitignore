@@ -11,3 +11,7 @@ htmlcov/
 .DS_Store
 .vercel/
 .vercel
+<<<<<<< HEAD
+=======
+.env*
+>>>>>>> 561597d (error)

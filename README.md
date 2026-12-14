@@ -282,6 +282,7 @@ static %}` template tag. Do not copy assets into `staticfiles/` manually.
 
 Only when `CODESPACES=true` outside Vercel, settings allow forwarded
 `*.app.github.dev` hosts and origins, localhost on ports 8000, and the HTTPS
+<<<<<<< HEAD
 proxy headers/cookies used by the Codespaces port forward. Vercel keeps the
 explicit `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` values configured for its
 real domain; the Codespaces wildcard is never enabled there.
@@ -291,6 +292,13 @@ branch, and production hostnames from `VERCEL_URL`,
 `VERCEL_BRANCH_URL`, and `VERCEL_PROJECT_PRODUCTION_URL` to
 `ALLOWED_HOSTS` and trusts their HTTPS origins for CSRF. Add any custom domain
 to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
+=======
+proxy headers/cookies used by the Codespaces port forward. On Vercel, settings
+add the deployment, branch and project production hostnames supplied by
+Vercel's system environment variables to `ALLOWED_HOSTS`. Add any custom domain
+to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`; the Codespaces wildcard is never
+enabled on Vercel.
+>>>>>>> 561597d (error)
 
 1. Push the repository to GitHub and import it into Vercel:
 
@@ -312,8 +320,8 @@ to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
    - `DJANGO_SIGNING_VALUE`: a unique, random production value.
    - `DEBUG`: `False`.
    - `DATABASE_URL`: Neon PostgreSQL URL with SSL enabled.
-   - `ALLOWED_HOSTS`: your exact Vercel hostname and any custom domain, comma
-     separated (for example `innovatefarm.vercel.app,app.example.in`).
+    - `ALLOWED_HOSTS`: any custom domain, comma separated (for example
+       `app.example.in`). Vercel deployment hostnames are added automatically.
    - `CSRF_TRUSTED_ORIGINS`: full HTTPS origins, comma separated (for example
      `https://innovatefarm.vercel.app,https://app.example.in`).
    - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`,

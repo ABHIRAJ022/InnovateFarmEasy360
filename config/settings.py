@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import dj_database_url
 from dotenv import load_dotenv
@@ -23,6 +24,7 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+<<<<<<< HEAD
 VERCEL_HOSTS = [
     os.getenv(variable, "").strip()
     for variable in (
@@ -32,6 +34,15 @@ VERCEL_HOSTS = [
     )
     if os.getenv(variable, "").strip()
 ]
+=======
+for variable in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    value = os.getenv(variable, "").strip()
+    if value:
+        parsed = urlsplit(value if "://" in value else f"//{value}")
+        if parsed.hostname:
+            ALLOWED_HOSTS.append(parsed.hostname)
+ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS))
+>>>>>>> 561597d (error)
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     if "://" in origin.strip()
