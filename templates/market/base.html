@@ -56,6 +56,8 @@
     <form class="language-form" action="{% url 'set_language' %}" method="post">{% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}"><label class="sr-only" for="language">{% trans "Language" %}</label><select id="language" name="language" aria-label="{% trans 'Language' %}"><option value="en" {% if LANGUAGE_CODE == "en" %}selected{% endif %}>{% trans "English" %}</option><option value="hi" {% if LANGUAGE_CODE == "hi" %}selected{% endif %}>{% trans "हिन्दी" %}</option><option value="gu" {% if LANGUAGE_CODE == "gu" %}selected{% endif %}>{% trans "ગુજરાતી" %}</option></select><button type="submit">{% trans "Go" %}</button></form>
   </aside>
   <main id="main" class="page-shell">
+    {% include "market/document_gate_notice.html" %}
+    {% if request.resolver_match.url_name == "role_dashboard" %}{% include "market/listing_approval_status.html" %}{% endif %}
     {% if messages %}<div class="messages" role="status" aria-live="polite">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>

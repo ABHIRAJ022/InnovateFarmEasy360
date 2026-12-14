@@ -24,25 +24,14 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
-<<<<<<< HEAD
-VERCEL_HOSTS = [
-    os.getenv(variable, "").strip()
-    for variable in (
-        "VERCEL_URL",
-        "VERCEL_BRANCH_URL",
-        "VERCEL_PROJECT_PRODUCTION_URL",
-    )
-    if os.getenv(variable, "").strip()
-]
-=======
+VERCEL_HOSTS = []
 for variable in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
     value = os.getenv(variable, "").strip()
     if value:
         parsed = urlsplit(value if "://" in value else f"//{value}")
         if parsed.hostname:
-            ALLOWED_HOSTS.append(parsed.hostname)
-ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS))
->>>>>>> 561597d (error)
+            VERCEL_HOSTS.append(parsed.hostname)
+VERCEL_HOSTS = list(dict.fromkeys(VERCEL_HOSTS))
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     if "://" in origin.strip()
@@ -187,6 +176,7 @@ EMAIL_BACKEND = (
     else "django.core.mail.backends.smtp.EmailBackend"
 )
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "InnovateFarmEasy360 <noreply@example.com>")
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "abhirajsinhggohil@gmail.com")
 
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")

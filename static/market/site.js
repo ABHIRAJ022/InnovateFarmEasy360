@@ -112,6 +112,30 @@ function initializeNavigationMenu() {
 
 initializeNavigationMenu();
 
+function disableDocumentGatedActions() {
+  if (!document.getElementById("document-gate-notice")) return;
+  const createPaths = new Set([
+    "/listings/new/",
+    "/vehicles/new/",
+    "/tractors/new/",
+    "/equipment/new/",
+    "/labs/tests/new/",
+  ]);
+  for (const link of document.querySelectorAll("a[href]")) {
+    const target = new URL(link.href, window.location.href);
+    if (!createPaths.has(target.pathname)) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.disabled = true;
+    button.className = link.className;
+    button.setAttribute("aria-describedby", "document-gate-notice");
+    button.innerHTML = link.innerHTML;
+    link.replaceWith(button);
+  }
+}
+
+disableDocumentGatedActions();
+
 function csrfToken(form) {
   return form.querySelector("[name=csrfmiddlewaretoken]")?.value
     || document.querySelector("[name=csrfmiddlewaretoken]")?.value

@@ -655,6 +655,8 @@ class AdminReviewForm(TranslatableFormMixin, forms.Form):
         cleaned = super().clean()
         if cleaned.get("action") in {"reject", "suspend"} and not cleaned.get("reason", "").strip():
             self.add_error("reason", _("A reason is required for this decision."))
+        if cleaned.get("action") == "revoke" and not cleaned.get("reason", "").strip():
+            self.add_error("reason", _("A reason is required to revoke document approval."))
         return cleaned
 
 
@@ -914,7 +916,6 @@ class VerificationDocumentForm(TranslatableFormMixin, forms.Form):
         self.fields["kind"].choices = [(kind, labels[kind]) for kind in allowed_kinds]
         if user and user.role == User.Role.VEHICLE:
             self.fields["vehicle"].queryset = Vehicle.objects.filter(owner=user).order_by("registration_number")
-            self.fields["vehicle"].required = True
         else:
             del self.fields["vehicle"]
         if not (user and user.role == User.Role.TRACTOR_DEALER):
@@ -934,13 +935,6 @@ class VerificationDocumentForm(TranslatableFormMixin, forms.Form):
             self.add_error("expires_on", _("Enter the document expiry date."))
         elif expires_on and expires_on < timezone.localdate():
             self.add_error("expires_on", _("This document must not be expired."))
-        if (
-            self.user
-            and self.user.role == User.Role.VEHICLE
-            and kind in ROLE_DOCUMENT_KINDS.get(User.Role.VEHICLE, ())
-            and not cleaned.get("vehicle")
-        ):
-            self.add_error("vehicle", _("Choose one of your vehicles."))
         if (
             self.user
             and self.user.role == User.Role.TRACTOR_DEALER

@@ -65,6 +65,7 @@ from .models import (
     VerificationDocument,
 )
 from .forms import ROLE_DOCUMENT_KINDS, RegistrationForm, TractorListingForm, VerificationDocumentForm
+from .document_gates import document_gate_for, has_required_documents
 from .services import (
     ServiceError,
     approve_vehicle_booking,
@@ -616,7 +617,7 @@ class AuthenticationTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
-        self.assertContains(response, "Too many failed sign-in attempts")
+        self.assertContains(response, "Invalid email or password")
 
     def test_password_reset_uses_one_time_code(self):
         user = User.objects.create_user(
@@ -673,7 +674,7 @@ class AuthenticationTests(TestCase):
             reverse("login"),
             {"email": user.email, "password": "WrongPassword123!"},
         )
-        self.assertContains(response, "Email or password is incorrect")
+        self.assertContains(response, "Invalid email or password")
         self.assertContains(response, f'value="{user.email}"')
 
         response = self.client.post(
@@ -730,6 +731,8 @@ class SimultaneousDeliveryAcceptanceTests(TransactionTestCase):
             quantity=Decimal("5"),
             unit="kg",
             district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
         )
         order = create_order(
             listing_id=listing.pk,
@@ -801,6 +804,8 @@ class MarketplaceWorkflowTests(TestCase):
             quantity=Decimal("5"),
             unit="kg",
             district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
         )
 
     def test_form_and_service_errors_follow_the_active_language(self):
@@ -1046,6 +1051,20 @@ class MarketplaceWorkflowTests(TestCase):
             insurance_expiry=timezone.localdate() + timedelta(days=365),
             puc_expiry=timezone.localdate() + timedelta(days=365),
         )
+        for kind, expiry in (
+            (VerificationDocument.Kind.VEHICLE_RC, None),
+            (VerificationDocument.Kind.VEHICLE_INSURANCE, timezone.localdate() + timedelta(days=365)),
+            (VerificationDocument.Kind.VEHICLE_PUC, timezone.localdate() + timedelta(days=365)),
+        ):
+            VerificationDocument.objects.create(
+                user=owner,
+                kind=kind,
+                public_id=f"private/{owner.pk}/{kind}",
+                resource_type="raw",
+                file_format="pdf",
+                status=VerificationDocument.Status.VERIFIED,
+                expires_on=expiry,
+            )
         start = timezone.now() + timedelta(days=2)
         first = VehicleBooking.objects.create(
             vehicle=vehicle,
@@ -1115,6 +1134,204 @@ class MarketplaceWorkflowTests(TestCase):
         )
         bulk_order.refresh_from_db()
         self.assertEqual(bulk_order.status, BulkOrder.Status.DELIVERED)
+
+
+class DocumentGateTests(TestCase):
+    def make_user(self, role, email, **overrides):
+        values = {
+            "email": email,
+            "password": "StrongPassword123!",
+            "role": role,
+            "is_active": True,
+            "email_verified": True,
+            "account_status": User.AccountStatus.APPROVED,
+        }
+        values.update(overrides)
+        return User.objects.create_user(**values)
+
+    def add_document(self, user, kind, *, status=VerificationDocument.Status.VERIFIED, expires_on=None, brand_name=""):
+        return VerificationDocument.objects.create(
+            user=user,
+            kind=kind,
+            brand_name=brand_name,
+            public_id=f"private/{user.pk}/{kind}/{brand_name or 'account'}",
+            resource_type="raw",
+            file_format="pdf",
+            status=status,
+            expires_on=expires_on,
+        )
+
+    def test_roles_without_required_documents_can_list_and_role_documents_are_status_checked(self):
+        farmer = self.make_user(User.Role.FARMER, "farmer-docs@example.test")
+        shopkeeper = self.make_user(User.Role.SHOPKEEPER, "shop-docs@example.test")
+        self.assertTrue(has_required_documents(farmer))
+        self.assertEqual(document_gate_for(shopkeeper)[0]["state"], "Missing")
+
+        pending = self.add_document(
+            shopkeeper,
+            VerificationDocument.Kind.SHOP_LICENCE,
+            status=VerificationDocument.Status.PENDING,
+        )
+        self.assertEqual(document_gate_for(shopkeeper)[0]["state"], "Pending Super Admin approval")
+        pending.status = VerificationDocument.Status.VERIFIED
+        pending.expires_on = timezone.localdate() - timedelta(days=1)
+        pending.save(update_fields=["status", "expires_on"])
+        self.assertEqual(document_gate_for(shopkeeper)[0]["state"], "Expired")
+        pending.expires_on = None
+        pending.save(update_fields=["expires_on"])
+        self.assertTrue(has_required_documents(shopkeeper))
+
+    def test_missing_documents_block_get_and_post_for_all_listing_types(self):
+        routes = (
+            (User.Role.SHOPKEEPER, "shop-create@example.test", "listing_create", {}),
+            (User.Role.VEHICLE, "vehicle-create@example.test", "vehicle_create", {}),
+            (User.Role.TRACTOR_DEALER, "tractor-create@example.test", "tractor_listing_create", {"dealer_brands": "Mahindra"}),
+            (User.Role.EQUIPMENT_DEALER, "equipment-create@example.test", "equipment_listing_create", {}),
+            (User.Role.LAB_OWNER, "lab-create@example.test", "lab_test_create", {}),
+        )
+        for role, email, route_name, overrides in routes:
+            with self.subTest(role=role):
+                user = self.make_user(role, email, **overrides)
+                self.client.force_login(user)
+                for method in (self.client.get, self.client.post):
+                    response = method(reverse(route_name), {}) if method == self.client.post else method(reverse(route_name))
+                    self.assertRedirects(response, reverse("account_documents"), fetch_redirect_response=False)
+                self.client.logout()
+        self.assertFalse(Listing.objects.filter(title__startswith="Bypass").exists())
+        self.assertFalse(Vehicle.objects.filter(vehicle_type="Bypass").exists())
+        self.assertFalse(TractorListing.objects.filter(model_name="Bypass").exists())
+        self.assertFalse(EquipmentListing.objects.filter(model_name="Bypass").exists())
+        self.assertFalse(LabTest.objects.filter(name="Bypass").exists())
+
+    def test_expired_seller_document_hides_product_and_blocks_direct_order(self):
+        seller = self.make_user(User.Role.SHOPKEEPER, "seller-gated@example.test")
+        buyer = self.make_user(User.Role.FARMER, "buyer-gated@example.test")
+        self.add_document(
+            seller,
+            VerificationDocument.Kind.SHOP_LICENCE,
+            expires_on=timezone.localdate() - timedelta(days=1),
+        )
+        listing = Listing.objects.create(
+            seller=seller,
+            title="Gated seeds",
+            description="Approved stock",
+            category=Listing.Category.SEEDS,
+            price=Decimal("10"),
+            quantity=Decimal("5"),
+            unit="kg",
+            district="Ahmedabad",
+            active=True,
+            status=Listing.Status.APPROVED,
+        )
+        self.assertNotContains(self.client.get(reverse("marketplace")), listing.title)
+        self.client.force_login(buyer)
+        response = self.client.post(
+            reverse("order_create", args=[listing.pk]),
+            {"quantity": "1", "payment_method": Order.PaymentMethod.COD},
+        )
+        self.assertRedirects(response, reverse("marketplace"), fetch_redirect_response=False)
+        self.assertFalse(Order.objects.filter(listing=listing).exists())
+        listing.refresh_from_db()
+        self.assertEqual(listing.quantity, Decimal("5.000"))
+
+    def test_super_admin_cannot_publish_listing_without_current_documents(self):
+        seller = self.make_user(User.Role.SHOPKEEPER, "pending-docs@example.test")
+        self.add_document(
+            seller,
+            VerificationDocument.Kind.SHOP_LICENCE,
+            status=VerificationDocument.Status.PENDING,
+        )
+        listing = Listing.objects.create(
+            seller=seller,
+            title="Awaiting document approval",
+            description="Private until reviewed",
+            category=Listing.Category.SEEDS,
+            price=Decimal("10"),
+            quantity=Decimal("5"),
+            district="Ahmedabad",
+            status=Listing.Status.PENDING,
+            active=False,
+        )
+        administrator = User.objects.create_superuser(
+            email="document-reviewer@example.test",
+            password="StrongPassword123!",
+        )
+        self.client.force_login(administrator)
+        session = self.client.session
+        session["admin_otp_verified"] = True
+        session.save()
+        response = self.client.post(
+            reverse("super_admin_review", kwargs={"kind": "listing", "object_id": listing.pk}),
+            {"action": "approve", "expected_status": Listing.Status.PENDING},
+        )
+        self.assertEqual(response.status_code, 403)
+        listing.refresh_from_db()
+        self.assertEqual(listing.status, Listing.Status.PENDING)
+        self.assertFalse(listing.active)
+
+    def test_super_admin_can_revoke_document_and_hide_approved_product(self):
+        seller = self.make_user(User.Role.SHOPKEEPER, "revoked-docs@example.test")
+        document = self.add_document(seller, VerificationDocument.Kind.SHOP_LICENCE)
+        listing = Listing.objects.create(
+            seller=seller,
+            title="Product hidden after revocation",
+            description="Previously approved product",
+            category=Listing.Category.SEEDS,
+            price=Decimal("10"),
+            quantity=Decimal("5"),
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        administrator = User.objects.create_superuser(
+            email="document-revoker@example.test",
+            password="StrongPassword123!",
+        )
+        self.client.force_login(administrator)
+        session = self.client.session
+        session["admin_otp_verified"] = True
+        session.save()
+        review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "document", "object_id": document.pk},
+        )
+        self.assertContains(self.client.get(review_url), "Revoke approval")
+        response = self.client.post(
+            review_url,
+            {"action": "revoke", "reason": "Licence information is no longer valid."},
+        )
+        self.assertRedirects(response, reverse("super_admin_dashboard"))
+        document.refresh_from_db()
+        listing.refresh_from_db()
+        self.assertEqual(document.status, VerificationDocument.Status.REJECTED)
+        self.assertEqual(document.review_note, "Licence information is no longer valid.")
+        self.assertTrue(listing.active)
+        self.assertNotContains(self.client.get(reverse("marketplace")), listing.title)
+        with self.assertRaises(ValidationError):
+            create_order(
+                listing_id=listing.pk,
+                buyer=self.make_user(User.Role.FARMER, "revocation-buyer@example.test"),
+                quantity=Decimal("1"),
+                payment_method=Order.PaymentMethod.COD,
+            )
+
+    def test_owner_dashboard_shows_listing_rejection_reason(self):
+        farmer = self.make_user(User.Role.FARMER, "listing-owner@example.test")
+        listing = Listing.objects.create(
+            seller=farmer,
+            title="Rejected harvest listing",
+            description="Updated copy",
+            category=Listing.Category.CROPS,
+            price=Decimal("20"),
+            quantity=Decimal("4"),
+            district="Ahmedabad",
+            status=Listing.Status.REJECTED,
+            review_reason="Add a clearer harvest date.",
+        )
+        self.client.force_login(farmer)
+        response = self.client.get(reverse("role_dashboard", kwargs={"role": "farmer"}))
+        self.assertContains(response, listing.get_status_display())
+        self.assertContains(response, "Add a clearer harvest date.")
 
 
 class PageRenderingTests(TestCase):
@@ -1587,6 +1804,14 @@ class AddedRoleSecurityTests(TestCase):
             registration_document_id="private/capacity.pdf",
             registration_document_format="pdf",
             approved=True,
+        )
+        VerificationDocument.objects.create(
+            user=lab_user,
+            kind=VerificationDocument.Kind.ACCREDITATION,
+            public_id="private/capacity-lab/accreditation.pdf",
+            resource_type="raw",
+            file_format="pdf",
+            status=VerificationDocument.Status.VERIFIED,
         )
         test = LabTest.objects.create(
             lab=lab,
@@ -2318,18 +2543,59 @@ class ApprovalWorkflowTests(TestCase):
         self.assertEqual(farmer.account_status, User.AccountStatus.REJECTED)
         notice = Notification.objects.get(recipient=farmer)
         self.assertIn("Please provide a readable identity document.", notice.message)
+        self.assertIn(f"mailto:{settings.SUPPORT_EMAIL}", mail.outbox[-1].body)
+
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("account_status")).status_code, 404)
+        response = self.client.post(
+            reverse("login"),
+            {"email": farmer.email, "password": "StrongPassword123!"},
+        )
+        self.assertRedirects(response, reverse("verify_otp"))
+        self.assertContains(self.client.get(reverse("verify_otp")), "Verify to correct and resubmit")
+        code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+        response = self.client.post(reverse("verify_otp"), {"code": code})
+        self.assertRedirects(response, reverse("account_status"))
+        status_page = self.client.get(reverse("account_status"))
+        self.assertContains(status_page, "Please provide a readable identity document.")
+        self.assertContains(status_page, f'href="mailto:{settings.SUPPORT_EMAIL}"')
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_suspension_ends_sessions_and_shows_support_contact(self):
+        farmer = User.objects.create_user(
+            email="suspended@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            district="Ahmedabad",
+            pincode="380001",
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+            is_active=True,
+        )
+        farmer_client = Client()
+        farmer_client.force_login(farmer)
+        self.login_admin(self.client, self.area_admin)
+        response = self.client.post(
+            reverse("area_admin_user_action", args=[farmer.pk]),
+            {
+                "action": "suspend",
+                "reason": "Account review required.",
+                "expected_status": User.AccountStatus.APPROVED,
+            },
+        )
+        self.assertRedirects(response, reverse("area_admin_dashboard"))
+        revoked_response = farmer_client.get(reverse("dashboard"))
+        self.assertEqual(revoked_response.status_code, 302)
+        self.assertTrue(revoked_response.url.startswith(reverse("login")))
 
         self.client.logout()
         response = self.client.post(
             reverse("login"),
             {"email": farmer.email, "password": "StrongPassword123!"},
         )
-        self.assertRedirects(response, reverse("account_status"))
-        self.assertContains(
-            self.client.get(reverse("account_status")),
-            "Please provide a readable identity document.",
-        )
-        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "Your account has been suspended")
+        self.assertContains(response, f'href="mailto:{settings.SUPPORT_EMAIL}"')
+        self.assertIn(f"mailto:{settings.SUPPORT_EMAIL}", mail.outbox[-1].body)
 
     def test_area_admin_application_requires_otp_and_super_admin_decision(self):
         response = self.client.post(
@@ -2597,6 +2863,23 @@ class DealerRoleWorkflowTests(TestCase):
             dealer_categories="trolleys",
             district="Ahmedabad",
             pincode="380001",
+        )
+        VerificationDocument.objects.create(
+            user=self.tractor_dealer,
+            kind=VerificationDocument.Kind.DEALER_BRAND_AUTH,
+            brand_name="Mahindra",
+            public_id="private/tractor-dealer/mahindra-auth.pdf",
+            resource_type="raw",
+            file_format="pdf",
+            status=VerificationDocument.Status.VERIFIED,
+        )
+        VerificationDocument.objects.create(
+            user=self.equipment_dealer,
+            kind=VerificationDocument.Kind.BUSINESS_REGISTRATION,
+            public_id="private/equipment-dealer/business.pdf",
+            resource_type="raw",
+            file_format="pdf",
+            status=VerificationDocument.Status.VERIFIED,
         )
 
     def test_registration_requires_each_dealer_role_profile(self):
@@ -3529,13 +3812,14 @@ class AccountPagesTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("vehicle", form.errors)
 
-    def test_vehicle_owner_must_create_a_vehicle_before_document_upload(self):
+    def test_vehicle_owner_can_submit_account_documents_before_first_vehicle(self):
         owner = self.create_account(User.Role.VEHICLE, "vehicle-without-listing@account.example.test")
         self.client.force_login(owner)
         response = self.client.get(reverse("account_documents"))
-        self.assertContains(response, "Add a vehicle before uploading its documents.")
+        self.assertContains(response, "Account vehicle registration")
+        self.assertContains(response, "Leave this blank to submit documents before adding your first vehicle.")
         self.assertContains(response, reverse("vehicle_create"))
-        self.assertNotContains(response, "data-cloudinary-document-upload")
+        self.assertContains(response, "data-cloudinary-document-upload")
 
     def test_document_status_includes_rejection_reason_and_expiration(self):
         farmer = self.create_account(User.Role.FARMER, "document-status@account.example.test")

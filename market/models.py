@@ -230,9 +230,9 @@ class Listing(models.Model):
     district = models.CharField(max_length=80)
     image_url = models.URLField(blank=True)
     media_type = models.CharField(max_length=8, choices=MediaType.choices, default=MediaType.IMAGE)
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=False)
     verified = models.BooleanField(default=False)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     review_reason = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -555,9 +555,9 @@ class Vehicle(models.Model):
     puc_expiry = models.DateField(null=True, blank=True)
     photos = models.JSONField(default=list, blank=True)
     video_url = models.URLField(blank=True)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     review_reason = models.CharField(max_length=500, blank=True)
-    active = models.BooleanField(default=True)
+    active = models.BooleanField(default=False)
 
     @property
     def documents_valid(self):
@@ -812,6 +812,7 @@ class LabTest(models.Model):
         choices=Listing.Status.choices,
         default=Listing.Status.PENDING,
     )
+    review_reason = models.CharField(max_length=500, blank=True)
     name = models.CharField(max_length=140)
     category = models.CharField(max_length=10, choices=Category.choices)
     description = models.TextField()

@@ -12,6 +12,96 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Your account approval is pending with your Area Admin."
+msgstr "તમારા ખાતાની મંજૂરી વિસ્તાર એડમિન પાસે બાકી છે."
+
+msgid "Your account has been rejected by the Area Admin. Reason:"
+msgstr "તમારું ખાતું વિસ્તાર એડમિન દ્વારા નકારવામાં આવ્યું છે. કારણ:"
+msgid "If you need help, contact your Area Admin or email"
+msgstr "મદદ માટે તમારા વિસ્તાર એડમિનનો સંપર્ક કરો અથવા ઈમેલ કરો"
+
+msgid "Your account is suspended. For help, email"
+msgstr "તમારું ખાતું સ્થગિત છે. મદદ માટે ઈમેલ કરો"
+msgid "Your account has been suspended. For help, contact support."
+msgstr "તમારું ખાતું સ્થગિત કરવામાં આવ્યું છે. મદદ માટે સહાય ટીમનો સંપર્ક કરો."
+
+msgid "Invalid email or password"
+msgstr "ઈમેલ અથવા પાસવર્ડ અમાન્ય છે"
+msgid "For account help, email"
+msgstr "ખાતા સંબંધિત મદદ માટે ઈમેલ કરો"
+
+msgid "After verification, you can correct your details and resubmit for approval."
+msgstr "ચકાસણી પછી, તમે તમારી વિગતો સુધારીને મંજૂરી માટે ફરીથી મોકલી શકો છો."
+msgid "Verify to correct and resubmit"
+msgstr "સુધારીને ફરી મોકલવા માટે ચકાસો"
+
+msgid "For help, email %(email)s: mailto:%(email)s"
+msgstr "મદદ માટે %(email)s પર ઈમેલ કરો: mailto:%(email)s"
+msgid "Required documents need Super Admin approval"
+msgstr "જરૂરી દસ્તાવેજો માટે સુપર એડમિનની મંજૂરી જરૂરી છે"
+
+msgid "You cannot create or publish this listing until every required document is approved and current."
+msgstr "બધા જરૂરી દસ્તાવેજો મંજૂર અને માન્ય ન થાય ત્યાં સુધી તમે આ સૂચિ બનાવી કે પ્રકાશિત કરી શકતા નથી."
+msgid "Required documents must be approved and current before you can create or edit listings. Review their status on the Documents page."
+msgstr "સૂચિ બનાવતા કે સંપાદિત કરતા પહેલાં બધા જરૂરી દસ્તાવેજો મંજૂર અને માન્ય હોવા જોઈએ. દસ્તાવેજો પેજ પર તેમની સ્થિતિ જુઓ."
+
+msgid "Approve all current required documents before approving this listing."
+msgstr "આ સૂચિ મંજૂર કરતાં પહેલાં બધા જરૂરી અને માન્ય દસ્તાવેજો મંજૂર કરો."
+msgid "Current Super Admin-approved documents are required to manage tractor requests."
+msgstr "ટ્રેક્ટરની વિનંતીઓ સંભાળવા માટે સુપર એડમિન દ્વારા મંજૂર માન્ય દસ્તાવેજો જરૂરી છે."
+
+msgid "Current Super Admin-approved owner documents are required to accept bookings."
+msgstr "બુકિંગ સ્વીકારવા માટે માલિકના સુપર એડમિન-મંજૂર માન્ય દસ્તાવેજો જરૂરી છે."
+msgid "Pending Super Admin approval"
+msgstr "સુપર એડમિનની મંજૂરી બાકી છે"
+
+msgid "Expiry date missing"
+msgstr "સમાપ્તિ તારીખ આપેલી નથી"
+msgid "Not approved"
+msgstr "મંજૂર નથી"
+
+msgid "Account vehicle registration"
+msgstr "ખાતાનું વાહન નોંધણી પ્રમાણપત્ર"
+msgid "Account vehicle insurance"
+msgstr "ખાતાનો વાહન વીમો"
+
+msgid "Account vehicle PUC"
+msgstr "ખાતાનું વાહન PUC પ્રમાણપત્ર"
+msgid "Vehicle (optional for account-level verification)"
+msgstr "વાહન (ખાતા-સ્તરની ચકાસણી માટે વૈકલ્પિક)"
+
+msgid "Leave this blank to submit documents before adding your first vehicle."
+msgstr "પ્રથમ વાહન ઉમેરતા પહેલાં દસ્તાવેજો મોકલવા માટે આ ખાલી રાખો."
+msgid "Listing approval status"
+msgstr "સૂચિ મંજૂરીની સ્થિતિ"
+
+msgid "You have not submitted any listings for review."
+msgstr "તમે સમીક્ષા માટે કોઈ સૂચિ મોકલી નથી."
+
+msgid "Submit your account documents, then add your first vehicle."
+msgstr "તમારા ખાતાના દસ્તાવેજો મોકલો, પછી તમારું પ્રથમ વાહન ઉમેરો."
+
+msgid "Your Area Administrator access was %(status)s. %(reason)s"
+msgstr "તમારો વિસ્તાર એડમિન પ્રવેશ %(status)s કરવામાં આવ્યો. %(reason)s"
+
+msgid "A reason is required to revoke document approval."
+msgstr "દસ્તાવેજની મંજૂરી રદ કરવા માટે કારણ જરૂરી છે."
+
+msgid "Revoke approval"
+msgstr "મંજૂરી રદ કરો"
+
+msgid "Your approved document was revoked. Reason: %(reason)s."
+msgstr "તમારા મંજૂર દસ્તાવેજની મંજૂરી રદ કરવામાં આવી. કારણ: %(reason)s."
+
+msgid "Recently approved documents"
+msgstr "તાજેતરમાં મંજૂર કરેલા દસ્તાવેજો"
+
+msgid "View or revoke approval"
+msgstr "મંજૂરી જુઓ અથવા રદ કરો"
+
+msgid "No approved documents."
+msgstr "કોઈ મંજૂર દસ્તાવેજો નથી."
+
 #: market/admin.py:104
 msgid "Add a rejection reason to each document before using this action."
 msgstr "દરેક દસ્તાવેજ નકારતાં પહેલાં કારણ લખો."
@@ -851,16 +941,12 @@ msgid "Document"
 msgstr "દસ્તાવેજ"
 
 #: market/forms.py:934
-#, fuzzy
-#| msgid "Enter the code sent to"
 msgid "Enter the document expiry date."
-msgstr "પર મોકલેલ કોડ દાખલ કરો"
+msgstr "દસ્તાવેજની સમાપ્તિ તારીખ દાખલ કરો."
 
 #: market/forms.py:943
-#, fuzzy
-#| msgid "Select one of your vehicles (optional)"
 msgid "Choose one of your vehicles."
-msgstr "તમારા વાહનોમાંથી એક પસંદ કરો (વૈકલ્પિક)"
+msgstr "તમારા વાહનોમાંથી એક પસંદ કરો."
 
 #: market/forms.py:956
 msgid "Choose a brand listed on your dealer profile."
@@ -1903,10 +1989,8 @@ msgid "Your verified account is waiting for approval."
 msgstr "તમારું ચકાસાયેલ ખાતું મંજૂરીની રાહ જોઈ રહ્યું છે."
 
 #: market/views.py:329
-#, fuzzy
-#| msgid "Documents waiting for Super Admin review"
 msgid "A professional profile is waiting for Super Admin review."
-msgstr "સુપર એડમિનની સમીક્ષા માટે બાકી દસ્તાવેજો"
+msgstr "એક વ્યાવસાયિક પ્રોફાઇલ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહી છે."
 
 #: market/views.py:344
 msgid "An account already uses this email or an application is pending."
@@ -2077,10 +2161,8 @@ msgid "Driver availability updated."
 msgstr "ડ્રાઇવરની ઉપલબ્ધતા અપડેટ કરી."
 
 #: market/views.py:1168
-#, fuzzy
-#| msgid "Your laboratory test was submitted for Super Admin review."
 msgid "A laboratory test is waiting for Super Admin review."
-msgstr "તમારું પ્રયોગશાળા પરીક્ષણ સુપર એડમિનની સમીક્ષા માટે મોકલાયું."
+msgstr "એક પ્રયોગશાળા પરીક્ષણ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહ્યું છે."
 
 #: market/views.py:1172
 msgid "Your laboratory test was submitted for Super Admin review."
@@ -2448,10 +2530,8 @@ msgid "This document has already been submitted."
 msgstr "આ દસ્તાવેજ પહેલાથી જ સબમિટ કરવામાં આવ્યો છે."
 
 #: market/views.py:3261
-#, fuzzy
-#| msgid "Your verification document was submitted for Super Admin review."
 msgid "A verification document is waiting for Super Admin review."
-msgstr "તમારો ચકાસણી દસ્તાવેજ સુપર એડમિનની સમીક્ષા માટે મોકલાયો."
+msgstr "એક ચકાસણી દસ્તાવેજ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહ્યો છે."
 
 #: market/views.py:3265
 msgid "Your verification document was submitted for Super Admin review."
@@ -2467,10 +2547,8 @@ msgid "Choose a supported private document type."
 msgstr "સમર્થિત ખાનગી દસ્તાવેજ પ્રકાર પસંદ કરો."
 
 #: market/views.py:3366 market/views.py:3382
-#, fuzzy
-#| msgid "Tractor listing submitted for Super Admin review."
 msgid "A tractor listing is waiting for Super Admin review."
-msgstr "ટ્રેક્ટરની સૂચિ સુપર એડમિનની સમીક્ષા માટે મોકલવામાં આવી છે."
+msgstr "ટ્રેક્ટરની એક સૂચિ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહી છે."
 
 #: market/views.py:3370 market/views.py:3386
 msgid "Your tractor listing was submitted for Super Admin review."
@@ -2485,10 +2563,8 @@ msgid "List a tractor"
 msgstr "ટ્રેક્ટરની યાદી બનાવો"
 
 #: market/views.py:3409
-#, fuzzy
-#| msgid "Equipment listing submitted for Super Admin review."
 msgid "An equipment listing is waiting for Super Admin review."
-msgstr "સાધનોની સૂચિ સુપર એડમિનની સમીક્ષા માટે મોકલવામાં આવી છે."
+msgstr "સાધનોની એક સૂચિ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહી છે."
 
 #: market/views.py:3413
 msgid "Your equipment listing was submitted for Super Admin review."
@@ -2597,10 +2673,8 @@ msgid "Your pharmacy licence must be verified before listing products."
 msgstr "ઉત્પાદનોની યાદી આપતા પહેલા તમારા ફાર્મસી લાઇસન્સ ચકાસવામાં આવશ્યક છે."
 
 #: market/views.py:3929
-#, fuzzy
-#| msgid "Your product listing was submitted for Super Admin review."
 msgid "A product listing is waiting for Super Admin review."
-msgstr "તમારા ઉત્પાદનની સૂચિ સુપર એડમિનની સમીક્ષા માટે મોકલાઈ."
+msgstr "ઉત્પાદનની એક સૂચિ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહી છે."
 
 #: market/views.py:3933
 msgid "Your product listing was submitted for Super Admin review."
@@ -2615,10 +2689,8 @@ msgid "Create a listing"
 msgstr "સૂચિ બનાવો"
 
 #: market/views.py:3960
-#, fuzzy
-#| msgid "Your edited product listing was submitted for Super Admin review."
 msgid "An edited product listing is waiting for Super Admin review."
-msgstr "તમારા સુધારેલા ઉત્પાદનની સૂચિ સુપર એડમિનની સમીક્ષા માટે મોકલાઈ."
+msgstr "સુધારેલી ઉત્પાદન સૂચિ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહી છે."
 
 #: market/views.py:3964
 msgid "Your edited product listing was submitted for Super Admin review."
@@ -2677,10 +2749,8 @@ msgid "Worker selected. Their phone is now visible in your dashboard."
 msgstr "કાર્યકર પસંદ કર્યો. તેમનો ફોન હવે તમારા ડેશબોર્ડમાં દેખાય છે."
 
 #: market/views.py:4162
-#, fuzzy
-#| msgid "Your vehicle listing was submitted for Super Admin review."
 msgid "A vehicle listing is waiting for Super Admin review."
-msgstr "તમારી વાહનની સૂચિ સુપર એડમિનની સમીક્ષા માટે મોકલાઈ."
+msgstr "વાહનની એક સૂચિ સુપર એડમિનની સમીક્ષા માટે રાહ જોઈ રહી છે."
 
 #: market/views.py:4166
 msgid "Your vehicle listing was submitted for Super Admin review."
@@ -3507,10 +3577,8 @@ msgid "Accept invitation"
 msgstr "આમંત્રણ સ્વીકારો"
 
 #: templates/market/area_admin_item_detail.html:3
-#, fuzzy
-#| msgid "View order details"
 msgid "Area review detail"
-msgstr "ઓર્ડરની વિગતો જુઓ"
+msgstr "વિસ્તાર સમીક્ષા વિગતો"
 
 #: templates/market/area_admin_item_detail.html:6
 #: templates/market/area_admin_user_detail.html:6

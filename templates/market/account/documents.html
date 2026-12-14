@@ -8,6 +8,7 @@
   <p>{% trans "Documents are private until the Super Admin reviews them. Re-upload a document to submit its latest copy for approval." %}</p>
 </section>
 {% if not cloudinary_configured %}<p class="notice-panel" role="status">{% trans "Document uploads are unavailable because Cloudinary is not configured. You can still view your document statuses." %}</p>{% endif %}
+{% if user.role == "vehicle" and not has_vehicles %}<p class="notice-panel">{% trans "Submit your account documents, then add your first vehicle." %} <a href="{% url 'vehicle_create' %}">{% trans "Add a vehicle" %}</a></p>{% endif %}
 {% if user.role == "worker" %}
   <p class="notice-panel">{% trans "No documents are required for your role." %}</p>
 {% else %}
@@ -40,7 +41,7 @@
       {% endfor %}
     </div>
   </section>
-  {% if has_document_types and user.role != "vehicle" or user.role == "vehicle" and has_vehicles %}
+  {% if has_document_types %}
     <section class="form-panel form-panel-wide">
       <h2>{% trans "Upload or re-upload a document" %}</h2>
       <p>{% trans "Choose an allowed document type. Your upload is private and is sent to the Super Admin for review." %}</p>
@@ -51,7 +52,7 @@
         {{ document_form.file_format }}
         <div class="field"><label for="{{ document_form.kind.id_for_label }}">{% trans "Document type" %}</label>{{ document_form.kind }}{{ document_form.kind.errors }}</div>
         {% if document_form.brand_name %}<div class="field"><label for="{{ document_form.brand_name.id_for_label }}">{% trans "Authorised tractor brand" %}</label>{{ document_form.brand_name }}{{ document_form.brand_name.errors }}</div>{% endif %}
-        {% if document_form.vehicle %}<div class="field"><label for="{{ document_form.vehicle.id_for_label }}">{% trans "Vehicle" %}</label>{{ document_form.vehicle }}{{ document_form.vehicle.errors }}</div>{% endif %}
+        {% if document_form.vehicle %}<div class="field"><label for="{{ document_form.vehicle.id_for_label }}">{% trans "Vehicle (optional for account-level verification)" %}</label>{{ document_form.vehicle }}{{ document_form.vehicle.errors }}{% if not has_vehicles %}<small>{% trans "Leave this blank to submit documents before adding your first vehicle." %}</small>{% endif %}</div>{% endif %}
         {% if document_form.expires_on %}<div class="field"><label for="{{ document_form.expires_on.id_for_label }}">{% trans "Expiry date (for licences, insurance and PUC)" %}</label>{{ document_form.expires_on }}{{ document_form.expires_on.errors }}</div>{% endif %}
         <div class="field">
           <label for="verification-file">{% trans "Choose a document file" %}</label>

@@ -1,0 +1,13 @@
+{% load i18n %}
+{% if document_gate %}
+<section class="notice-panel" id="document-gate-notice" role="status" aria-live="polite">
+  <strong>{% trans "Required documents need Super Admin approval" %}</strong>
+  <p>{% trans "You cannot create or publish this listing until every required document is approved and current." %}</p>
+  <ul>
+    {% for item in document_gate %}
+      <li>{{ item.label }}{% if item.brand_name %} · {{ item.brand_name }}{% endif %}: {{ item.state }}{% if item.reason %} · {{ item.reason }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <a class="button button-small" href="{% url 'account_documents' %}">{% trans "Review documents" %}</a>
+</section>
+{% endif %}

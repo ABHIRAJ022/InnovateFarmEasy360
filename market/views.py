@@ -12,6 +12,7 @@ import razorpay
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import (
+    SESSION_KEY,
     authenticate,
     get_user_model,
     login,
@@ -27,6 +28,7 @@ from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, IntegrityError, OperationalError, connection, transaction
 from django.db.models import Exists, F, Q, Sum
+from django.contrib.sessions.models import Session
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -134,6 +136,12 @@ from .services import (
     verify_lab_razorpay_payment,
     transition_driver_trip,
 )
+from .document_gates import (
+    document_gate_for,
+    eligible_dealer_ids,
+    filter_document_eligible,
+    has_required_documents,
+)
 from .seo import INDEXABLE_URL_NAMES
 from .permissions import (
     EARNING_ROLES,
@@ -178,6 +186,30 @@ MEDIA_UPLOAD_ROLES = SELLER_ROLES | DEALER_ROLES
 
 def client_ip(request):
     return request.META.get("REMOTE_ADDR")
+
+
+def invalidate_user_sessions(user):
+    user_id = str(user.pk)
+    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        session_data = session.get_decoded()
+        associated_ids = (
+            session_data.get(SESSION_KEY),
+            session_data.get("account_review_user_id"),
+            session_data.get("account_review_otp_user_id"),
+            session_data.get("pending_resubmission_user_id"),
+        )
+        if user_id in {str(value) for value in associated_ids if value is not None}:
+            session.delete()
+
+
+def require_listing_documents(request):
+    if has_required_documents(request.user):
+        return None
+    messages.error(
+        request,
+        _("Required documents must be approved and current before you can create or edit listings. Review their status on the Documents page."),
+    )
+    return redirect("account_documents")
 
 
 def signed_in_destination(user):
@@ -265,20 +297,17 @@ def role_required(*roles):
 
 
 def home(request):
-    listings = (
+    listings = filter_document_eligible(
         Listing.objects.filter(
             active=True,
             quantity__gt=0,
             status=Listing.Status.APPROVED,
             seller__account_status=User.AccountStatus.APPROVED,
         )
-        .exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False)
-        .exclude(
-            Q(seller__role=User.Role.PHARMA)
-            & (Q(seller__licence_expiry__isnull=True) | Q(seller__licence_expiry__lt=timezone.localdate()))
-        )
-        .select_related("seller")[:6]
+        .select_related("seller"),
+        "seller",
     )
+    listings = listings[:6]
     return render(request, "market/home.html", {"listings": listings})
 
 
@@ -574,6 +603,18 @@ def verify_otp_view(request):
         return signed_in_destination(request.user)
     admin_login_email = request.session.get("pending_admin_login_email")
     application_id = request.session.get("pending_area_admin_application_id")
+    resubmission_id = request.session.get("pending_resubmission_user_id")
+    resubmission_user = (
+        UserModel.objects.filter(
+            pk=resubmission_id,
+            account_status=User.AccountStatus.REJECTED,
+            email_verified=True,
+        ).first()
+        if resubmission_id
+        else None
+    )
+    if resubmission_id and not resubmission_user:
+        request.session.pop("pending_resubmission_user_id", None)
     application = None
     if application_id:
         application = AreaAdminApplication.objects.filter(
@@ -585,6 +626,7 @@ def verify_otp_view(request):
     email = (
         admin_login_email
         or (application.user.email if application else None)
+        or (resubmission_user.email if resubmission_user else None)
         or request.session.get("pending_verify_email")
     )
     purpose = (
@@ -641,6 +683,11 @@ def verify_otp_view(request):
                 )
                 messages.success(request, _("Your application was verified and sent to the Super Admin."))
                 return redirect("area_admin_application_status")
+            if resubmission_user:
+                request.session.pop("pending_resubmission_user_id", None)
+                request.session["account_review_user_id"] = resubmission_user.pk
+                request.session["account_review_otp_user_id"] = resubmission_user.pk
+                return redirect("account_status")
             user.email_verified = True
             user.is_active = False
             user.account_status = User.AccountStatus.PENDING
@@ -661,7 +708,11 @@ def verify_otp_view(request):
     return render(
         request,
         "market/verify_otp.html",
-        {"email": email, "is_admin_login": bool(admin_login_email)},
+        {
+            "email": email,
+            "is_admin_login": bool(admin_login_email),
+            "is_resubmission": bool(resubmission_user),
+        },
     )
 
 
@@ -669,6 +720,16 @@ def verify_otp_view(request):
 def resend_otp(request):
     admin_login_email = request.session.get("pending_admin_login_email")
     application_id = request.session.get("pending_area_admin_application_id")
+    resubmission_id = request.session.get("pending_resubmission_user_id")
+    resubmission_user = (
+        UserModel.objects.filter(
+            pk=resubmission_id,
+            account_status=User.AccountStatus.REJECTED,
+            email_verified=True,
+        ).first()
+        if resubmission_id
+        else None
+    )
     application = (
         AreaAdminApplication.objects.filter(
             pk=application_id,
@@ -680,6 +741,7 @@ def resend_otp(request):
     email = (
         admin_login_email
         or (application.user.email if application else None)
+        or (resubmission_user.email if resubmission_user else None)
         or request.session.get("pending_verify_email")
     )
     if not email:
@@ -710,10 +772,22 @@ def login_view(request):
             ip_address=client_ip(request)
         ).count() >= 20
         if blocked:
-            messages.error(request, _("Too many failed sign-in attempts. Try again later."))
+            messages.error(request, _("Invalid email or password"))
         else:
             user = authenticate(request, email=email, password=form.cleaned_data["password"])
-            LoginAttempt.objects.create(email=email, ip_address=client_ip(request), successful=bool(user))
+            applicant = UserModel.objects.filter(email__iexact=email).first()
+            password_valid = bool(
+                user
+                or (
+                    applicant
+                    and applicant.check_password(form.cleaned_data["password"])
+                )
+            )
+            LoginAttempt.objects.create(
+                email=email,
+                ip_address=client_ip(request),
+                successful=password_valid,
+            )
             if user:
                 if user.role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
                     try:
@@ -726,12 +800,7 @@ def login_view(request):
                         return redirect("verify_otp")
                 login(request, user)
                 return apply_preferred_language(signed_in_destination(user), user)
-            applicant = UserModel.objects.filter(email__iexact=email).first()
-            if (
-                applicant
-                and applicant.check_password(form.cleaned_data["password"])
-                and applicant.account_status != User.AccountStatus.APPROVED
-            ):
+            if password_valid and applicant:
                 if not applicant.email_verified:
                     request.session["pending_verify_email"] = applicant.email
                     return redirect("verify_otp")
@@ -739,10 +808,49 @@ def login_view(request):
                     application = applicant.area_admin_applications.order_by("-created_at").first()
                     request.session["area_admin_application_status_id"] = application.pk if application else None
                     return redirect("area_admin_application_status")
-                request.session["account_review_user_id"] = applicant.pk
-                return redirect("account_status")
-            messages.error(request, _("Email or password is incorrect, or the account is not verified."))
-    return render(request, "market/login.html", {"form": form})
+                if applicant.account_status == User.AccountStatus.PENDING:
+                    request.session["account_review_user_id"] = applicant.pk
+                    messages.info(
+                        request,
+                        _("Your account approval is pending with your Area Admin."),
+                    )
+                    return redirect("account_status")
+                if applicant.account_status == User.AccountStatus.REJECTED:
+                    try:
+                        issue_otp(
+                            applicant.email,
+                            OTPChallenge.Purpose.VERIFY,
+                            client_ip(request),
+                        )
+                    except ServiceError as error:
+                        messages.error(request, str(error))
+                        return render(
+                            request,
+                            "market/login.html",
+                            {"form": form, "support_email": settings.SUPPORT_EMAIL},
+                        )
+                    request.session["pending_resubmission_user_id"] = applicant.pk
+                    return redirect("verify_otp")
+                if applicant.account_status == User.AccountStatus.SUSPENDED:
+                    messages.error(
+                        request,
+                        _("Your account has been suspended. For help, contact support."),
+                    )
+                    return render(
+                        request,
+                        "market/login.html",
+                        {
+                            "form": form,
+                            "support_email": settings.SUPPORT_EMAIL,
+                            "show_support_email": True,
+                        },
+                    )
+            messages.error(request, _("Invalid email or password"))
+    return render(
+        request,
+        "market/login.html",
+        {"form": form, "support_email": settings.SUPPORT_EMAIL},
+    )
 
 
 def account_status(request):
@@ -751,6 +859,14 @@ def account_status(request):
         UserModel.objects.exclude(account_status=User.AccountStatus.APPROVED),
         pk=applicant_id,
     )
+    if (
+        applicant.account_status == User.AccountStatus.REJECTED
+        and request.session.get("account_review_otp_user_id") != applicant.pk
+    ):
+        request.session.pop("account_review_user_id", None)
+        return redirect("login")
+    if applicant.account_status == User.AccountStatus.SUSPENDED and request.method == "POST":
+        raise PermissionDenied
     form = ProfileForm(
         request.POST if request.method == "POST" else None,
         instance=applicant,
@@ -768,6 +884,11 @@ def account_status(request):
         if form.is_valid():
             with transaction.atomic():
                 applicant = UserModel.objects.select_for_update().get(pk=applicant.pk)
+                if applicant.account_status not in {
+                    User.AccountStatus.PENDING,
+                    User.AccountStatus.REJECTED,
+                }:
+                    raise PermissionDenied
                 form.instance = applicant
                 form.save()
                 if applicant.account_status == User.AccountStatus.REJECTED and "resubmit" in request.POST:
@@ -790,6 +911,7 @@ def account_status(request):
             "form": form,
             "documents": documents,
             "document_form": VerificationDocumentForm(user=applicant),
+            "support_email": settings.SUPPORT_EMAIL,
         },
     )
 
@@ -1029,6 +1151,8 @@ def role_dashboard(request, role):
             "unread": user.notifications.filter(read_at__isnull=True).count(),
         },
     }
+    context["document_gate"] = document_gate_for(user)
+    context["can_create_listings"] = not context["document_gate"]
     return render(request, "market/dashboard.html", context)
 
 
@@ -1138,16 +1262,25 @@ def driver_licence_download(request, driver_id):
 
 
 def lab_board(request):
-    labs = LabProfile.objects.filter(
+    labs = filter_document_eligible(LabProfile.objects.filter(
         approved=True,
         user__is_active=True,
         user__account_status=User.AccountStatus.APPROVED,
-    ).select_related("user")
+    ).select_related("user"), "user")
     district = request.GET.get("district", "").strip()[:80]
     category = request.GET.get("category", "")
     if district:
         labs = labs.filter(service_areas__icontains=district)
-    tests = LabTest.objects.filter(lab__in=LabProfile.objects.filter(approved=True), active=True)
+    tests = filter_document_eligible(
+        LabTest.objects.filter(
+            lab__approved=True,
+            lab__user__is_active=True,
+            lab__user__account_status=User.AccountStatus.APPROVED,
+            active=True,
+            status=Listing.Status.APPROVED,
+        ),
+        "lab__user",
+    )
     if category in LabTest.Category.values:
         tests = tests.filter(category=category)
     return render(
@@ -1160,6 +1293,9 @@ def lab_board(request):
 @role_required(User.Role.LAB_OWNER)
 @require_http_methods(["GET", "POST"])
 def lab_test_create(request):
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
     lab = get_object_or_404(LabProfile, user=request.user, approved=True)
     form = LabTestForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
@@ -1183,9 +1319,13 @@ def lab_test_create(request):
 @require_http_methods(["GET", "POST"])
 def lab_booking_create(request, test_id):
     test = get_object_or_404(
-        LabTest.objects.select_related("lab__user"),
+        filter_document_eligible(
+            LabTest.objects.select_related("lab__user"),
+            "lab__user",
+        ),
         pk=test_id,
         active=True,
+        status=Listing.Status.APPROVED,
         lab__approved=True,
         lab__user__is_active=True,
         lab__user__account_status=User.AccountStatus.APPROVED,
@@ -1783,6 +1923,8 @@ def area_admin_user_action(request, user_id):
             f"Area Administrator {action}d user {locked.email}", request,
             {"reason": reason},
         )
+    if locked.account_status in {User.AccountStatus.REJECTED, User.AccountStatus.SUSPENDED}:
+        invalidate_user_sessions(locked)
     notify(
         locked,
         lambda: _(
@@ -1792,6 +1934,7 @@ def area_admin_user_action(request, user_id):
             "reason": locked.status_reason,
         },
         "/login/",
+        include_support_contact=True,
     )
     if locked.account_status == User.AccountStatus.APPROVED:
         notify_professional_review(locked)
@@ -1931,6 +2074,9 @@ def super_admin_dashboard(request):
     documents = VerificationDocument.objects.filter(
         status=VerificationDocument.Status.PENDING
     ).select_related("user")
+    approved_documents = VerificationDocument.objects.filter(
+        status=VerificationDocument.Status.VERIFIED
+    ).select_related("user")
     listings = Listing.objects.filter(status=Listing.Status.PENDING).select_related("seller")
     all_listings = Listing.objects.select_related("seller").order_by("-created_at")
     orders = Order.objects.select_related("listing", "buyer", "seller").order_by("-created_at")
@@ -1963,6 +2109,9 @@ def super_admin_dashboard(request):
             | Q(listing__district__icontains=search)
         )
         documents = documents.filter(
+            Q(user__email__icontains=search) | Q(brand_name__icontains=search)
+        )
+        approved_documents = approved_documents.filter(
             Q(user__email__icontains=search) | Q(brand_name__icontains=search)
         )
         listings = listings.filter(Q(title__icontains=search) | Q(seller__email__icontains=search))
@@ -2024,6 +2173,9 @@ def super_admin_dashboard(request):
             "pending_documents": Paginator(documents.order_by("-submitted_at"), 25).get_page(
                 request.GET.get("document_page")
             ),
+            "approved_documents": Paginator(
+                approved_documents.order_by("-reviewed_at", "-submitted_at"), 25
+            ).get_page(request.GET.get("approved_document_page")),
             "pending_listings": Paginator(listings.order_by("-created_at"), 25).get_page(
                 request.GET.get("listing_page")
             ),
@@ -2182,11 +2334,12 @@ def super_admin_review(request, kind, object_id):
                 else item.status == Listing.Status.PENDING if kind in {"listing", "tractor", "equipment", "lab-test"}
                 else not item.approved
             )
-            action_choices = (
-                [("approve", _("Approve")), ("reject", _("Reject"))]
-                if is_pending
-                else []
-            )
+            if is_pending:
+                action_choices = [("approve", _("Approve")), ("reject", _("Reject"))]
+            elif kind == "document" and item.status == VerificationDocument.Status.VERIFIED:
+                action_choices = [("revoke", _("Revoke approval"))]
+            else:
+                action_choices = []
         if form is not None:
             form.fields["action"].choices = action_choices
         details = []
@@ -2333,6 +2486,7 @@ def super_admin_review(request, kind, object_id):
                         applicant.status_reason = reason
                         applicant.is_active = False
                         applicant.save(update_fields=["account_status", "status_reason", "is_active"])
+                        invalidate_user_sessions(applicant)
                     else:
                         raise PermissionDenied
                     record_admin_action(
@@ -2354,6 +2508,7 @@ def super_admin_review(request, kind, object_id):
                             "Reason: %(reason)s. Correct the details and apply again."
                         ) % {"reason": reason},
                         "/area-admin/" if action == "approve" else "/area-admin/apply/",
+                        include_support_contact=action == "reject",
                     )
                 elif kind == "user":
                     target = UserModel.objects.select_for_update().get(pk=item.pk)
@@ -2409,6 +2564,8 @@ def super_admin_review(request, kind, object_id):
                         raise PermissionDenied
                     target.refresh_from_db()
                     target.save(update_fields=["account_status", "status_reason", "is_active"])
+                    if status in {User.AccountStatus.REJECTED, User.AccountStatus.SUSPENDED}:
+                        invalidate_user_sessions(target)
                     record_admin_action(
                         request.user, f"user_{action}", target,
                         f"Super Admin {action}d user {target.email}", request, {"reason": reason},
@@ -2422,6 +2579,7 @@ def super_admin_review(request, kind, object_id):
                             "reason": target.status_reason,
                         },
                         "/login/",
+                        include_support_contact=True,
                     )
                     if status == User.AccountStatus.APPROVED:
                         notify_professional_review(target)
@@ -2451,7 +2609,9 @@ def super_admin_review(request, kind, object_id):
 
 
 def _decide_super_admin_asset(request, kind, item, action, reason):
-    if action not in {"approve", "reject"}:
+    if action not in {"approve", "reject", "revoke"} or (
+        action == "revoke" and kind != "document"
+    ):
         raise PermissionDenied
     locked_item = item.__class__.objects.select_for_update().get(pk=item.pk)
     if kind == "document":
@@ -2474,15 +2634,20 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         pending = not locked_item.approved
     else:
         raise Http404
-    if owner.pk == request.user.pk or not pending:
+    can_revoke = (
+        kind == "document"
+        and action == "revoke"
+        and locked_item.status == VerificationDocument.Status.VERIFIED
+    )
+    if owner.pk == request.user.pk or not pending and not can_revoke:
         raise PermissionDenied
     if action == "approve":
         if owner.account_status != User.AccountStatus.APPROVED:
             raise PermissionDenied(_("Approve the account before its documents or listings."))
-        if kind == "listing" and owner.role == User.Role.PHARMA and (
-            not owner.licence_verified or not owner.licence_expiry or owner.licence_expiry < timezone.localdate()
-        ):
-            raise PermissionDenied(_("Approve a current pharmacy licence before this listing."))
+        if kind in {"listing", "vehicle", "tractor", "equipment", "lab-test"} and not has_required_documents(owner):
+            raise PermissionDenied(
+                _("Approve all current required documents before approving this listing.")
+            )
         if (
             kind == "document"
             and locked_item.kind == VerificationDocument.Kind.PHARMACY_LICENCE
@@ -2523,13 +2688,21 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         if kind == "lab-test" and not locked_item.lab.approved:
             raise PermissionDenied(_("Approve the laboratory profile before its tests."))
     if kind == "document":
+        document_status = (
+            VerificationDocument.Status.VERIFIED
+            if action == "approve"
+            else VerificationDocument.Status.REJECTED
+        )
+        expected_document_status = (
+            VerificationDocument.Status.VERIFIED
+            if action == "revoke"
+            else VerificationDocument.Status.PENDING
+        )
         changed = VerificationDocument.objects.filter(
             pk=locked_item.pk,
-            status=VerificationDocument.Status.PENDING,
+            status=expected_document_status,
         ).update(
-            status=VerificationDocument.Status.VERIFIED
-            if action == "approve"
-            else VerificationDocument.Status.REJECTED,
+            status=document_status,
             reviewer=request.user,
             review_note="" if action == "approve" else reason,
             reviewed_at=timezone.now(),
@@ -2577,6 +2750,7 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         changed = LabTest.objects.filter(pk=locked_item.pk, status=Listing.Status.PENDING).update(
             status=Listing.Status.APPROVED if action == "approve" else Listing.Status.REJECTED,
             active=action == "approve",
+            review_reason="" if action == "approve" else reason,
         )
         if changed != 1:
             raise PermissionDenied
@@ -2599,6 +2773,8 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         owner,
         lambda: _("Your submitted item was approved.")
         if action == "approve"
+        else _("Your approved document was revoked. Reason: %(reason)s.") % {"reason": reason}
+        if action == "revoke"
         else _(
             "Your submitted item was rejected. Reason: %(reason)s. "
             "Update it and submit it for review again."
@@ -2765,6 +2941,8 @@ def super_admin_admin_update(request):
             )
             administrator.status_reason = "" if active else reason
             administrator.save(update_fields=["is_active", "account_status", "status_reason"])
+        if not active:
+            invalidate_user_sessions(administrator)
         record_admin_action(
             request.user,
             "area_admin_reassigned",
@@ -2779,6 +2957,15 @@ def super_admin_admin_update(request):
                 "active": administrator.is_active,
                 "reason": reason if not active else "",
             },
+        )
+        notify(
+            administrator,
+            lambda: _("Your Area Administrator access was %(status)s. %(reason)s") % {
+                "status": administrator.get_account_status_display(),
+                "reason": administrator.status_reason,
+            },
+            "/login/",
+            include_support_contact=True,
         )
         messages.success(
             request,
@@ -2907,6 +3094,12 @@ def _account_documents_for_user(user):
             fallback_status="approved" if user.licence_verified else "",
         ))
     elif role == User.Role.VEHICLE:
+        for kind, label in (
+            (VerificationDocument.Kind.VEHICLE_RC, _("Account vehicle registration")),
+            (VerificationDocument.Kind.VEHICLE_INSURANCE, _("Account vehicle insurance")),
+            (VerificationDocument.Kind.VEHICLE_PUC, _("Account vehicle PUC")),
+        ):
+            rows.append(_account_document_row(label, latest(kind)))
         for vehicle in Vehicle.objects.filter(owner=user).order_by("registration_number"):
             fallback_status = {
                 Vehicle.Status.PENDING: "pending",
@@ -3028,6 +3221,7 @@ def _render_account_documents(request, form=None):
         "market/account/documents.html",
         {
             "document_rows": _account_documents_for_user(request.user),
+            "document_gate": document_gate_for(request.user),
             "document_form": form or VerificationDocumentForm(user=request.user),
             "has_document_types": bool(ROLE_DOCUMENT_KINDS.get(request.user.role)),
             "cloudinary_configured": bool(
@@ -3135,13 +3329,25 @@ def account_security(request):
 
 def _profile_owner_for_request(request):
     if request.user.is_authenticated:
-        return request.user
+        return (
+            request.user
+            if request.user.account_status == User.AccountStatus.APPROVED
+            else None
+        )
     applicant_id = request.session.get("account_review_user_id")
     if not applicant_id:
         return None
-    return UserModel.objects.exclude(
-        account_status=User.AccountStatus.APPROVED
-    ).filter(pk=applicant_id).first()
+    applicant = UserModel.objects.filter(
+        pk=applicant_id,
+        account_status__in=[User.AccountStatus.PENDING, User.AccountStatus.REJECTED],
+    ).first()
+    if (
+        applicant
+        and applicant.account_status == User.AccountStatus.REJECTED
+        and request.session.get("account_review_otp_user_id") != applicant.pk
+    ):
+        return None
+    return applicant
 
 
 @login_required
@@ -3336,6 +3542,9 @@ def vehicle_document_download(request, vehicle_id, kind):
 @role_required(User.Role.TRACTOR_DEALER)
 @require_http_methods(["GET", "POST"])
 def tractor_listing_create(request):
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
     form = TractorListingForm(request.POST or None, dealer=request.user)
     if request.method == "POST" and form.is_valid():
         if form.cleaned_data["condition"] == TractorListing.Condition.USED:
@@ -3400,6 +3609,9 @@ def tractor_listing_create(request):
 @role_required(User.Role.EQUIPMENT_DEALER)
 @require_http_methods(["GET", "POST"])
 def equipment_listing_create(request):
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
     form = EquipmentListingForm(request.POST or None, dealer=request.user)
     if request.method == "POST" and form.is_valid():
         listing = form.save(commit=False)
@@ -3455,11 +3667,13 @@ def tractor_board(request):
         status=TractorEnquiry.Status.REQUESTED,
         expires_at__lte=timezone.now(),
     ).update(status=TractorEnquiry.Status.EXPIRED)
-    listings = TractorListing.objects.filter(
+    listings = filter_document_eligible(TractorListing.objects.filter(
         active=True,
         status=Listing.Status.APPROVED,
         dealer__account_status=User.AccountStatus.APPROVED,
-    ).select_related("dealer")
+    ).select_related("dealer"), "dealer").filter(
+        dealer_id__in=eligible_dealer_ids(User.Role.TRACTOR_DEALER)
+    )
     brand = request.GET.get("brand", "").strip()[:100]
     condition = request.GET.get("type", "").strip()
     district = request.GET.get("district", "").strip()[:80]
@@ -3496,11 +3710,13 @@ def equipment_board(request):
         status=EquipmentOrder.Status.REQUESTED,
         expires_at__lte=timezone.now(),
     ).update(status=EquipmentOrder.Status.EXPIRED)
-    listings = EquipmentListing.objects.filter(
+    listings = filter_document_eligible(EquipmentListing.objects.filter(
         active=True,
         status=Listing.Status.APPROVED,
         dealer__account_status=User.AccountStatus.APPROVED,
-    ).select_related("dealer")
+    ).select_related("dealer"), "dealer").filter(
+        dealer_id__in=eligible_dealer_ids(User.Role.EQUIPMENT_DEALER)
+    )
     brand = request.GET.get("brand", "").strip()[:100]
     category = request.GET.get("category", "").strip()
     listing_type = request.GET.get("type", "").strip()
@@ -3566,10 +3782,12 @@ def dealer_invoice(request, kind, object_id):
 @require_POST
 def tractor_enquiry_create(request, listing_id):
     listing = get_object_or_404(
-        TractorListing.objects.filter(
+        filter_document_eligible(TractorListing.objects.filter(
             active=True,
             status=Listing.Status.APPROVED,
             dealer__account_status=User.AccountStatus.APPROVED,
+        ), "dealer").filter(
+            dealer_id__in=eligible_dealer_ids(User.Role.TRACTOR_DEALER)
         ),
         pk=listing_id,
     )
@@ -3615,7 +3833,7 @@ def tractor_enquiry_action(request, enquiry_id):
             if request.user.pk != enquiry.farmer_id or enquiry.status != TractorEnquiry.Status.QUOTED:
                 raise PermissionDenied
             listing = TractorListing.objects.select_for_update().get(pk=enquiry.listing_id)
-            if not listing.active or listing.stock < 1:
+            if not listing.active or listing.stock < 1 or not has_required_documents(listing.dealer):
                 messages.error(request, _("This tractor is no longer available to book."))
                 return redirect("dashboard")
             listing.stock -= 1
@@ -3629,6 +3847,10 @@ def tractor_enquiry_action(request, enquiry_id):
                 or enquiry.listing.dealer_id != request.user.pk
             ):
                 raise PermissionDenied
+            if not has_required_documents(request.user):
+                raise PermissionDenied(
+                    _("Current Super Admin-approved documents are required to manage tractor requests.")
+                )
             if action == "accept" and enquiry.status == TractorEnquiry.Status.REQUESTED:
                 enquiry.status = TractorEnquiry.Status.ACCEPTED
             elif action == "reject" and enquiry.status in {
@@ -3724,10 +3946,12 @@ def tractor_private_document_download(request, listing_id, document_kind):
 @require_POST
 def equipment_order_create(request, listing_id):
     listing = get_object_or_404(
-        EquipmentListing.objects.filter(
+        filter_document_eligible(EquipmentListing.objects.filter(
             active=True,
             status=Listing.Status.APPROVED,
             dealer__account_status=User.AccountStatus.APPROVED,
+        ), "dealer").filter(
+            dealer_id__in=eligible_dealer_ids(User.Role.EQUIPMENT_DEALER)
         ),
         pk=listing_id,
     )
@@ -3791,7 +4015,11 @@ def equipment_order_action(request, order_id):
                 order.status = EquipmentOrder.Status.REJECTED
                 order.status_reason = reason
             elif action == "accept" and order.status == EquipmentOrder.Status.REQUESTED:
-                if not listing.active or listing.status != Listing.Status.APPROVED:
+                if (
+                    not listing.active
+                    or listing.status != Listing.Status.APPROVED
+                    or not has_required_documents(listing.dealer)
+                ):
                     raise PermissionDenied
                 if listing.listing_type == EquipmentListing.ListingType.SALE:
                     if listing.stock < order.quantity:
@@ -3850,6 +4078,7 @@ def dealer_stock_update(request, kind, listing_id):
         listing.stock > 0
         and listing.status == Listing.Status.APPROVED
         and request.user.account_status == User.AccountStatus.APPROVED
+        and has_required_documents(request.user)
     )
     listing.save(update_fields=["stock", "active"])
     messages.success(request, _("Inventory stock was updated."))
@@ -3857,12 +4086,12 @@ def dealer_stock_update(request, kind, listing_id):
 
 
 def marketplace(request):
-    listings = Listing.objects.filter(
+    listings = filter_document_eligible(Listing.objects.filter(
         active=True,
         quantity__gt=0,
         status=Listing.Status.APPROVED,
         seller__account_status=User.AccountStatus.APPROVED,
-    ).select_related("seller")
+    ).select_related("seller"), "seller")
     search = request.GET.get("q", "").strip()[:100]
     category = request.GET.get("category", "")
     district = request.GET.get("district", "").strip()[:80]
@@ -3894,10 +4123,6 @@ def marketplace(request):
             )
             continue
         listings = listings.filter(**{lookup: price})
-    listings = listings.exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False).exclude(
-        Q(seller__role=User.Role.PHARMA)
-        & (Q(seller__licence_expiry__isnull=True) | Q(seller__licence_expiry__lt=timezone.localdate()))
-    )
     return render(
         request,
         "market/marketplace.html",
@@ -3905,6 +4130,16 @@ def marketplace(request):
             "listings": listings,
             "categories": Listing.Category.choices,
             "filters": request.GET,
+            "document_gate": (
+                document_gate_for(request.user)
+                if request.user.is_authenticated and request.user.role in SELLER_ROLES
+                else []
+            ),
+            "can_create_listings": (
+                has_required_documents(request.user)
+                if request.user.is_authenticated and request.user.role in SELLER_ROLES
+                else False
+            ),
         },
     )
 
@@ -3912,13 +4147,9 @@ def marketplace(request):
 @role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_create(request):
-    if request.user.role == User.Role.PHARMA and (
-        not request.user.licence_verified
-        or not request.user.licence_expiry
-        or request.user.licence_expiry < timezone.localdate()
-    ):
-        messages.error(request, _("Your pharmacy licence must be verified before listing products."))
-        return redirect("role_dashboard", role=ROLE_ROUTES[request.user.role])
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
     form = ListingForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         listing = form.save(commit=False)
@@ -3943,13 +4174,10 @@ def listing_create(request):
 @role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_edit(request, listing_id):
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
     listing = get_object_or_404(Listing, pk=listing_id, seller=request.user)
-    if request.user.role == User.Role.PHARMA and (
-        not request.user.licence_verified
-        or not request.user.licence_expiry
-        or request.user.licence_expiry < timezone.localdate()
-    ):
-        raise PermissionDenied
     form = ListingForm(request.POST or None, instance=listing)
     if request.method == "POST" and form.is_valid():
         updated = form.save(commit=False)
@@ -4153,6 +4381,9 @@ def job_select(request, application_id):
 @role_required(User.Role.VEHICLE)
 @require_http_methods(["GET", "POST"])
 def vehicle_create(request):
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
     form = VehicleForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         vehicle = form.save(commit=False)
@@ -4174,17 +4405,26 @@ def vehicle_create(request):
 
 
 def vehicle_board(request):
-    vehicles = Vehicle.objects.filter(
+    vehicles = filter_document_eligible(Vehicle.objects.filter(
         active=True,
         status=Vehicle.Status.APPROVED,
         owner__account_status=User.AccountStatus.APPROVED,
         insurance_expiry__gte=timezone.localdate(),
         puc_expiry__gte=timezone.localdate(),
-    ).select_related("owner")
+    ).select_related("owner"), "owner")
     district = request.GET.get("district", "").strip()[:80]
     if district:
         vehicles = vehicles.filter(district__icontains=district)
-    return render(request, "market/vehicle_board.html", {"vehicles": vehicles})
+    issues = (
+        document_gate_for(request.user)
+        if request.user.is_authenticated and request.user.role == User.Role.VEHICLE
+        else []
+    )
+    return render(
+        request,
+        "market/vehicle_board.html",
+        {"vehicles": vehicles, "document_gate": issues, "can_create_listings": not issues},
+    )
 
 
 def bulk_board(request):
@@ -4310,13 +4550,13 @@ def vehicle_request(request, vehicle_id):
     if request.user.role != User.Role.FARMER:
         raise PermissionDenied
     vehicle = get_object_or_404(
-        Vehicle.objects.filter(
+        filter_document_eligible(Vehicle.objects.filter(
             status=Vehicle.Status.APPROVED,
             active=True,
             insurance_expiry__gte=timezone.localdate(),
             puc_expiry__gte=timezone.localdate(),
             owner__account_status=User.AccountStatus.APPROVED,
-        ),
+        ), "owner"),
         pk=vehicle_id,
     )
     if vehicle.owner_id == request.user.pk:

@@ -45,6 +45,7 @@ from .models import (
     VehicleBooking,
     Vehicle,
 )
+from .document_gates import filter_document_eligible, has_required_documents
 from .permissions import MARKETPLACE_BUYER_ROLES
 
 logger = logging.getLogger(__name__)
@@ -112,7 +113,13 @@ class ServiceError(Exception):
     pass
 
 
-def notify(user, message: str | Callable[[], str], url="/dashboard/"):
+def notify(
+    user,
+    message: str | Callable[[], str],
+    url="/dashboard/",
+    *,
+    include_support_contact=False,
+):
     with override(user.preferred_language):
         if callable(message):
             message = message()
@@ -120,9 +127,14 @@ def notify(user, message: str | Callable[[], str], url="/dashboard/"):
         notification = Notification.objects.create(recipient=user, message=message, url=url)
         if settings.EMAIL_HOST_USER:
             try:
+                email_message = message
+                if include_support_contact:
+                    email_message += "\n\n" + _(
+                        "For help, email %(email)s: mailto:%(email)s"
+                    ) % {"email": settings.SUPPORT_EMAIL}
                 send_mail(
                     _("InnovateFarmEasy360 notification"),
-                    message,
+                    email_message,
                     settings.DEFAULT_FROM_EMAIL,
                     [user.email],
                     fail_silently=False,
@@ -247,24 +259,16 @@ def create_order(*, listing_id, buyer, quantity, payment_method):
         raise ValidationError(_("Quantity must be greater than zero."))
     payment_method = Order._meta.get_field("payment_method").clean(payment_method, None)
     with transaction.atomic():
-        listing = (
-            Listing.objects.select_for_update()
-            .filter(
+        eligible_listings = filter_document_eligible(
+            Listing.objects.select_for_update().filter(
                 pk=listing_id,
                 active=True,
                 status=Listing.Status.APPROVED,
                 seller__account_status=User.AccountStatus.APPROVED,
-            )
-            .exclude(seller__role=User.Role.PHARMA, seller__licence_verified=False)
-            .exclude(
-                Q(seller__role=User.Role.PHARMA)
-                & (
-                    Q(seller__licence_expiry__isnull=True)
-                    | Q(seller__licence_expiry__lt=timezone.localdate())
-                )
-            )
-            .first()
+            ),
+            "seller",
         )
+        listing = eligible_listings.first()
         if not listing:
             raise ValidationError(_("This listing is no longer available."))
         if buyer.role == User.Role.COMPANY and listing.seller.role != User.Role.FARMER:
@@ -427,6 +431,8 @@ def approve_vehicle_booking(booking):
             raise ValidationError(_("This booking request has expired."))
         if not vehicle.documents_valid:
             raise ValidationError(_("Current insurance and PUC are required to accept bookings."))
+        if not has_required_documents(vehicle.owner):
+            raise ValidationError(_("Current Super Admin-approved owner documents are required to accept bookings."))
         existing = VehicleBooking.objects.filter(
             vehicle=booking.vehicle,
             status=VehicleBooking.Status.APPROVED,

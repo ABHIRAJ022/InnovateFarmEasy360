@@ -177,14 +177,15 @@ class Command(BaseCommand):
             },
         )
         order = Order.objects.filter(listing=listing, buyer=buyer).first()
-        if not order:
+        if not order and listing.active and listing.status == Listing.Status.APPROVED:
             order = create_order(
                 listing_id=listing.pk,
                 buyer=buyer,
                 quantity=Decimal("10"),
                 payment_method=Order.PaymentMethod.COD,
             )
-        DeliveryTask.objects.get_or_create(order=order)
+        if order:
+            DeliveryTask.objects.get_or_create(order=order)
         pickup_at = timezone.make_aware(
             datetime.combine(timezone.localdate() + timedelta(days=1), time(hour=9))
         )
@@ -200,10 +201,11 @@ class Command(BaseCommand):
                 "estimated_total": Decimal("216"),
             },
         )
-        SellerLedger.objects.get_or_create(
-            order=order,
-            defaults={"seller": farmer, "amount_owed": order.total},
-        )
+        if order:
+            SellerLedger.objects.get_or_create(
+                order=order,
+                defaults={"seller": farmer, "amount_owed": order.total},
+            )
         self.stdout.write(self.style.SUCCESS("Development demo data is ready."))
         self.stdout.write(
             "Demo accounts: farmer, shopkeeper, pharma, company, worker, delivery, vehicle, driver, lab"

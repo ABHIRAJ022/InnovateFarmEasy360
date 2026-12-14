@@ -8,6 +8,9 @@
   <p>{% trans "Email" %}: <strong>{{ applicant.email }}</strong></p>
   <p>{% trans "Email verification" %}: {% if applicant.email_verified %}{% trans "Verified" %}{% else %}{% trans "Not verified" %}{% endif %}</p>
   <p>{% trans "Account status" %}: <strong>{{ applicant.get_account_status_display }}</strong></p>
+  {% if applicant.account_status == "pending" %}<p>{% trans "Your account approval is pending with your Area Admin." %}</p>{% endif %}
+  {% if applicant.account_status == "rejected" %}<p>{% trans "Your account has been rejected by the Area Admin. Reason:" %} {{ applicant.status_reason }} {% trans "If you need help, contact your Area Admin or email" %} <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>{% endif %}
+  {% if applicant.account_status == "suspended" %}<p>{% trans "Your account is suspended. For help, email" %} <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>{% endif %}
   {% if applicant.status_reason %}<p>{% trans "Reason" %}: {{ applicant.status_reason }}</p>{% endif %}
   {% if applicant.account_status != "suspended" %}
   <h2>{% trans "Profile and documents" %}</h2>
@@ -22,6 +25,7 @@
     {{ document_form.public_id }}{{ document_form.resource_type }}{{ document_form.file_format }}
     <div class="field"><label for="{{ document_form.kind.id_for_label }}">{% trans "Document type" %}</label>{{ document_form.kind }}{{ document_form.kind.errors }}</div>
     {% if document_form.brand_name %}<div class="field"><label for="{{ document_form.brand_name.id_for_label }}">{% trans "Authorised tractor brand" %}</label>{{ document_form.brand_name }}{{ document_form.brand_name.errors }}</div>{% endif %}
+    {% if document_form.vehicle %}<div class="field"><label for="{{ document_form.vehicle.id_for_label }}">{% trans "Vehicle (optional for account-level verification)" %}</label>{{ document_form.vehicle }}{{ document_form.vehicle.errors }}</div>{% endif %}
     <div class="field"><label for="verification-file">{% trans "Choose a licence or verification document" %}</label><input id="verification-file" data-document-file type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>{% trans "PDF, JPEG, PNG or WebP, up to 10 MB." %}</small></div>
     <button class="button button-outline" data-cloudinary-document-upload data-signature-url="{% url 'document_upload_signature' %}" type="button">{% trans "Upload private document" %}</button><span data-upload-status role="status" aria-live="polite"></span><button class="button" type="submit">{% trans "Submit document for review" %}</button>
   </form>

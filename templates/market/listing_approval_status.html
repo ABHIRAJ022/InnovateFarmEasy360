@@ -1,0 +1,24 @@
+{% load i18n %}
+<section class="dashboard-section">
+  <h2>{% trans "Listing approval status" %}</h2>
+  <div class="content-list">
+    {% for listing in listings %}
+      <article class="content-card"><div><span class="pill">{{ listing.get_status_display }}</span><h3>{{ listing.title }}</h3>{% if listing.review_reason %}<p>{% trans "Review reason" %}: {{ listing.review_reason }}</p>{% endif %}</div></article>
+    {% endfor %}
+    {% for vehicle in vehicles %}
+      <article class="content-card"><div><span class="pill">{{ vehicle.get_status_display }}</span><h3>{{ vehicle.vehicle_type }} · {{ vehicle.registration_number }}</h3>{% if vehicle.review_reason %}<p>{% trans "Review reason" %}: {{ vehicle.review_reason }}</p>{% endif %}</div></article>
+    {% endfor %}
+    {% for tractor in tractor_listings %}
+      <article class="content-card"><div><span class="pill">{{ tractor.get_status_display }}</span><h3>{{ tractor.brand }} {{ tractor.model_name }}</h3>{% if tractor.review_reason %}<p>{% trans "Review reason" %}: {{ tractor.review_reason }}</p>{% endif %}</div></article>
+    {% endfor %}
+    {% for equipment in equipment_listings %}
+      <article class="content-card"><div><span class="pill">{{ equipment.get_status_display }}</span><h3>{{ equipment.model_name }}</h3>{% if equipment.review_reason %}<p>{% trans "Review reason" %}: {{ equipment.review_reason }}</p>{% endif %}</div></article>
+    {% endfor %}
+    {% for test in lab_tests %}
+      <article class="content-card"><div><span class="pill">{{ test.get_status_display }}</span><h3>{{ test.name }}</h3>{% if test.review_reason %}<p>{% trans "Review reason" %}: {{ test.review_reason }}</p>{% endif %}</div></article>
+    {% endfor %}
+    {% if not listings and not vehicles and not tractor_listings and not equipment_listings and not lab_tests %}
+      <p class="empty-state">{% trans "You have not submitted any listings for review." %}</p>
+    {% endif %}
+  </div>
+</section>
