@@ -85,7 +85,7 @@ DEPLOYMENT
 - Follow the official Vercel Django documentation
 - Set STATIC_ROOT, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, DEBUG=False
 - Production must fail to start without DATABASE_URL
-- Variables: SECRET_KEY, DEBUG, DATABASE_URL, EMAIL_HOST_USER,
+- Variables: DJANGO_SIGNING_VALUE, DEBUG, DATABASE_URL, EMAIL_HOST_USER,
   EMAIL_HOST_PASSWORD, CLOUDINARY_URL, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET,
   RAZORPAY_WEBHOOK_SECRET
 - Write a README with exact steps for Neon migrations, admin creation, GitHub

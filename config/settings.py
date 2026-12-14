@@ -7,7 +7,13 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "local-development-key-not-for-production")
+SECRET_KEY = os.getenv(
+    "DJANGO_SIGNING_VALUE",
+    os.getenv(
+        "DJANGO_SIGNING_SECRET",
+        os.getenv("SECRET_KEY", "local-development-key-not-for-production"),
+    ),
+)
 DEBUG = os.getenv("DEBUG", "False").lower() in {"1", "true", "yes"}
 VERCEL_DEPLOYMENT = bool(os.getenv("VERCEL")) or bool(os.getenv("VERCEL_ENV"))
 VERCEL_PRODUCTION = os.getenv("VERCEL_ENV") == "production"
@@ -54,7 +60,7 @@ if VERCEL_PRODUCTION and DEBUG:
     raise RuntimeError("Set DEBUG=False in the Vercel production environment.")
 
 if (not DEBUG or VERCEL_PRODUCTION) and SECRET_KEY == "local-development-key-not-for-production":
-    raise RuntimeError("Set SECRET_KEY in the production environment.")
+    raise RuntimeError("Set DJANGO_SIGNING_VALUE in the production environment.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

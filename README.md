@@ -26,7 +26,7 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(64))"
 ```
 
-Put the generated value in `SECRET_KEY` in `.env`, then initialize the local
+Put the generated value in `DJANGO_SIGNING_VALUE` in `.env`, then initialize the local
 SQLite database and create an administrator:
 
 ```bash
@@ -121,7 +121,7 @@ one-active-delivery limit; a laboratory may have at most ten active requests.
 Earning members can save bank or UPI payout details after account approval
 from `/payout/`; the form requires the current password and emails an
 account notice after a successful change. Values are encrypted using `PAYOUT_ENCRYPTION_KEY` (or
-`SECRET_KEY` when the optional key is unset); only masked values are displayed.
+`DJANGO_SIGNING_VALUE` when the optional key is unset); only masked values are displayed.
 Set a stable dedicated encryption key before collecting live payout details
 and preserve it when moving or restoring the database. Aadhaar numbers are not
 collected.
@@ -295,9 +295,10 @@ real domain; the Codespaces wildcard is never enabled there.
    ```
 
 2. In Vercel, import the GitHub repository. Leave the project root at the
-   repository root. Add the environment variables for **Production** (and
-   Preview if you want preview deployments):
-   - `SECRET_KEY`: a unique, random production key.
+   repository root. Add the environment variables for **Production**. If you
+   need Preview deployments, add a separate Preview value for each secret;
+   don't combine Production with Preview in one sensitive-variable entry.
+   - `DJANGO_SIGNING_VALUE`: a unique, random production value.
    - `DEBUG`: `False`.
    - `DATABASE_URL`: Neon PostgreSQL URL with SSL enabled.
    - `ALLOWED_HOSTS`: your exact Vercel hostname and any custom domain, comma
@@ -403,7 +404,7 @@ The test email address enables notification paths without requiring SMTP
 credentials; test OTP emails are captured by Django's in-memory test backend.
 
 For the deploy check, use a production-like environment with a strong
-`SECRET_KEY`, `DEBUG=False`, a valid `DATABASE_URL`, and appropriate host and
+`DJANGO_SIGNING_VALUE`, `DEBUG=False`, a valid `DATABASE_URL`, and appropriate host and
 CSRF settings. Static assets are in `static/market/`; templates are in
 `templates/market/`. English, Hindi and Gujarati are configured as Django
 languages; compiled translation catalogs are in `locale/`.
