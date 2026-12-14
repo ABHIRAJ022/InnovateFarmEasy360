@@ -222,12 +222,10 @@ Copy the variables in `.env.example` into the hosting environment. Never commit
 
 ### Cloudinary media uploads
 
-1. Create a Cloudinary account and set `CLOUDINARY_URL`.
-2. Create an upload preset named, for example, `innovatefarm_media`. Configure
-   it as a **signed** preset and restrict it to JPEG, PNG, WebP, MP4, WebM and
-   PDF, with a maximum file size of 10 MB. Ensure the preset supports
-   authenticated/private assets for verification documents.
-3. Set `CLOUDINARY_UPLOAD_PRESET` to that exact preset name.
+1. Create a Cloudinary account and set `CLOUDINARY_URL` to its full
+   `cloudinary://API_KEY:API_SECRET@CLOUD_NAME` URL.
+2. Do not create or set `CLOUDINARY_UPLOAD_PRESET`. Django signs each upload
+   directly with the API key and secret from `CLOUDINARY_URL`.
 
 Authenticated listing sellers request a short-lived upload signature from
 Django and upload directly to Cloudinary; media is not written to the Vercel
@@ -235,8 +233,8 @@ filesystem. Account verification documents are uploaded as authenticated,
 private Cloudinary assets in a user-scoped folder. Django verifies each asset's
 owner folder, type and actual size before saving it. The owner and staff can
 open a five-minute signed download link. The browser also checks the media
-type and 10 MB size before uploading; the Cloudinary preset is the
-authoritative upload restriction.
+type and 10 MB size before uploading; Django's signed parameters enforce the
+allowed formats and the server validates the uploaded asset's actual size.
 
 Driver licences, laboratory accreditation documents and lab reports use the
 authenticated Cloudinary type as well. A farmer can download only reports
@@ -318,7 +316,7 @@ to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
      `https://innovatefarm.vercel.app,https://app.example.in`).
     - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`,
        `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `SUPPORT_EMAIL`.
-   - `CLOUDINARY_URL`, `CLOUDINARY_UPLOAD_PRESET`.
+   - `CLOUDINARY_URL`.
    - `PAYOUT_ENCRYPTION_KEY`: a stable secret for encrypted bank/UPI payout details.
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
    - `SITE_URL`: the canonical HTTPS origin.

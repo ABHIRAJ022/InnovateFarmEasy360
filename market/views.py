@@ -2999,7 +2999,7 @@ def account_profile(request):
         {
             "form": form,
             "cloudinary_configured": bool(
-                settings.CLOUDINARY_URL and settings.CLOUDINARY_UPLOAD_PRESET
+                settings.CLOUDINARY_URL
             ),
         },
     )
@@ -3225,7 +3225,7 @@ def _render_account_documents(request, form=None):
             "document_form": form or VerificationDocumentForm(user=request.user),
             "has_document_types": bool(ROLE_DOCUMENT_KINDS.get(request.user.role)),
             "cloudinary_configured": bool(
-                settings.CLOUDINARY_URL and settings.CLOUDINARY_UPLOAD_PRESET
+                settings.CLOUDINARY_URL
             ),
             "vehicles": vehicles,
             "has_vehicles": bool(vehicles),

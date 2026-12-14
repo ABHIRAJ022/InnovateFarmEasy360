@@ -1542,7 +1542,6 @@ class VerificationDocumentTests(TestCase):
 
     @override_settings(
         CLOUDINARY_URL="cloudinary://key:secret@farm",
-        CLOUDINARY_UPLOAD_PRESET="restricted",
     )
     @patch(
         "market.services.cloudinary.config",
@@ -1557,7 +1556,7 @@ class VerificationDocumentTests(TestCase):
         }
         self.assertEqual(params["folder"], f"innovatefarm/verification/{self.owner.pk}")
         self.assertEqual(params["type"], "authenticated")
-        self.assertEqual(params["upload_preset"], "restricted")
+        self.assertNotIn("upload_preset", params)
         self.assertEqual(
             signed["signature"],
             cloudinary.utils.api_sign_request(params, "secret"),
@@ -3554,7 +3553,7 @@ class AccountPagesTests(TestCase):
         response = self.client.get(reverse("account_profile"))
         self.assertNotContains(response, 'name="licence_expiry"')
 
-    @override_settings(CLOUDINARY_URL="", CLOUDINARY_UPLOAD_PRESET="")
+    @override_settings(CLOUDINARY_URL="")
     def test_all_account_pages_are_safe_for_every_role_without_records_or_cloudinary(self):
         routes = (
             ("account_profile", {User.Role.ADMIN: 200, User.Role.AREA_ADMIN: 200}),
@@ -3581,7 +3580,7 @@ class AccountPagesTests(TestCase):
                         if route_name == "account_profile":
                             self.assertContains(response, "Cloudinary is not configured")
 
-    @override_settings(CLOUDINARY_URL="", CLOUDINARY_UPLOAD_PRESET="")
+    @override_settings(CLOUDINARY_URL="")
     def test_missing_cloudinary_upload_signatures_return_friendly_service_errors(self):
         farmer = self.create_account(User.Role.FARMER, "no-cloudinary@account.example.test")
         self.client.force_login(farmer)

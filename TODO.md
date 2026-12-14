@@ -69,7 +69,7 @@
 - [x] Verify Razorpay checkout signatures and signed idempotent webhooks
 - [x] Track payment history, failures, refunds and seller balances (no payouts)
 - [x] Add payment security/idempotency tests
-- [x] Configure Cloudinary signed browser uploads and type/size validation
+- [x] Configure direct Cloudinary signed browser uploads from `CLOUDINARY_URL` with type/size validation
 - [x] Store driver licences, lab accreditation and reports as authenticated Cloudinary assets with short-lived private download links
 
 ## Pages, design and localization

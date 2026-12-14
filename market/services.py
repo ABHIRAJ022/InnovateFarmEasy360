@@ -451,14 +451,11 @@ def approve_vehicle_booking(booking):
 def create_upload_signature(user):
     if not settings.CLOUDINARY_URL:
         raise ServiceError(_("Cloudinary is not configured."))
-    if not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError(_("Configure a restricted Cloudinary upload preset before uploading media."))
     timestamp = int(timezone.now().timestamp())
     folder = f"innovatefarm/{user.pk}/dealer-media"
     params = {
         "timestamp": timestamp,
         "folder": folder,
-        "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
         "allowed_formats": "jpg,jpeg,png,webp,mp4,webm",
     }
     config = cloudinary.config()
@@ -475,8 +472,8 @@ def create_upload_signature(user):
 
 
 def create_document_upload_signature(user):
-    if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before submitting documents."))
+    if not settings.CLOUDINARY_URL:
+        raise ServiceError(_("Cloudinary is not configured."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
         raise ServiceError(_("Cloudinary credentials are incomplete."))
@@ -484,7 +481,6 @@ def create_document_upload_signature(user):
     params = {
         "timestamp": timestamp,
         "folder": f"innovatefarm/verification/{user.pk}",
-        "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
         "allowed_formats": "pdf,jpg,jpeg,png,webp",
         "type": "authenticated",
     }
@@ -497,8 +493,8 @@ def create_document_upload_signature(user):
 
 
 def create_registration_upload_signature(nonce):
-    if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before uploading documents."))
+    if not settings.CLOUDINARY_URL:
+        raise ServiceError(_("Cloudinary is not configured."))
     if not nonce or len(nonce) < 32 or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in nonce):
         raise ValidationError(_("Registration upload session is invalid. Reload the page and try again."))
     config = cloudinary.config()
@@ -508,7 +504,6 @@ def create_registration_upload_signature(nonce):
     params = {
         "timestamp": timestamp,
         "folder": f"innovatefarmeasy360/registrations/{nonce}",
-        "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
         "allowed_formats": "pdf,jpg,jpeg,png,webp",
         "type": "authenticated",
     }
@@ -521,8 +516,8 @@ def create_registration_upload_signature(nonce):
 
 
 def _create_profile_photo_signature(folder):
-    if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before uploading a profile photo."))
+    if not settings.CLOUDINARY_URL:
+        raise ServiceError(_("Cloudinary is not configured."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
         raise ServiceError(_("Cloudinary credentials are incomplete."))
@@ -530,7 +525,6 @@ def _create_profile_photo_signature(folder):
     params = {
         "timestamp": timestamp,
         "folder": folder,
-        "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
         "allowed_formats": "jpg,jpeg,png,webp",
     }
     return {
@@ -614,8 +608,8 @@ def validate_private_upload(public_id, expected_folder, file_format, allowed_for
 def create_lab_report_upload_signature(user, booking):
     if booking.lab.user_id != user.pk:
         raise ValidationError(_("Only the laboratory for this booking can upload its report."))
-    if not settings.CLOUDINARY_URL or not settings.CLOUDINARY_UPLOAD_PRESET:
-        raise ServiceError(_("Configure Cloudinary and a restricted upload preset before uploading reports."))
+    if not settings.CLOUDINARY_URL:
+        raise ServiceError(_("Cloudinary is not configured."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
         raise ServiceError(_("Cloudinary credentials are incomplete."))
@@ -624,7 +618,6 @@ def create_lab_report_upload_signature(user, booking):
     params = {
         "timestamp": timestamp,
         "folder": folder,
-        "upload_preset": settings.CLOUDINARY_UPLOAD_PRESET,
         "allowed_formats": "pdf",
         "type": "authenticated",
     }
