@@ -2,6 +2,7 @@ import json
 import hashlib
 import logging
 import secrets
+from xml.etree import ElementTree
 from smtplib import SMTPException
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -24,7 +25,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.paginator import Paginator
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, OperationalError, connection, transaction
+from django.db import DatabaseError, IntegrityError, OperationalError, connection, transaction
 from django.db.models import Exists, F, Q, Sum
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -133,6 +134,7 @@ from .services import (
     verify_lab_razorpay_payment,
     transition_driver_trip,
 )
+from .seo import INDEXABLE_URL_NAMES
 from .permissions import (
     EARNING_ROLES,
     MARKETPLACE_BUYER_ROLES,
@@ -4653,7 +4655,51 @@ def cloudinary_signature(request):
 
 @require_GET
 def health(request):
-    return JsonResponse({"status": "ok"})
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except DatabaseError:
+        response = JsonResponse({"status": "unavailable"}, status=503)
+    else:
+        response = JsonResponse({"status": "ok", "database": "ok"})
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_GET
+def robots_txt(request):
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin/\n"
+        "Disallow: /area-admin/\n"
+        "Disallow: /super-admin/\n"
+        "Disallow: /dashboard/\n"
+        "Disallow: /account/\n"
+        "Disallow: /profile/\n"
+        "Disallow: /documents/\n"
+        "Disallow: /payout/\n"
+        "Disallow: /payments/\n"
+        "Disallow: /security/\n"
+        f"Sitemap: {settings.SITE_URL}/sitemap.xml\n"
+    )
+    response = HttpResponse(content, content_type="text/plain; charset=utf-8")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+@require_GET
+def sitemap_xml(request):
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    root = ElementTree.Element(f"{{{namespace}}}urlset")
+    for route_name in INDEXABLE_URL_NAMES:
+        url_element = ElementTree.SubElement(root, f"{{{namespace}}}url")
+        location = ElementTree.SubElement(url_element, f"{{{namespace}}}loc")
+        location.text = f"{settings.SITE_URL}{reverse(route_name)}"
+    content = ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+    response = HttpResponse(content, content_type="application/xml; charset=utf-8")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 @require_GET

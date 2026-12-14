@@ -19,7 +19,7 @@ from django.core import mail
 from django.core.management import call_command
 from django.core.signals import got_request_exception
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, close_old_connections, transaction
+from django.db import IntegrityError, OperationalError, close_old_connections, transaction
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -1129,6 +1129,41 @@ class PageRenderingTests(TestCase):
         self.assertContains(response, "· InnovateFarmEasy360</title>")
         self.assertContains(response, "aria-label=\"InnovateFarmEasy360 home\"")
         self.assertContains(response, "InnovateFarmEasy360 ·")
+
+    def test_public_page_has_canonical_and_private_page_is_noindex(self):
+        with override_settings(SITE_URL="https://farm.example"):
+            public_response = self.client.get(reverse("home"))
+            private_response = self.client.get(reverse("login"))
+
+        self.assertContains(public_response, '<meta name="robots" content="index,follow">')
+        self.assertContains(
+            public_response,
+            '<link rel="canonical" href="https://farm.example/">',
+        )
+        self.assertContains(private_response, '<meta name="robots" content="noindex,nofollow">')
+        self.assertNotContains(private_response, 'rel="canonical"')
+
+    def test_robots_and_sitemap_list_only_public_pages(self):
+        robots = self.client.get(reverse("robots_txt"))
+        sitemap = self.client.get(reverse("sitemap_xml"))
+
+        self.assertEqual(robots.status_code, 200)
+        self.assertIn("Disallow: /dashboard/", robots.content.decode())
+        self.assertIn("Sitemap: http://127.0.0.1:8000/sitemap.xml", robots.content.decode())
+        self.assertEqual(sitemap.status_code, 200)
+        self.assertIn(b"http://127.0.0.1:8000/marketplace/", sitemap.content)
+        self.assertNotIn(b"/dashboard/", sitemap.content)
+
+    def test_health_checks_database_and_is_not_cached(self):
+        response = self.client.get(reverse("health"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "database": "ok"})
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+        with patch("market.views.connection.cursor", side_effect=OperationalError):
+            unavailable = self.client.get(reverse("health"))
+        self.assertEqual(unavailable.status_code, 503)
+        self.assertEqual(unavailable.json(), {"status": "unavailable"})
 
     def test_custom_500_page_renders_without_authentication_middleware(self):
         from .views import server_error

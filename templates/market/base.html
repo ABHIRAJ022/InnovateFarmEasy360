@@ -5,7 +5,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="{% block description %}{% trans "InnovateFarmEasy360 connects India's farmers, buyers, workers and local service providers." %}{% endblock %}">
+  <meta name="description" content="{% block description %}{{ seo_description }}{% endblock %}">
+  <meta name="robots" content="{{ seo_robots }}">
+  {% if seo_canonical_url %}<link rel="canonical" href="{{ seo_canonical_url }}">{% endif %}
   <meta name="theme-color" content="#1B5E3A">
   <title>{% block title %}{% trans "InnovateFarmEasy360" %}{% endblock %} {% trans "· InnovateFarmEasy360" %}</title>
   <link rel="icon" href="{% static 'market/favicon.svg' %}" type="image/svg+xml">

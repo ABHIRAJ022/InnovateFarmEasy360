@@ -1,8 +1,10 @@
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from .forms import ROLE_DOCUMENT_KINDS
 from .models import User
 from .permissions import EARNING_ROLES, MARKETPLACE_BUYER_ROLES, has_role_access
+from .seo import INDEXABLE_URL_NAMES, SEO_DESCRIPTIONS
 
 
 ROLE_NAVIGATION = (
@@ -54,4 +56,14 @@ def notifications(request):
         "unread_notifications": unread_count,
         "permitted_navigation": _permitted_navigation(request.user),
         "account_navigation": _account_navigation(request.user),
+    }
+
+
+def seo_metadata(request):
+    route_name = getattr(request.resolver_match, "url_name", None)
+    is_indexable = not request.user.is_authenticated and route_name in INDEXABLE_URL_NAMES
+    return {
+        "seo_robots": "index,follow" if is_indexable else "noindex,nofollow",
+        "seo_canonical_url": f"{settings.SITE_URL}{request.path}" if is_indexable else "",
+        "seo_description": SEO_DESCRIPTIONS.get(route_name, ""),
     }

@@ -1,6 +1,7 @@
 {% extends "market/base.html" %}
 {% load i18n %}
 {% block title %}{% trans "Farm together, grow together" %}{% endblock %}
+{% block description %}{% trans "Connect with farmers, buyers, farm workers and trusted agricultural service providers across India." %}{% endblock %}
 {% block content %}
 <section class="hero">
   <div class="hero-copy"><span class="eyebrow">{% trans "A marketplace rooted in India" %}</span><h1>{% trans "Good things grow when we connect." %}</h1><p>{% trans "Find fair markets, trusted farm supplies, skilled workers, delivery partners and vehicles — all in one place." %}</p><div class="hero-actions"><a class="button" href="{% url 'marketplace' %}">{% trans "Explore marketplace" %} <span aria-hidden="true">→</span></a>{% if user.is_authenticated %}<a class="button button-outline" href="{% url 'dashboard' %}">{% trans "Go to my dashboard" %}</a>{% else %}<a class="button button-outline" href="{% url 'register_roles' %}">{% trans "Join your community" %}</a>{% endif %}</div><div class="trust-row"><span>{% trans "🌾 Farmer-first" %}</span><span>{% trans "🤝 Local connections" %}</span><span>{% trans "🔒 Secure transactions" %}</span></div></div>
