@@ -455,7 +455,7 @@ def create_upload_signature(user):
     folder = f"innovatefarm/{user.pk}/dealer-media"
     params = {
         "timestamp": timestamp,
-        "folder": folder,
+        **_cloudinary_folder_params(folder),
         "allowed_formats": "jpg,jpeg,png,webp,mp4,webm",
     }
     config = cloudinary.config()
@@ -478,9 +478,10 @@ def create_document_upload_signature(user):
     if not config.api_key or not config.api_secret or not config.cloud_name:
         raise ServiceError(_("Cloudinary credentials are incomplete."))
     timestamp = int(timezone.now().timestamp())
+    folder = f"innovatefarm/verification/{user.pk}"
     params = {
         "timestamp": timestamp,
-        "folder": f"innovatefarm/verification/{user.pk}",
+        **_cloudinary_folder_params(folder),
         "allowed_formats": "pdf,jpg,jpeg,png,webp",
         "type": "authenticated",
     }
@@ -501,9 +502,10 @@ def create_registration_upload_signature(nonce):
     if not config.api_key or not config.api_secret or not config.cloud_name:
         raise ServiceError(_("Cloudinary credentials are incomplete."))
     timestamp = int(timezone.now().timestamp())
+    folder = f"innovatefarmeasy360/registrations/{nonce}"
     params = {
         "timestamp": timestamp,
-        "folder": f"innovatefarmeasy360/registrations/{nonce}",
+        **_cloudinary_folder_params(folder),
         "allowed_formats": "pdf,jpg,jpeg,png,webp",
         "type": "authenticated",
     }
@@ -524,7 +526,7 @@ def _create_profile_photo_signature(folder):
     timestamp = int(timezone.now().timestamp())
     params = {
         "timestamp": timestamp,
-        "folder": folder,
+        **_cloudinary_folder_params(folder),
         "allowed_formats": "jpg,jpeg,png,webp",
     }
     return {
@@ -545,6 +547,14 @@ def create_registration_profile_photo_signature(nonce):
 
 def create_profile_photo_signature(user):
     return _create_profile_photo_signature(f"innovatefarm/{user.pk}/profile-photo")
+
+
+def _cloudinary_folder_params(folder):
+    return {
+        "folder": folder,
+        "asset_folder": folder,
+        "public_id_prefix": folder,
+    }
 
 
 def validate_profile_photo_url(url, expected_folder):
@@ -617,7 +627,7 @@ def create_lab_report_upload_signature(user, booking):
     folder = f"innovatefarmeasy360/lab-reports/{booking.lab_id}/{booking.pk}"
     params = {
         "timestamp": timestamp,
-        "folder": folder,
+        **_cloudinary_folder_params(folder),
         "allowed_formats": "pdf",
         "type": "authenticated",
     }

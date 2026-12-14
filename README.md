@@ -235,6 +235,9 @@ owner folder, type and actual size before saving it. The owner and staff can
 open a five-minute signed download link. The browser also checks the media
 type and 10 MB size before uploading; Django's signed parameters enforce the
 allowed formats and the server validates the uploaded asset's actual size.
+Upload signatures include both legacy `folder` and dynamic-folder
+`asset_folder`/`public_id_prefix` parameters so newly created Cloudinary
+environments preserve account-scoped asset paths.
 
 Driver licences, laboratory accreditation documents and lab reports use the
 authenticated Cloudinary type as well. A farmer can download only reports

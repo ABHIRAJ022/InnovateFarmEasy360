@@ -71,6 +71,7 @@ from .services import (
     approve_vehicle_booking,
     create_order,
     create_document_upload_signature,
+    create_upload_signature,
     create_razorpay_order,
     create_lab_razorpay_order,
     issue_otp,
@@ -1555,7 +1556,31 @@ class VerificationDocumentTests(TestCase):
             if key not in {"api_key", "cloud_name", "signature"}
         }
         self.assertEqual(params["folder"], f"innovatefarm/verification/{self.owner.pk}")
+        self.assertEqual(params["asset_folder"], params["folder"])
+        self.assertEqual(params["public_id_prefix"], params["folder"])
         self.assertEqual(params["type"], "authenticated")
+        self.assertNotIn("upload_preset", params)
+        self.assertEqual(
+            signed["signature"],
+            cloudinary.utils.api_sign_request(params, "secret"),
+        )
+
+    @override_settings(CLOUDINARY_URL="cloudinary://key:secret@farm")
+    @patch(
+        "market.services.cloudinary.config",
+        return_value=SimpleNamespace(api_key="key", api_secret="secret", cloud_name="farm"),
+    )
+    def test_listing_image_signature_supports_dynamic_and_legacy_folders(self, _cloudinary_config):
+        signed = create_upload_signature(self.owner)
+        params = {
+            key: value
+            for key, value in signed.items()
+            if key not in {"api_key", "cloud_name", "signature"}
+        }
+        folder = f"innovatefarm/{self.owner.pk}/dealer-media"
+        self.assertEqual(params["folder"], folder)
+        self.assertEqual(params["asset_folder"], folder)
+        self.assertEqual(params["public_id_prefix"], folder)
         self.assertNotIn("upload_preset", params)
         self.assertEqual(
             signed["signature"],
