@@ -23,6 +23,15 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+VERCEL_HOSTS = [
+    os.getenv(variable, "").strip()
+    for variable in (
+        "VERCEL_URL",
+        "VERCEL_BRANCH_URL",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+    )
+    if os.getenv(variable, "").strip()
+]
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     if "://" in origin.strip()
@@ -30,6 +39,17 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+
+if VERCEL_DEPLOYMENT:
+    ALLOWED_HOSTS = list(dict.fromkeys([*ALLOWED_HOSTS, *VERCEL_HOSTS]))
+    CSRF_TRUSTED_ORIGINS = list(
+        dict.fromkeys(
+            [
+                *CSRF_TRUSTED_ORIGINS,
+                *(f"https://{host}" for host in VERCEL_HOSTS),
+            ]
+        )
+    )
 
 if CODESPACES:
     ALLOWED_HOSTS = list(dict.fromkeys([*ALLOWED_HOSTS, ".app.github.dev", "localhost", "127.0.0.1"]))

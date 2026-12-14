@@ -285,6 +285,12 @@ Only when `CODESPACES=true` outside Vercel, settings allow forwarded
 proxy headers/cookies used by the Codespaces port forward. Vercel keeps the
 explicit `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` values configured for its
 real domain; the Codespaces wildcard is never enabled there.
+In Vercel, enable access to System Environment Variables in the project's
+Environment Variables settings. Django adds Vercel's exact deployment,
+branch, and production hostnames from `VERCEL_URL`,
+`VERCEL_BRANCH_URL`, and `VERCEL_PROJECT_PRODUCTION_URL` to
+`ALLOWED_HOSTS` and trusts their HTTPS origins for CSRF. Add any custom domain
+to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
 
 1. Push the repository to GitHub and import it into Vercel:
 
@@ -295,9 +301,14 @@ real domain; the Codespaces wildcard is never enabled there.
    ```
 
 2. In Vercel, import the GitHub repository. Leave the project root at the
-   repository root. Add the environment variables for **Production**. If you
-   need Preview deployments, add a separate Preview value for each secret;
-   don't combine Production with Preview in one sensitive-variable entry.
+   repository root. Add the environment variables for **Production**. During
+   import, do not paste the whole `.env` file while assigning its variables to
+   both Production and Preview. Add sensitive variables such as
+   `DJANGO_SIGNING_VALUE` with **Production only** selected. Vercel rejects a
+   Production secret when that same entry also selects Preview, Development,
+   or a custom environment. If you need Preview deployments, create a separate
+   Preview-only entry for each secret with a distinct value after creating the
+   project.
    - `DJANGO_SIGNING_VALUE`: a unique, random production value.
    - `DEBUG`: `False`.
    - `DATABASE_URL`: Neon PostgreSQL URL with SSL enabled.
