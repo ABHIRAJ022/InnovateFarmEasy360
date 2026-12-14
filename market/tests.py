@@ -1336,6 +1336,15 @@ class DocumentGateTests(TestCase):
 
 
 class PageRenderingTests(TestCase):
+    def test_google_site_verification_file_is_served_at_the_domain_root(self):
+        response = self.client.get("/googlecba984f0cdc3e19e.html")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.content.decode(),
+            "google-site-verification: googlecba984f0cdc3e19e.html",
+        )
+        self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
+
     def test_homepage_renders_with_no_listings(self):
         self.assertFalse(Listing.objects.exists())
         response = self.client.get(reverse("home"))

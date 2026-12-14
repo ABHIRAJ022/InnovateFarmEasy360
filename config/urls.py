@@ -9,6 +9,11 @@ from market import views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path(
+        "googlecba984f0cdc3e19e.html",
+        views.google_site_verification,
+        name="google_site_verification",
+    ),
     path("robots.txt", views.robots_txt, name="robots_txt"),
     path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),
     path("i18n/setlang/", views.set_language_preference, name="set_language"),

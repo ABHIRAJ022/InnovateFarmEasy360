@@ -4929,6 +4929,14 @@ def robots_txt(request):
 
 
 @require_GET
+def google_site_verification(request):
+    return HttpResponse(
+        "google-site-verification: googlecba984f0cdc3e19e.html",
+        content_type="text/html; charset=utf-8",
+    )
+
+
+@require_GET
 def sitemap_xml(request):
     namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
     root = ElementTree.Element(f"{{{namespace}}}urlset")
