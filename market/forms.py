@@ -588,7 +588,8 @@ class AreaAdminApplicationForm(TranslatableFormMixin, forms.Form):
             elif len(parts) == 2:
                 district, pincode = parts
             else:
-                raise forms.ValidationError(_("Use one district or PIN code per line, optionally separated by a comma."))
+                raise forms.ValidationError(
+                    _("Use one district or PIN code per line, optionally separated by a comma."))
             if not district and not pincode:
                 continue
             if district and len(district) > 80:
@@ -888,7 +889,8 @@ class ProfileForm(TranslatableFormMixin, forms.ModelForm):
                 f"innovatefarm/{self.instance.pk}/dealer-media",
             )
         except ValidationError as error:
-            raise forms.ValidationError(_("Upload the business logo to your secure Cloudinary media folder.")) from error
+            raise forms.ValidationError(
+                _("Upload the business logo to your secure Cloudinary media folder.")) from error
 
 
 class PayoutDetailsForm(TranslatableFormMixin, forms.Form):

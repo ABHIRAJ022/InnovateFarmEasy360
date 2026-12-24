@@ -1220,7 +1220,8 @@ class MarketplaceWorkflowTests(TestCase):
         )
         self.assertRedirects(response, reverse("my_listings"), fetch_redirect_response=False)
         self.listing.refresh_from_db()
-        self.assertEqual(self.listing.image_url, "https://res.cloudinary.com/sample/image/upload/innovatefarm/old/photo.jpg")
+        self.assertEqual(self.listing.image_url,
+                         "https://res.cloudinary.com/sample/image/upload/innovatefarm/old/photo.jpg")
         self.assertEqual(self.listing.pending_changes["media_assets"][0]["secure_url"], secure_url)
 
         administrator = User.objects.create_superuser(
@@ -2252,7 +2253,8 @@ class DocumentGateTests(TestCase):
         routes = (
             (User.Role.SHOPKEEPER, "shop-create@example.test", "listing_create", {}),
             (User.Role.VEHICLE, "vehicle-create@example.test", "vehicle_create", {}),
-            (User.Role.TRACTOR_DEALER, "tractor-create@example.test", "tractor_listing_create", {"dealer_brands": "Mahindra"}),
+            (User.Role.TRACTOR_DEALER, "tractor-create@example.test",
+             "tractor_listing_create", {"dealer_brands": "Mahindra"}),
             (User.Role.EQUIPMENT_DEALER, "equipment-create@example.test", "equipment_listing_create", {}),
             (User.Role.LAB_OWNER, "lab-create@example.test", "lab_test_create", {}),
         )
@@ -2261,7 +2263,8 @@ class DocumentGateTests(TestCase):
                 user = self.make_user(role, email, **overrides)
                 self.client.force_login(user)
                 for method in (self.client.get, self.client.post):
-                    response = method(reverse(route_name), {}) if method == self.client.post else method(reverse(route_name))
+                    response = method(reverse(route_name), {}
+                                      ) if method == self.client.post else method(reverse(route_name))
                     self.assertRedirects(response, reverse("account_documents"), fetch_redirect_response=False)
                 self.client.logout()
         self.assertFalse(Listing.objects.filter(title__startswith="Bypass").exists())
@@ -3808,7 +3811,8 @@ class ApprovalWorkflowTests(TestCase):
         self.assertTrue(farmer.is_active)
         self.assertEqual(farmer.account_status, User.AccountStatus.APPROVED)
         self.assertTrue(
-            AdminAuditLog.objects.filter(actor=self.area_admin, action="user_approve", target_id=str(farmer.pk)).exists()
+            AdminAuditLog.objects.filter(actor=self.area_admin, action="user_approve",
+                                         target_id=str(farmer.pk)).exists()
         )
 
     def test_area_admin_cannot_review_users_outside_assigned_areas(self):
@@ -4683,7 +4687,10 @@ class PaymentTests(TestCase):
 @override_settings(SECURE_SSL_REDIRECT=False)
 class SignedInNavigationTests(TestCase):
     expected_navigation = {
-        User.Role.FARMER: {"marketplace", "tractor_board", "equipment_board", "job_board", "vehicle_board", "driver_board", "lab_board", "bulk_board"},
+        User.Role.FARMER: {
+            "marketplace", "tractor_board", "equipment_board", "job_board",
+            "vehicle_board", "driver_board", "lab_board", "bulk_board",
+        },
         User.Role.SHOPKEEPER: {"marketplace"},
         User.Role.PHARMA: {"marketplace"},
         User.Role.COMPANY: {"marketplace", "bulk_board"},

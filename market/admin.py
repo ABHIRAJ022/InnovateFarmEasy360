@@ -49,7 +49,8 @@ def verify_licences(modeladmin, request, queryset):
     users = queryset.filter(role=User.Role.PHARMA).exclude(pk=request.user.pk)
     count = users.update(licence_verified=True)
     if count:
-        record_admin_action(request.user, "pharmacy_licences_verified", users.first(), f"Verified {count} pharmacy licences", request, {"count": count})
+        record_admin_action(request.user, "pharmacy_licences_verified", users.first(),
+                            f"Verified {count} pharmacy licences", request, {"count": count})
 
 
 @admin.action(description="Approve selected listings")
@@ -62,7 +63,8 @@ def approve_listings(modeladmin, request, queryset):
         review_reason="",
     )
     if count:
-        record_admin_action(request.user, "listings_approved", queryset.first(), f"Approved {count} listings", request, {"count": count})
+        record_admin_action(request.user, "listings_approved", queryset.first(),
+                            f"Approved {count} listings", request, {"count": count})
 
 
 @admin.action(description="Approve selected current vehicle listings")
@@ -126,8 +128,26 @@ class UserAdmin(DjangoUserAdmin):
     )
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal information", {"fields": ("first_name", "last_name", "phone", "address", "village", "district", "pincode", "state", "preferred_language", "profile_photo_url")}),
-        ("Marketplace profile", {"fields": ("role", "account_status", "status_reason", "business_name", "company_logo_url", "business_type", "authorised_person", "gstin", "farm_location", "land_area_acres", "main_crops", "service_area", "delivery_vehicle_type", "delivery_vehicle_number", "licence_number", "licence_expiry", "licence_verified", "skills", "daily_wage", "is_available", "email_verified", "terms_accepted_at")}),
+        (
+            "Personal information",
+            {"fields": (
+                "first_name", "last_name", "phone", "address", "village",
+                "district", "pincode", "state", "preferred_language",
+                "profile_photo_url",
+            )},
+        ),
+        (
+            "Marketplace profile",
+            {"fields": (
+                "role", "account_status", "status_reason", "business_name",
+                "company_logo_url", "business_type", "authorised_person",
+                "gstin", "farm_location", "land_area_acres", "main_crops",
+                "service_area", "delivery_vehicle_type",
+                "delivery_vehicle_number", "licence_number", "licence_expiry",
+                "licence_verified", "skills", "daily_wage", "is_available",
+                "email_verified", "terms_accepted_at",
+            )},
+        ),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
@@ -143,7 +163,8 @@ class UserAdmin(DjangoUserAdmin):
         previous = self.get_object(request, obj.pk) if change else None
         if previous and previous.account_status != obj.account_status:
             if obj.pk == request.user.pk:
-                raise PermissionDenied(_("Administrators cannot approve, reject, suspend or restore their own account."))
+                raise PermissionDenied(
+                    _("Administrators cannot approve, reject, suspend or restore their own account."))
             if obj.account_status == User.AccountStatus.APPROVED and not obj.email_verified:
                 raise ValidationError(_("Verify the user's email before approving the account."))
             if obj.account_status in {User.AccountStatus.REJECTED, User.AccountStatus.SUSPENDED} and not obj.status_reason.strip():
@@ -275,7 +296,8 @@ for model in (
 
 @admin.register(Vehicle)
 class VehicleAdmin(AuditedModelAdmin):
-    list_display = ("vehicle_type", "registration_number", "owner", "district", "status", "insurance_expiry", "puc_expiry", "active")
+    list_display = ("vehicle_type", "registration_number", "owner", "district",
+                    "status", "insurance_expiry", "puc_expiry", "active")
     list_filter = ("status", "active", "listing_type", "district")
     search_fields = ("vehicle_type", "registration_number", "owner__email")
     readonly_fields = ("status", "active", "review_reason")

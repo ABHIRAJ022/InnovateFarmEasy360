@@ -217,7 +217,10 @@ def require_listing_documents(request):
         return None
     messages.error(
         request,
-        _("Required documents must be approved and current before you can create or edit listings. Review their status on the Documents page."),
+        _(
+            "Required documents must be approved and current before you can create "
+            "or edit listings. Review their status on the Documents page."
+        ),
     )
     return redirect("account_documents")
 
@@ -1611,7 +1614,8 @@ def area_admin_dashboard(request):
     vehicles = Vehicle.objects.filter(
         area_scope_query(scopes, "district", "owner__pincode")
     ).select_related("owner") if area_admin_can(request.user, "listings") else Vehicle.objects.none()
-    complaints = Complaint.objects.filter(area_scope_query(scopes)).select_related("submitted_by")[:40] if area_admin_can(request.user, "complaints") else Complaint.objects.none()
+    complaints = Complaint.objects.filter(area_scope_query(scopes)).select_related(
+        "submitted_by")[:40] if area_admin_can(request.user, "complaints") else Complaint.objects.none()
     drivers = DriverProfile.objects.filter(
         area_scope_query(scopes, "user__district", "user__pincode")
     ).select_related("user").order_by("user__email") if area_admin_can(request.user, "professionals") else DriverProfile.objects.none()
@@ -1932,7 +1936,8 @@ def area_admin_user_action(request, user_id):
         locked = UserModel.objects.select_for_update().get(pk=target.pk)
         previous_status = locked.account_status
         if form.cleaned_data["expected_status"] != previous_status:
-            raise PermissionDenied(_("This account has already received a decision. Reload and review its current status."))
+            raise PermissionDenied(
+                _("This account has already received a decision. Reload and review its current status."))
         if action in {"approve", "reject"} and previous_status != User.AccountStatus.PENDING:
             raise PermissionDenied(_("Only a pending account can be approved or rejected."))
         if action in {"approve", "restore"} and not locked.email_verified:
@@ -2031,7 +2036,8 @@ def area_admin_complaint_action(request, complaint_id):
         else:
             updated.assigned_admin = request.user
         updated.save()
-        record_admin_action(request.user, "complaint_updated", complaint, f"Area admin updated complaint #{complaint.pk}", request)
+        record_admin_action(request.user, "complaint_updated", complaint,
+                            f"Area admin updated complaint #{complaint.pk}", request)
         notify(
             complaint.submitted_by,
             lambda: f"Your complaint '{complaint.subject}' status is {complaint.get_status_display()}.",
@@ -2056,7 +2062,8 @@ def super_admin_complaint_action(request, complaint_id):
     complaint.escalated = status == Complaint.Status.ESCALATED
     complaint.assigned_admin = None
     complaint.save(update_fields=["status", "resolution_note", "escalated", "assigned_admin", "updated_at"])
-    record_admin_action(request.user, "complaint_managed", complaint, f"Super Admin updated complaint #{complaint.pk}", request)
+    record_admin_action(request.user, "complaint_managed", complaint,
+                        f"Super Admin updated complaint #{complaint.pk}", request)
     notify(
         complaint.submitted_by,
         lambda: f"Your complaint '{complaint.subject}' status is {complaint.get_status_display()}.",
@@ -2312,7 +2319,8 @@ def super_admin_review(request, kind, object_id):
         review_models = {
             "user": (
                 UserModel,
-                {"role__in": [role for role, _ in User.Role.choices if role not in {User.Role.ADMIN, User.Role.AREA_ADMIN}]},
+                {"role__in": [role for role, _ in User.Role.choices if role not in {
+                    User.Role.ADMIN, User.Role.AREA_ADMIN}]},
             ),
             "document": (VerificationDocument, {}),
             "listing": (Listing, {}),
@@ -2870,7 +2878,8 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
             for field_name, value in changes.items():
                 if field_name in allowed_fields:
                     setattr(locked_item, field_name, value)
-            next_media = changes.get("media_assets", old_values["media_assets"]) if is_revision else old_values["media_assets"]
+            next_media = changes.get(
+                "media_assets", old_values["media_assets"]) if is_revision else old_values["media_assets"]
             _set_listing_primary_media(locked_item, next_media)
             if locked_item.status in {Listing.Status.PENDING, Listing.Status.REJECTED}:
                 locked_item.status = Listing.Status.APPROVED
@@ -3045,7 +3054,8 @@ def super_admin_invite(request):
         logger.exception("Could not send Area Administrator invitation")
         messages.error(request, _("Invitation email could not be sent. Check SMTP settings and try again."))
     else:
-        record_admin_action(request.user, "area_admin_invited", invite, f"Invited {invite.email} as area administrator", request)
+        record_admin_action(request.user, "area_admin_invited", invite,
+                            f"Invited {invite.email} as area administrator", request)
         messages.success(
             request,
             _("Invitation sent to %(email)s.") % {"email": invite.email},
@@ -3142,7 +3152,8 @@ def super_admin_admin_update(request):
         administrator = form.cleaned_data["administrator"]
         if administrator.is_superuser or administrator.role != User.Role.AREA_ADMIN:
             raise PermissionDenied
-        old_areas = list(administrator.area_assignments.select_related("area").values_list("area__district", "area__pincode"))
+        old_areas = list(administrator.area_assignments.select_related(
+            "area").values_list("area__district", "area__pincode"))
         old_permissions = list(
             administrator.area_assignments.values_list("permissions", flat=True)
         )
@@ -4980,7 +4991,8 @@ def order_create(request, listing_id):
         if method == Order.PaymentMethod.RAZORPAY and (
             not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET
         ):
-            raise ServiceError(_("Razorpay is not configured. Choose cash on delivery or contact the site administrator."))
+            raise ServiceError(
+                _("Razorpay is not configured. Choose cash on delivery or contact the site administrator."))
         order = create_order(
             listing_id=listing_id,
             buyer=request.user,
@@ -5038,7 +5050,8 @@ def order_status(request, order_id):
             logger.exception("Could not initiate refund for order %s", order.pk)
             refund.status = OrderRefund.Status.FAILED
             refund.save(update_fields=["status", "updated_at"])
-            messages.error(request, _("Order updated, but the refund request could not be confirmed: %(error)s") % {"error": str(error)})
+            messages.error(request, _("Order updated, but the refund request could not be confirmed: %(error)s") % {
+                           "error": str(error)})
     _notify_order_parties(order)
     messages.success(request, _("Order status updated."))
     return redirect("dashboard")
@@ -5188,7 +5201,8 @@ def super_admin_order_cancel(request, order_id):
             logger.exception("Could not initiate refund for order %s", order.pk)
             refund.status = OrderRefund.Status.FAILED
             refund.save(update_fields=["status", "updated_at"])
-            messages.error(request, _("Order updated, but the refund request could not be confirmed: %(error)s") % {"error": str(error)})
+            messages.error(request, _("Order updated, but the refund request could not be confirmed: %(error)s") % {
+                           "error": str(error)})
     _notify_order_parties(order)
     messages.success(request, _("Order status updated."))
     return redirect("super_admin_dashboard")
@@ -5823,7 +5837,17 @@ def listing_media_upload_signature(request):
         if request.user.account_status != User.AccountStatus.APPROVED:
             return JsonResponse({"error": str(_("Your approved account cannot upload listing media."))}, status=403)
         if not has_required_documents(request.user):
-            return JsonResponse({"error": str(_("Required documents must be approved and current before uploading listing media."))}, status=403)
+            return JsonResponse(
+                {
+                    "error": str(
+                        _(
+                            "Required documents must be approved and current before "
+                            "uploading listing media."
+                        )
+                    )
+                },
+                status=403,
+            )
         if listing_id:
             try:
                 listing = Listing.objects.select_related("seller").get(

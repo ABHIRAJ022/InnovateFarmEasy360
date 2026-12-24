@@ -59,17 +59,25 @@ def _localized_notification(message):
         (r"New trip request from (?P<requester>.+)\.", _("New trip request from %(requester)s.")),
         (r"Driver trip request status: (?P<status>.+)\.", _("Driver trip request status: %(status)s.")),
         (r"New laboratory booking for (?P<test>.+)\.", _("New laboratory booking for %(test)s.")),
-        (r"Cash payment recorded for laboratory booking #(?P<booking>\d+)\.", _("Cash payment recorded for laboratory booking #%(booking)s.")),
+        (r"Cash payment recorded for laboratory booking #(?P<booking>\d+)\.",
+         _("Cash payment recorded for laboratory booking #%(booking)s.")),
         (r"Laboratory booking #(?P<booking>\d+): (?P<status>.+)\.", _("Laboratory booking #%(booking)s: %(status)s.")),
-        (r"The report for laboratory booking #(?P<booking>\d+) is ready\.", _("The report for laboratory booking #%(booking)s is ready.")),
-        (r"Laboratory booking #(?P<booking>\d+) was completed by the farmer\.", _("Laboratory booking #%(booking)s was completed by the farmer.")),
-        (r"Your account status was updated by the area administrator\.", _("Your account status was updated by the area administrator.")),
+        (r"The report for laboratory booking #(?P<booking>\d+) is ready\.",
+         _("The report for laboratory booking #%(booking)s is ready.")),
+        (r"Laboratory booking #(?P<booking>\d+) was completed by the farmer\.",
+         _("Laboratory booking #%(booking)s was completed by the farmer.")),
+        (r"Your account status was updated by the area administrator\.", _(
+            "Your account status was updated by the area administrator.")),
         (r"Your (?P<document>.+) was (?P<action>\w+)d\.", _("Your %(document)s was %(action)s.")),
-        (r"Your listing '(?P<title>.+)' was (?P<action>\w+)d after review\.", _("Your listing '%(title)s' was %(action)s after review.")),
-        (r"Your (?P<kind>.+) listing was (?P<action>\w+)d after area review\.", _("Your %(kind)s listing was %(action)s after area review.")),
+        (r"Your listing '(?P<title>.+)' was (?P<action>\w+)d after review\.",
+         _("Your listing '%(title)s' was %(action)s after review.")),
+        (r"Your (?P<kind>.+) listing was (?P<action>\w+)d after area review\.",
+         _("Your %(kind)s listing was %(action)s after area review.")),
         (r"Your vehicle listing was (?P<action>\w+)d\.", _("Your vehicle listing was %(action)s.")),
-        (r"Your (?P<role>.+) profile was (?P<action>\w+)d by an area administrator\.", _("Your %(role)s profile was %(action)s by an area administrator.")),
-        (r"Your complaint '(?P<subject>.+)' status is (?P<status>.+)\.", _("Your complaint '%(subject)s' status is %(status)s.")),
+        (r"Your (?P<role>.+) profile was (?P<action>\w+)d by an area administrator\.",
+         _("Your %(role)s profile was %(action)s by an area administrator.")),
+        (r"Your complaint '(?P<subject>.+)' status is (?P<status>.+)\.",
+         _("Your complaint '%(subject)s' status is %(status)s.")),
         (r"New (?P<kind>.+) for (?P<listing>.+)\.", _("New %(kind)s for %(listing)s.")),
         (r"Tractor request status: (?P<status>.+)\.", _("Tractor request status: %(status)s.")),
         (r"New equipment (?P<kind>.+) request\.", _("New equipment %(kind)s request.")),
@@ -84,7 +92,8 @@ def _localized_notification(message):
         (r"A vehicle booking was requested for (?P<time>.+)\.", _("A vehicle booking was requested for %(time)s.")),
         (r"Your vehicle booking was (?P<status>.+)\.", _("Your vehicle booking was %(status)s.")),
         (r"You received a (?P<rating>\d+)-star review\.", _("You received a %(rating)s-star review.")),
-        (r"Payment received for laboratory booking #(?P<booking>\d+)\.", _("Payment received for laboratory booking #%(booking)s.")),
+        (r"Payment received for laboratory booking #(?P<booking>\d+)\.",
+         _("Payment received for laboratory booking #%(booking)s.")),
     )
     for pattern, template in patterns:
         match = re.fullmatch(pattern, message)
@@ -757,7 +766,10 @@ def create_document_upload_signature(user):
 def create_registration_upload_signature(nonce):
     if not settings.CLOUDINARY_URL:
         raise ServiceError(_("Cloudinary is not configured."))
-    if not nonce or len(nonce) < 32 or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in nonce):
+    allowed_characters = (
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+    )
+    if not nonce or len(nonce) < 32 or any(char not in allowed_characters for char in nonce):
         raise ValidationError(_("Registration upload session is invalid. Reload the page and try again."))
     config = cloudinary.config()
     if not config.api_key or not config.api_secret or not config.cloud_name:
@@ -968,7 +980,8 @@ def transition_driver_trip(trip, action, actor):
                 status__in=[DriverTrip.Status.ACCEPTED, DriverTrip.Status.IN_PROGRESS],
             ).exclude(pk=locked.pk)
             if active.exists():
-                raise ValidationError(_("This trip overlaps another accepted trip; the driver already has an active trip."))
+                raise ValidationError(
+                    _("This trip overlaps another accepted trip; the driver already has an active trip."))
             locked.status = DriverTrip.Status.ACCEPTED
         elif action == "reject" and locked.status == DriverTrip.Status.REQUESTED:
             locked.status = DriverTrip.Status.REJECTED
