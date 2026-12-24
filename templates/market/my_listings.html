@@ -1,0 +1,53 @@
+{% extends "market/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "My listings" %}{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <span class="eyebrow">{% trans "Seller workspace" %}</span>
+  <h1>{% trans "My listings" %}</h1>
+  <p>{% trans "Manage your products and track changes waiting for Super Admin approval." %}</p>
+  <a class="button button-small" href="{% url 'listing_create' %}">{% trans "＋ Create a listing" %}</a>
+</section>
+<form class="filter-panel" method="get" role="search">
+  <div class="field"><label for="q">{% trans "Search my listings" %}</label><input id="q" name="q" value="{{ search }}"></div>
+  <div class="field"><label for="status">{% trans "Status" %}</label><select id="status" name="status"><option value="">{% trans "All statuses" %}</option>{% for value,label in statuses %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="category">{% trans "Category" %}</label><select id="category" name="category"><option value="">{% trans "All categories" %}</option>{% for value,label in categories %}<option value="{{ value }}" {% if category_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="button" type="submit">{% trans "Search" %}</button>
+</form>
+<section class="content-list">
+  {% for listing in listings %}
+    <article class="content-card">
+      {% if listing.image_url and listing.media_type == "image" %}<img class="review-image" src="{{ listing.image_url }}" alt="{{ listing.title }}">{% elif listing.image_url %}<video class="review-video" controls preload="metadata"><source src="{{ listing.image_url }}"></video>{% endif %}
+      <div>
+        <span class="pill">{% if listing.status == "approved" and not listing.active %}{% trans "Hidden" %}{% elif listing.status == "approved" and listing.quantity <= 0 %}{% trans "Out of stock" %}{% else %}{{ listing.get_status_display }}{% endif %}</span>
+        <h2>{{ listing.title }}</h2>
+        <p>{{ listing.description }}</p>
+        <p>{{ listing.get_category_display }} · {{ listing.district }} · ₹{{ listing.price }} / {{ listing.unit }}</p>
+        <p>{% if listing.quantity <= 0 %}<strong>{% trans "Out of stock" %}</strong>{% else %}{% trans "Available quantity:" %} {{ listing.quantity }} {{ listing.unit }}{% endif %}</p>
+        {% if listing.review_reason %}<p class="notice-panel">{% trans "Review note:" %} {{ listing.review_reason }}</p>{% endif %}
+        {% if listing.pending_changes %}
+          <div class="notice-panel"><strong>{% trans "Edits awaiting Super Admin approval" %}</strong>
+            <p>{% trans "The public listing stays unchanged until the review is approved." %}</p>
+            <ul>
+              {% for field, value in listing.pending_changes.items %}
+                {% if field != "_base_quantity" %}<li>{{ field|cut:"_"|capfirst }}: {{ value }}</li>{% endif %}
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </div>
+      <div class="action-stack">
+        {% if not listing.pending_changes %}<a class="button button-small button-outline" href="{% url 'listing_edit' listing.id %}">{% trans "Edit listing" %}</a>{% else %}<button class="button button-small button-outline" type="button" disabled>{% trans "Edit listing" %}</button><span class="pill">{% trans "Changes pending approval" %}</span>{% endif %}
+        {% if listing.status == "approved" %}<form method="post" action="{% url 'listing_stock_adjust' listing.id %}" class="stack-form">{% csrf_token %}<label for="stock-adjust-{{ listing.id }}">{% trans "Stock adjustment (use a negative number to correct)" %}</label><input id="stock-adjust-{{ listing.id }}" name="quantity" type="number" step="0.001" required><label for="stock-reason-{{ listing.id }}">{% trans "Reason" %}</label><input id="stock-reason-{{ listing.id }}" name="reason" maxlength="500" required><button class="button button-small button-outline" type="submit">{% trans "Adjust stock" %}</button></form>{% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <p class="empty-state">{% trans "You have not created any listings yet." %}</p>
+  {% endfor %}
+</section>
+<nav class="pagination">
+  {% if listings.has_previous %}<a href="?q={{ search|urlencode }}&status={{ status_filter|urlencode }}&category={{ category_filter|urlencode }}&page={{ listings.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
+  <span>{% blocktrans with current=listings.number total=listings.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}</span>
+  {% if listings.has_next %}<a href="?q={{ search|urlencode }}&status={{ status_filter|urlencode }}&category={{ category_filter|urlencode }}&page={{ listings.next_page_number }}">{% trans "Next" %}</a>{% endif %}
+</nav>
+{% endblock %}

@@ -31,6 +31,7 @@ from django.contrib.staticfiles import finders
 
 from .models import (
     AdminAuditLog,
+    AdminAuditLog,
     AdminInvitation,
     AreaAdminApplication,
     AreaAdminAssignment,
@@ -52,11 +53,14 @@ from .models import (
     LoginAttempt,
     Notification,
     Order,
+    OrderRefund,
     OTPChallenge,
     Payment,
+    PaymentWebhookEvent,
     PayoutDetails,
     Review,
     ServiceArea,
+    StockMovement,
     TractorEnquiry,
     TractorListing,
     User,
@@ -775,6 +779,72 @@ class SimultaneousDeliveryAcceptanceTests(TransactionTestCase):
         self.assertIn(task.partner_id, [partner.pk for partner in partners])
         self.assertEqual(DeliveryTask.objects.filter(pk=task.pk, partner__isnull=False).count(), 1)
 
+    def test_two_sellers_orders_cannot_consume_the_same_last_stock(self):
+        seller = User.objects.create_user(
+            email="last-stock-seller@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        listing = Listing.objects.create(
+            seller=seller,
+            title="Last bag",
+            description="One bag remaining",
+            category=Listing.Category.CROPS,
+            price=Decimal("10"),
+            quantity=Decimal("1"),
+            unit="kg",
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        orders = []
+        for index in range(2):
+            buyer = User.objects.create_user(
+                email=f"last-stock-buyer-{index}@example.test",
+                password="StrongPassword123!",
+                role=User.Role.SHOPKEEPER,
+                account_status=User.AccountStatus.APPROVED,
+            )
+            orders.append(
+                create_order(
+                    listing_id=listing.pk,
+                    buyer=buyer,
+                    quantity=Decimal("1"),
+                    payment_method=Order.PaymentMethod.COD,
+                )
+            )
+        clients = []
+        for _index in range(2):
+            client = Client()
+            client.force_login(seller)
+            clients.append(client)
+        barrier = Barrier(2)
+
+        def accept(client, order):
+            close_old_connections()
+            barrier.wait(timeout=10)
+            response = client.post(
+                reverse("order_status", kwargs={"order_id": order.pk}),
+                {"status": Order.Status.ACCEPTED},
+            )
+            close_old_connections()
+            return response.status_code
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            statuses = list(executor.map(accept, clients, orders))
+        listing.refresh_from_db()
+        accepted_orders = Order.objects.filter(status=Order.Status.ACCEPTED)
+        self.assertEqual(listing.quantity, Decimal("0.000"))
+        self.assertEqual(accepted_orders.count(), 1)
+        self.assertEqual(
+            StockMovement.objects.filter(
+                movement_type=StockMovement.Type.ORDER_ACCEPTED,
+            ).count(),
+            1,
+        )
+        self.assertEqual(statuses, [302, 302])
+
 
 class MarketplaceWorkflowTests(TestCase):
     def setUp(self):
@@ -835,7 +905,7 @@ class MarketplaceWorkflowTests(TestCase):
                     )
                 self.assertEqual(error.exception.messages, [service_message])
 
-    def test_order_reserves_stock_atomically_and_prevents_overselling(self):
+    def test_placing_orders_does_not_change_stock_and_acceptance_controls_availability(self):
         order = create_order(
             listing_id=self.listing.pk,
             buyer=self.buyer,
@@ -843,15 +913,404 @@ class MarketplaceWorkflowTests(TestCase):
             payment_method=Order.PaymentMethod.COD,
         )
         self.assertEqual(order.total, Decimal("76.50"))
-        with self.assertRaises(ValidationError):
-            create_order(
-                listing_id=self.listing.pk,
-                buyer=self.buyer,
-                quantity=Decimal("3"),
-                payment_method=Order.PaymentMethod.COD,
-            )
+        another_order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("3"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.client.force_login(self.seller)
+        accepted = self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.ACCEPTED},
+        )
+        self.assertEqual(accepted.status_code, 302)
         self.listing.refresh_from_db()
         self.assertEqual(self.listing.quantity, Decimal("2.000"))
+        rejected = self.client.post(
+            reverse("order_status", kwargs={"order_id": another_order.pk}),
+            {"status": Order.Status.ACCEPTED},
+            follow=True,
+        )
+        self.assertEqual(rejected.status_code, 200)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("2.000"))
+        self.assertContains(rejected, "There is not enough stock remaining to accept this order.")
+
+    def test_double_acceptance_does_not_decrement_stock_twice(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.client.force_login(self.seller)
+        url = reverse("order_status", kwargs={"order_id": order.pk})
+        self.client.post(url, {"status": Order.Status.ACCEPTED})
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("3.000"))
+        response = self.client.post(url, {"status": Order.Status.ACCEPTED})
+        self.assertEqual(response.status_code, 403)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("3.000"))
+        self.assertEqual(
+            StockMovement.objects.filter(
+                order=order,
+                movement_type=StockMovement.Type.ORDER_ACCEPTED,
+            ).count(),
+            1,
+        )
+
+    def test_own_listing_is_hidden_from_marketplace(self):
+        other_seller = User.objects.create_user(
+            email="marketplace-seller@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        Listing.objects.create(
+            seller=other_seller,
+            title="Community wheat",
+            description="Visible community crop",
+            category=Listing.Category.CROPS,
+            price=Decimal("10"),
+            quantity=Decimal("2"),
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        self.client.force_login(self.seller)
+        for url in (reverse("marketplace"), reverse("home")):
+            response = self.client.get(url)
+            self.assertNotContains(response, self.listing.title)
+            self.assertContains(response, "Community wheat")
+        response = self.client.post(
+            reverse("order_create", kwargs={"listing_id": self.listing.pk}),
+            {"quantity": "1", "payment_method": Order.PaymentMethod.COD},
+            follow=True,
+        )
+        self.assertContains(response, "You cannot purchase your own listing.")
+        self.assertNotContains(response, "['You cannot purchase your own listing.']")
+
+    def test_my_listings_page_shows_only_the_sellers_listings(self):
+        other_seller = User.objects.create_user(
+            email="other-seller@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        Listing.objects.create(
+            seller=other_seller,
+            title="Another farmer's product",
+            description="Not mine",
+            category=Listing.Category.SEEDS,
+            price=Decimal("10"),
+            quantity=Decimal("2"),
+            district="Ahmedabad",
+        )
+        self.client.force_login(self.seller)
+        response = self.client.get(reverse("my_listings"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.listing.title)
+        self.assertNotContains(response, "Another farmer's product")
+        self.assertContains(
+            response,
+            reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
+        )
+
+    def test_listing_edits_wait_for_super_admin_without_changing_stock(self):
+        self.client.force_login(self.seller)
+        response = self.client.post(
+            reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
+            {
+                "title": "Premium wheat updated",
+                "description": "Revised crop description",
+                "category": Listing.Category.CROPS,
+                "price": "30",
+                "unit": "kg",
+                "district": "Ahmedabad",
+                "image_url": "",
+                "media_type": Listing.MediaType.IMAGE,
+            },
+        )
+        self.assertRedirects(response, reverse("my_listings"), fetch_redirect_response=False)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Premium wheat")
+        self.assertEqual(self.listing.price, Decimal("25.50"))
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.assertEqual(self.listing.pending_changes["title"], "Premium wheat updated")
+        self.assertNotIn("quantity", self.listing.pending_changes)
+        marketplace = self.client.get(reverse("marketplace"))
+        self.assertNotContains(marketplace, "Premium wheat")
+        self.assertNotContains(marketplace, "Premium wheat updated")
+
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        administrator = User.objects.create_superuser(
+            email="listing-editor-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, administrator)
+        admin_dashboard = self.client.get(reverse("super_admin_dashboard"))
+        self.assertContains(admin_dashboard, "Seller edit awaiting approval")
+        review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "listing", "object_id": self.listing.pk},
+        )
+        review_page = self.client.get(review_url)
+        self.assertContains(review_page, "Premium wheat updated")
+        self.assertContains(review_page, "Current value")
+        self.assertContains(review_page, "Proposed value")
+        self.client.post(review_url, {"action": "approve"})
+
+        self.listing.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PLACED)
+        self.assertEqual(self.listing.title, "Premium wheat updated")
+        self.assertEqual(self.listing.price, Decimal("30.00"))
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.assertEqual(self.listing.status, Listing.Status.APPROVED)
+        self.assertEqual(self.listing.pending_changes, {})
+
+    def test_rejected_listing_edit_keeps_approved_listing_unchanged(self):
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
+            {
+                "title": "Rejected title",
+                "description": "Unapproved description",
+                "category": Listing.Category.CROPS,
+                "price": "99",
+                "unit": "kg",
+                "district": "Ahmedabad",
+                "image_url": "",
+                "media_type": Listing.MediaType.IMAGE,
+            },
+        )
+        administrator = User.objects.create_superuser(
+            email="listing-reject-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, administrator)
+        self.client.post(
+            reverse(
+                "super_admin_review",
+                kwargs={"kind": "listing", "object_id": self.listing.pk},
+            ),
+            {"action": "reject", "reason": "Please correct the product details."},
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Premium wheat")
+        self.assertEqual(self.listing.price, Decimal("25.50"))
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.assertEqual(self.listing.status, Listing.Status.APPROVED)
+        self.assertEqual(self.listing.review_reason, "Please correct the product details.")
+        self.assertEqual(self.listing.pending_changes, {})
+
+    def test_buyer_cancelling_accepted_order_restores_stock_once(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.ACCEPTED},
+        )
+        self.client.force_login(self.buyer)
+        response = self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.CANCELLED},
+        )
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        self.listing.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.assertEqual(
+            StockMovement.objects.filter(
+                order=order,
+                movement_type=StockMovement.Type.ORDER_ACCEPTED,
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            StockMovement.objects.filter(
+                order=order,
+                movement_type=StockMovement.Type.ORDER_CANCELLED,
+            ).count(),
+            1,
+        )
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.CANCELLED},
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+
+    def test_seller_can_cancel_accepted_order_and_restore_stock(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.client.force_login(self.seller)
+        url = reverse("order_status", kwargs={"order_id": order.pk})
+        self.client.post(url, {"status": Order.Status.ACCEPTED})
+        response = self.client.post(url, {"status": Order.Status.CANCELLED})
+        self.assertEqual(response.status_code, 302)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.assertTrue(
+            StockMovement.objects.filter(
+                order=order,
+                movement_type=StockMovement.Type.ORDER_CANCELLED,
+            ).exists()
+        )
+
+    def test_super_admin_can_cancel_order_and_audit_stock_restoration(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.ACCEPTED},
+        )
+        administrator = User.objects.create_superuser(
+            email="order-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, administrator)
+        response = self.client.post(
+            reverse("super_admin_order_cancel", kwargs={"order_id": order.pk}),
+            {"reason": "Seller requested cancellation"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        audit = AdminAuditLog.objects.get(
+            actor=administrator,
+            action="order_cancelled",
+            target_id=str(order.pk),
+        )
+        self.assertEqual(audit.details["reason"], "Seller requested cancellation")
+
+    def test_legacy_pre_reserved_placed_order_is_not_deducted_twice(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        order.inventory_pre_reserved = True
+        order.save(update_fields=["inventory_pre_reserved"])
+        self.listing.quantity = Decimal("3")
+        self.listing.save(update_fields=["quantity"])
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.ACCEPTED},
+        )
+        self.listing.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("3.000"))
+        self.assertFalse(order.inventory_pre_reserved)
+        self.client.force_login(self.buyer)
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.CANCELLED},
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+
+    def test_seller_stock_adjustment_requires_reason_and_is_audited(self):
+        self.client.force_login(self.seller)
+        response = self.client.post(
+            reverse("listing_stock_adjust", kwargs={"listing_id": self.listing.pk}),
+            {"quantity": "3", "reason": "Restocked from the farm"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("8.000"))
+        movement = StockMovement.objects.get(
+            listing=self.listing,
+            movement_type=StockMovement.Type.ADJUSTMENT,
+        )
+        self.assertEqual(movement.quantity, Decimal("3"))
+        self.assertEqual(movement.reason, "Restocked from the farm")
+        audit = AdminAuditLog.objects.get(action="seller_stock_adjusted")
+        self.assertEqual(audit.actor, self.seller)
+        self.assertEqual(audit.details["reason"], "Restocked from the farm")
+
+    @patch("market.views.initiate_order_refund")
+    def test_paid_accepted_cancellation_keeps_refund_pending_until_webhook(self, initiate_refund):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("2"),
+            payment_method=Order.PaymentMethod.RAZORPAY,
+        )
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.ACCEPTED},
+        )
+        payment = Payment.objects.create(
+            order=order,
+            gateway_order_id="cancel-order-gateway",
+            gateway_payment_id="cancel-payment-gateway",
+            amount=order.total,
+            status=Payment.Status.PAID,
+        )
+        self.client.force_login(self.buyer)
+        response = self.client.post(
+            reverse("order_status", kwargs={"order_id": order.pk}),
+            {"status": Order.Status.CANCELLED},
+        )
+        self.assertEqual(response.status_code, 302)
+        initiate_refund.assert_called_once()
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.REFUND_PENDING)
+        self.assertEqual(payment.refund.status, OrderRefund.Status.PENDING)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+
+        process_razorpay_webhook(
+            {
+                "event_id": "refund-event-1",
+                "event": "refund.processed",
+                "payload": {
+                    "refund": {
+                        "entity": {
+                            "id": "refund-gateway-1",
+                            "payment_id": "cancel-payment-gateway",
+                        }
+                    }
+                },
+            }
+        )
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.REFUNDED)
+        self.assertEqual(payment.refund.status, OrderRefund.Status.PROCESSED)
+        self.assertEqual(
+            PaymentWebhookEvent.objects.filter(event_id="refund-event-1").count(),
+            1,
+        )
 
     def test_new_listings_are_private_until_moderated(self):
         self.client.force_login(self.seller)
@@ -3313,6 +3772,12 @@ class PaymentTests(TestCase):
             gateway_order_id="order_failed_1",
             gateway_payment_id="pay_failed_1",
             amount=self.order.total,
+            status=Payment.Status.REFUND_PENDING,
+        )
+        refund = OrderRefund.objects.create(
+            payment=payment,
+            amount=payment.amount,
+            reason="Order cancelled",
         )
         process_razorpay_webhook(
             {
@@ -3334,11 +3799,20 @@ class PaymentTests(TestCase):
             {
                 "event_id": "refund-event",
                 "event": "refund.processed",
-                "payload": {"refund": {"entity": {"payment_id": "pay_failed_1"}}},
+                "payload": {
+                    "refund": {
+                        "entity": {
+                            "id": "refund_failed_test_1",
+                            "payment_id": "pay_failed_1",
+                        }
+                    }
+                },
             }
         )
         payment.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.REFUNDED)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, OrderRefund.Status.PROCESSED)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)

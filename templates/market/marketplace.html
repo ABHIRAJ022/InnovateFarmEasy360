@@ -39,19 +39,23 @@
         <p>{{ listing.description|truncatewords:22 }}</p>
         <p class="seller-line">{{ listing.seller.get_full_name|default:listing.seller.get_role_display }} · {{ listing.district }}</p>
         <strong class="price">₹{{ listing.price }} <small>/ {{ listing.unit }}</small></strong>
-        <p class="stock">{{ listing.quantity }} {{ listing.unit }} {% trans "available" %}</p>
+        {% if listing.quantity <= 0 %}
+          <p class="stock"><strong>{% trans "Out of stock" %}</strong></p>
+        {% else %}
+          <p class="stock">{{ listing.quantity }} {{ listing.unit }} {% trans "available" %}</p>
+        {% endif %}
         {% if user.is_authenticated %}
           {% if user.role == "farmer" or user.role == "shopkeeper" or user.role == "pharma" or user.role == "company" %}
             {% if user.role != "company" or listing.seller.role == "farmer" %}
-              <form method="post" action="{% url 'order_create' listing.id %}" class="buy-form">
+              {% if listing.quantity > 0 %}<form method="post" action="{% url 'order_create' listing.id %}" class="buy-form">
                 {% csrf_token %}
                 <label for="qty-{{ listing.id }}">{% trans "Quantity (" %}{{ listing.unit }})</label>
                 <div class="buy-row"><input id="qty-{{ listing.id }}" name="quantity" type="number" step="0.001" min="0.001" max="{{ listing.quantity }}" value="1" required><select name="payment_method" aria-label="{% trans "Payment method" %}"><option value="cod">{% trans "Cash on delivery" %}</option><option value="razorpay">{% trans "Razorpay" %}</option></select><button class="button button-small" type="submit">{% trans "Order" %}</button></div>
-              </form>
+              </form>{% endif %}
             {% endif %}
           {% endif %}
         {% else %}
-          <a class="button button-small" href="{% url 'login' %}">{% trans "Sign in to order" %}</a>
+          {% if listing.quantity > 0 %}<a class="button button-small" href="{% url 'login' %}">{% trans "Sign in to order" %}</a>{% endif %}
         {% endif %}
       </div>
     </article>

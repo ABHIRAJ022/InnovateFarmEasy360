@@ -234,6 +234,7 @@ class Listing(models.Model):
     verified = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     review_reason = models.CharField(max_length=500, blank=True)
+    pending_changes = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -241,6 +242,43 @@ class Listing(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class StockMovement(models.Model):
+    class Type(models.TextChoices):
+        ORDER_ACCEPTED = "order_accepted", _("Order accepted")
+        ORDER_CANCELLED = "order_cancelled", _("Accepted order cancelled")
+        ADJUSTMENT = "adjustment", _("Seller stock adjustment")
+
+    listing = models.ForeignKey(Listing, on_delete=models.PROTECT, related_name="stock_movements")
+    order = models.ForeignKey(
+        "Order",
+        on_delete=models.PROTECT,
+        related_name="stock_movements",
+        null=True,
+        blank=True,
+    )
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    movement_type = models.CharField(max_length=20, choices=Type.choices)
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order", "movement_type"],
+                condition=models.Q(order__isnull=False),
+                name="unique_order_stock_movement_type",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(order__isnull=True, movement_type="adjustment")
+                    | models.Q(order__isnull=False, movement_type__in=["order_accepted", "order_cancelled"])
+                ),
+                name="stock_movement_order_type_consistency",
+            ),
+        ]
 
 
 class TractorListing(models.Model):
@@ -419,6 +457,7 @@ class Order(models.Model):
         OUT_FOR_DELIVERY = "out_for_delivery", _("Out for delivery")
         DELIVERED = "delivered", _("Delivered")
         CANCELLED = "cancelled", _("Cancelled")
+        REJECTED = "rejected", _("Rejected")
 
     class PaymentMethod(models.TextChoices):
         COD = "cod", _("Cash on delivery")
@@ -430,6 +469,8 @@ class Order(models.Model):
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     total = models.DecimalField(max_digits=12, decimal_places=2)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.PLACED)
+    status_reason = models.CharField(max_length=500, blank=True)
+    inventory_pre_reserved = models.BooleanField(default=False)
     payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -598,6 +639,7 @@ class DeliveryTask(models.Model):
         ACCEPTED = "accepted", _("Accepted")
         PICKED_UP = "picked_up", _("Picked up")
         DELIVERED = "delivered", _("Delivered")
+        CANCELLED = "cancelled", _("Cancelled")
 
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="delivery_task")
     partner = models.ForeignKey(
@@ -701,16 +743,44 @@ class Payment(models.Model):
         CREATED = "created", _("Created")
         PAID = "paid", _("Paid")
         FAILED = "failed", _("Failed")
+        REFUND_PENDING = "refund_pending", _("Refund pending")
         REFUNDED = "refunded", _("Refunded")
 
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="payments")
     gateway_order_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
     gateway_payment_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.CREATED)
+    status = models.CharField(max_length=14, choices=Status.choices, default=Status.CREATED)
     event_id = models.CharField(max_length=120, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class OrderRefund(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        PROCESSED = "processed", _("Processed")
+        FAILED = "failed", _("Failed")
+
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="refund")
+    gateway_refund_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    reason = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class PaymentWebhookEvent(models.Model):
+    event_id = models.CharField(max_length=120, unique=True)
+    event_type = models.CharField(max_length=80)
+    payment = models.ForeignKey(
+        Payment, on_delete=models.PROTECT, null=True, blank=True, related_name="webhook_events"
+    )
+    lab_payment = models.ForeignKey(
+        "LabPayment", on_delete=models.PROTECT, null=True, blank=True, related_name="webhook_events"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class SellerLedger(models.Model):
@@ -859,7 +929,7 @@ class LabPayment(models.Model):
     gateway_order_id = models.CharField(max_length=100, unique=True)
     gateway_payment_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    status = models.CharField(max_length=10, choices=Payment.Status.choices, default=Payment.Status.CREATED)
+    status = models.CharField(max_length=14, choices=Payment.Status.choices, default=Payment.Status.CREATED)
     event_id = models.CharField(max_length=120, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

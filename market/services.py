@@ -36,10 +36,13 @@ from .models import (
     LabReport,
     Notification,
     Order,
+    OrderRefund,
     OTPChallenge,
     Payment,
+    PaymentWebhookEvent,
     PayoutDetails,
     SellerLedger,
+    StockMovement,
     User,
     VerificationDocument,
     VehicleBooking,
@@ -275,10 +278,7 @@ def create_order(*, listing_id, buyer, quantity, payment_method):
             raise ValidationError(_("Companies can place marketplace orders for farmer produce."))
         if listing.seller_id == buyer.pk:
             raise ValidationError(_("You cannot purchase your own listing."))
-        changed = Listing.objects.filter(pk=listing.pk, active=True, quantity__gte=quantity).update(
-            quantity=F("quantity") - quantity
-        )
-        if changed != 1:
+        if listing.quantity < quantity:
             raise ValidationError(_("There is not enough stock for that quantity."))
         total = Order._meta.get_field("total").clean(
             (listing.price * quantity).quantize(Decimal("0.01")),
@@ -302,10 +302,32 @@ def rollback_unpaid_order(order):
         locked = Order.objects.select_for_update().get(pk=order.pk)
         if locked.status != Order.Status.PLACED or locked.payments.exists():
             return False
-        Listing.objects.filter(pk=locked.listing_id).update(quantity=F("quantity") + locked.quantity)
         SellerLedger.objects.filter(order=locked).delete()
         locked.delete()
         return True
+
+
+def initiate_order_refund(refund):
+    if not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET:
+        raise ServiceError(_("Razorpay refunds are not configured."))
+    if refund.gateway_refund_id:
+        return refund
+    payment = refund.payment
+    if not payment.gateway_payment_id:
+        raise ServiceError(_("The captured Razorpay payment identifier is missing."))
+    client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
+    result = client.payment.refund(
+        payment.gateway_payment_id,
+        {
+            "amount": int(refund.amount * 100),
+            "receipt": f"order-refund-{payment.order_id}",
+            "notes": {"order_id": str(payment.order_id)},
+        },
+    )
+    refund.gateway_refund_id = result["id"]
+    refund.status = OrderRefund.Status.PENDING
+    refund.save(update_fields=["gateway_refund_id", "status", "updated_at"])
+    return refund
 
 
 def create_razorpay_order(order):
@@ -370,12 +392,16 @@ def process_razorpay_webhook(payload):
     event_id = payload.get("event_id") or payload.get("id")
     event_type = payload.get("event")
     event_payload = payload.get("payload", {})
-    entity = event_payload.get("payment", {}).get("entity", {})
-    payment_id = entity.get("id")
-    if event_type == "refund.processed":
-        entity = event_payload.get("refund", {}).get("entity", {})
-        payment = Payment.objects.filter(gateway_payment_id=entity.get("payment_id")).first()
-        lab_payment = LabPayment.objects.filter(gateway_payment_id=entity.get("payment_id")).first()
+    is_refund_event = (event_type or "").startswith("refund.")
+    entity = (
+        event_payload.get("refund", {}).get("entity", {})
+        if is_refund_event
+        else event_payload.get("payment", {}).get("entity", {})
+    )
+    payment_id = entity.get("payment_id") if is_refund_event else entity.get("id")
+    if is_refund_event:
+        payment = Payment.objects.filter(gateway_payment_id=payment_id).first()
+        lab_payment = LabPayment.objects.filter(gateway_payment_id=payment_id).first()
     else:
         payment = Payment.objects.filter(gateway_order_id=entity.get("order_id")).first()
         lab_payment = LabPayment.objects.filter(gateway_order_id=entity.get("order_id")).first()
@@ -384,26 +410,31 @@ def process_razorpay_webhook(payload):
     if lab_payment and not payment:
         with transaction.atomic():
             lab_payment = LabPayment.objects.select_for_update().select_related("booking").get(pk=lab_payment.pk)
-            if LabPayment.objects.filter(event_id=event_id).exists() or Payment.objects.filter(event_id=event_id).exists():
+            if PaymentWebhookEvent.objects.filter(event_id=event_id).exists():
                 return lab_payment
             lab_payment.event_id = event_id
             if event_type == "payment.captured":
                 if entity.get("amount") != int(lab_payment.amount * 100):
                     raise ValidationError(_("Captured amount does not match the recorded lab booking amount."))
                 lab_payment.status = Payment.Status.PAID
-                lab_payment.gateway_payment_id = payment_id
+                lab_payment.gateway_payment_id = entity.get("id")
             elif event_type == "payment.failed":
                 lab_payment.status = Payment.Status.FAILED
-                lab_payment.gateway_payment_id = payment_id
+                lab_payment.gateway_payment_id = entity.get("id")
             elif event_type == "refund.processed":
                 lab_payment.status = Payment.Status.REFUNDED
             lab_payment.save()
             lab_payment.booking.payment_status = lab_payment.status
             lab_payment.booking.save(update_fields=["payment_status", "updated_at"])
+            PaymentWebhookEvent.objects.create(
+                event_id=event_id,
+                event_type=event_type or "",
+                lab_payment=lab_payment,
+            )
             return lab_payment
     with transaction.atomic():
         payment = Payment.objects.select_for_update().get(pk=payment.pk)
-        if Payment.objects.filter(event_id=event_id).exists() or LabPayment.objects.filter(event_id=event_id).exists():
+        if PaymentWebhookEvent.objects.filter(event_id=event_id).exists():
             return payment
         payment.event_id = event_id
         if event_type == "payment.captured":
@@ -411,13 +442,28 @@ def process_razorpay_webhook(payload):
             if entity.get("amount") != expected_amount:
                 raise ValidationError(_("Captured amount does not match the recorded order amount."))
             payment.status = Payment.Status.PAID
-            payment.gateway_payment_id = payment_id
+            payment.gateway_payment_id = entity.get("id")
         elif event_type == "payment.failed":
             payment.status = Payment.Status.FAILED
-            payment.gateway_payment_id = payment_id
-        elif event_type == "refund.processed":
-            payment.status = Payment.Status.REFUNDED
+            payment.gateway_payment_id = entity.get("id")
+        elif is_refund_event:
+            refund = OrderRefund.objects.select_for_update().filter(payment=payment).first()
+            if refund and entity.get("id"):
+                if entity.get("amount") is not None and entity["amount"] != int(refund.amount * 100):
+                    raise ValidationError(_("Refund amount does not match the recorded order refund."))
+                refund.gateway_refund_id = entity["id"]
+                if event_type == "refund.processed":
+                    refund.status = OrderRefund.Status.PROCESSED
+                    payment.status = Payment.Status.REFUNDED
+                elif event_type == "refund.failed":
+                    refund.status = OrderRefund.Status.FAILED
+                refund.save(update_fields=["gateway_refund_id", "status", "updated_at"])
         payment.save()
+        PaymentWebhookEvent.objects.create(
+            event_id=event_id,
+            event_type=event_type or "",
+            payment=payment,
+        )
         return payment
 
 

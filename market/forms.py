@@ -705,6 +705,22 @@ class ListingForm(TranslatableFormMixin, forms.ModelForm):
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
 
+class ListingRevisionForm(TranslatableFormMixin, forms.ModelForm):
+    class Meta:
+        model = Listing
+        fields = [
+            "title",
+            "description",
+            "category",
+            "price",
+            "unit",
+            "district",
+            "image_url",
+            "media_type",
+        ]
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
+
+
 class JobForm(TranslatableFormMixin, forms.ModelForm):
     class Meta:
         model = Job

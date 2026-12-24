@@ -200,7 +200,11 @@ class ListingAdmin(AuditedModelAdmin):
     list_display = ("title", "seller", "category", "district", "price", "quantity", "status", "active", "verified")
     list_filter = ("category", "status", "active", "verified", "district")
     search_fields = ("title", "seller__email", "district")
-    readonly_fields = ("status", "active", "verified", "review_reason")
+    readonly_fields = (
+        "seller", "title", "description", "category", "price", "quantity", "unit",
+        "district", "image_url", "media_type", "pending_changes", "status",
+        "active", "verified", "review_reason", "created_at",
+    )
 
     def save_model(self, request, obj, form, change):
         previous = self.get_object(request, obj.pk) if change else None

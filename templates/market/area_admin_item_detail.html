@@ -7,6 +7,7 @@
   <span class="eyebrow">{% trans "Read-only area review" %}</span>
   <h1>{% trans "Submitted item details" %}</h1>
   <dl class="detail-list">{% for label,value in details %}<dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd>{% endfor %}</dl>
+  {% if pending_listing_changes %}<section class="notice-panel"><h2>{% trans "Seller's proposed listing changes" %}</h2><dl class="detail-list">{% for label,value in pending_listing_changes %}<dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd>{% endfor %}</dl>{% if item.pending_changes.image_url %}<img class="review-image" src="{{ item.pending_changes.image_url }}" alt="{% trans "Proposed listing image" %}">{% endif %}</section>{% endif %}
   {% if item.image_url %}{% if item.media_type == "video" %}<video class="review-video" controls preload="metadata"><source src="{{ item.image_url }}"></video>{% else %}<img class="review-image" src="{{ item.image_url }}" alt="{% trans "Submitted listing image" %}">{% endif %}{% endif %}
   {% if item.video_url %}<video class="review-video" controls preload="metadata"><source src="{{ item.video_url }}"></video>{% endif %}
   {% if photos %}<h2>{% trans "Uploaded photos" %}</h2><div class="media-grid">{% for photo in photos %}<img src="{{ photo }}" alt="{% trans "Submitted listing photo" %}" loading="lazy">{% endfor %}</div>{% endif %}

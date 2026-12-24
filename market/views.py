@@ -61,6 +61,7 @@ from .forms import (
     LabTestForm,
     PasswordSetForm,
     ListingForm,
+    ListingRevisionForm,
     LoginForm,
     PayoutDetailsForm,
     ProfileForm,
@@ -97,11 +98,13 @@ from .models import (
     Listing,
     LoginAttempt,
     Order,
+    OrderRefund,
     OTPChallenge,
     Payment,
     Review,
     ServiceArea,
     SellerLedger,
+    StockMovement,
     User,
     TractorEnquiry,
     TractorListing,
@@ -118,6 +121,7 @@ from .services import (
     create_document_upload_signature,
     issue_otp,
     notify,
+    initiate_order_refund,
     save_encrypted_payout_details,
     otp_failure_status,
     process_razorpay_webhook,
@@ -300,13 +304,14 @@ def home(request):
     listings = filter_document_eligible(
         Listing.objects.filter(
             active=True,
-            quantity__gt=0,
             status=Listing.Status.APPROVED,
             seller__account_status=User.AccountStatus.APPROVED,
         )
         .select_related("seller"),
         "seller",
     )
+    if request.user.is_authenticated:
+        listings = listings.exclude(seller=request.user)
     listings = listings[:6]
     return render(request, "market/home.html", {"listings": listings})
 
@@ -1695,6 +1700,7 @@ def area_admin_dashboard(request):
 @role_required(User.Role.AREA_ADMIN)
 def area_admin_record_detail(request, kind, object_id):
     scopes = area_admin_scopes(request.user)
+    pending_listing_changes = []
     if kind == "document" and area_admin_can(request.user, "documents"):
         item = get_object_or_404(
             VerificationDocument.objects.select_related("user").filter(
@@ -1731,6 +1737,12 @@ def area_admin_record_detail(request, kind, object_id):
             (_("Status"), item.get_status_display()),
             (_("Review reason"), item.review_reason),
         ]
+        if item.pending_changes:
+            pending_listing_changes = [
+                (_(field_name.replace("_", " ").title()), value)
+                for field_name, value in item.pending_changes.items()
+                if field_name != "_base_quantity"
+            ]
     elif kind == "tractor" and area_admin_can(request.user, "listings"):
         item = get_object_or_404(
             TractorListing.objects.select_related("dealer").filter(
@@ -1823,6 +1835,7 @@ def area_admin_record_detail(request, kind, object_id):
             "item_kind": kind,
             "item_user": item_user,
             "details": details,
+            "pending_listing_changes": pending_listing_changes,
             "photos": photos if isinstance(photos, list) else [],
             "review_history": review_history,
         },
@@ -2077,7 +2090,9 @@ def super_admin_dashboard(request):
     approved_documents = VerificationDocument.objects.filter(
         status=VerificationDocument.Status.VERIFIED
     ).select_related("user")
-    listings = Listing.objects.filter(status=Listing.Status.PENDING).select_related("seller")
+    listings = Listing.objects.filter(
+        Q(status=Listing.Status.PENDING) | ~Q(pending_changes={})
+    ).select_related("seller")
     all_listings = Listing.objects.select_related("seller").order_by("-created_at")
     orders = Order.objects.select_related("listing", "buyer", "seller").order_by("-created_at")
     if listing_status in Listing.Status.values:
@@ -2220,7 +2235,9 @@ def super_admin_dashboard(request):
                 ).count(),
                 "pending_assets": (
                     VerificationDocument.objects.filter(status=VerificationDocument.Status.PENDING).count()
-                    + Listing.objects.filter(status=Listing.Status.PENDING).count()
+                    + Listing.objects.filter(
+                        Q(status=Listing.Status.PENDING) | ~Q(pending_changes={})
+                    ).count()
                     + Vehicle.objects.filter(status=Vehicle.Status.PENDING).count()
                     + TractorListing.objects.filter(status=Listing.Status.PENDING).count()
                     + EquipmentListing.objects.filter(status=Listing.Status.PENDING).count()
@@ -2246,6 +2263,7 @@ def super_admin_dashboard(request):
 @login_required
 def super_admin_review(request, kind, object_id):
     require_super_admin(request.user)
+    pending_listing_changes = []
     if kind == "area-admin-application":
         item = get_object_or_404(
             AreaAdminApplication.objects.select_related("user"),
@@ -2328,12 +2346,18 @@ def super_admin_review(request, kind, object_id):
             form = None
             action_choices = []
         else:
-            is_pending = (
-                item.status == VerificationDocument.Status.PENDING if kind == "document"
-                else item.status == Vehicle.Status.PENDING if kind == "vehicle"
-                else item.status == Listing.Status.PENDING if kind in {"listing", "tractor", "equipment", "lab-test"}
-                else not item.approved
-            )
+            if kind == "document":
+                is_pending = item.status == VerificationDocument.Status.PENDING
+            elif kind == "vehicle":
+                is_pending = item.status == Vehicle.Status.PENDING
+            elif kind == "listing":
+                is_pending = (
+                    item.status == Listing.Status.PENDING or bool(item.pending_changes)
+                )
+            elif kind in {"tractor", "equipment", "lab-test"}:
+                is_pending = item.status == Listing.Status.PENDING
+            else:
+                is_pending = not item.approved
             if is_pending:
                 action_choices = [("approve", _("Approve")), ("reject", _("Reject"))]
             elif kind == "document" and item.status == VerificationDocument.Status.VERIFIED:
@@ -2375,6 +2399,19 @@ def super_admin_review(request, kind, object_id):
                                "hours_run", "compatible_tractor_hp", "listing_type", "stock"):
                 if hasattr(item, field_name):
                     details.append((_(field_name.replace("_", " ").title()), getattr(item, field_name)))
+            if kind == "listing" and item.pending_changes:
+                pending_listing_changes = [
+                    (
+                        _(field_name.replace("_", " ").title()),
+                        getattr(item, field_name, ""),
+                        value,
+                    )
+                    for field_name, value in item.pending_changes.items()
+                    if field_name in {
+                        "title", "description", "category", "price", "unit",
+                        "district", "image_url", "media_type",
+                    }
+                ]
         elif kind == "vehicle":
             details = [
                 (_("Owner"), item.owner.email),
@@ -2601,6 +2638,7 @@ def super_admin_review(request, kind, object_id):
             "photos": photos if kind != "area-admin-application" else [],
             "private_documents": private_documents,
             "review_history": review_history,
+            "pending_listing_changes": pending_listing_changes,
             "profile_photo_url": getattr(item_user, "profile_photo_url", ""),
             "decision_available": bool(form and form.fields["action"].choices),
             "form": form,
@@ -2619,7 +2657,10 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         pending = locked_item.status == VerificationDocument.Status.PENDING
     elif kind == "listing":
         owner = locked_item.seller
-        pending = locked_item.status == Listing.Status.PENDING
+        pending = (
+            locked_item.status == Listing.Status.PENDING
+            or bool(locked_item.pending_changes)
+        )
     elif kind == "vehicle":
         owner = locked_item.owner
         pending = locked_item.status == Vehicle.Status.PENDING
@@ -2725,14 +2766,36 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
                 profile.review_reason = "" if action == "approve" else reason
                 profile.save(update_fields=["approved", "review_reason"])
     elif kind == "listing":
-        changed = Listing.objects.filter(pk=locked_item.pk, status=Listing.Status.PENDING).update(
-            status=Listing.Status.APPROVED if action == "approve" else Listing.Status.REJECTED,
-            active=action == "approve",
-            verified=action == "approve",
-            review_reason="" if action == "approve" else reason,
-        )
-        if changed != 1:
+        if not locked_item.pending_changes and locked_item.status != Listing.Status.PENDING:
             raise PermissionDenied
+        is_revision = bool(locked_item.pending_changes)
+        if action == "approve":
+            changes = locked_item.pending_changes
+            allowed_fields = {
+                "title", "description", "category", "price", "unit",
+                "district", "image_url", "media_type",
+            }
+            for field_name, value in changes.items():
+                if field_name in allowed_fields:
+                    setattr(locked_item, field_name, value)
+            locked_item.pending_changes = {}
+            if not is_revision:
+                locked_item.status = Listing.Status.APPROVED
+                locked_item.active = True
+                locked_item.verified = True
+            locked_item.review_reason = ""
+        else:
+            locked_item.pending_changes = {}
+            if not is_revision and locked_item.status == Listing.Status.PENDING:
+                locked_item.status = Listing.Status.REJECTED
+                locked_item.active = False
+                locked_item.verified = False
+            locked_item.review_reason = reason
+        locked_item.save(update_fields=[
+            "title", "description", "category", "price",
+            "unit", "district", "image_url", "media_type", "pending_changes",
+            "status", "active", "verified", "review_reason",
+        ])
     elif kind in {"vehicle", "tractor", "equipment"}:
         approved_status = Vehicle.Status.APPROVED if kind == "vehicle" else Listing.Status.APPROVED
         rejected_status = Vehicle.Status.REJECTED if kind == "vehicle" else Listing.Status.REJECTED
@@ -2779,7 +2842,11 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
             "Your submitted item was rejected. Reason: %(reason)s. "
             "Update it and submit it for review again."
         ) % {"reason": reason},
-        reverse("account_documents") if kind == "document" else reverse("account_profile"),
+        reverse("account_documents")
+        if kind == "document"
+        else reverse("my_listings")
+        if kind == "listing"
+        else reverse("account_profile"),
     )
 
 
@@ -3292,7 +3359,7 @@ def account_payments(request):
             "purchases": purchases,
             "order_payments": order_payments,
             "lab_payments": lab_payments,
-            "refunds": order_payments.filter(status=Payment.Status.REFUNDED),
+            "refunds": order_payments.filter(refund__isnull=False).select_related("refund"),
             "lab_refunds": lab_payments.filter(status=Payment.Status.REFUNDED),
             "ledger_entries": ledger_entries,
             "delivery_earnings": DeliveryTask.objects.filter(
@@ -4088,10 +4155,11 @@ def dealer_stock_update(request, kind, listing_id):
 def marketplace(request):
     listings = filter_document_eligible(Listing.objects.filter(
         active=True,
-        quantity__gt=0,
         status=Listing.Status.APPROVED,
         seller__account_status=User.AccountStatus.APPROVED,
     ).select_related("seller"), "seller")
+    if request.user.is_authenticated:
+        listings = listings.exclude(seller=request.user)
     search = request.GET.get("q", "").strip()[:100]
     category = request.GET.get("category", "")
     district = request.GET.get("district", "").strip()[:80]
@@ -4145,6 +4213,41 @@ def marketplace(request):
 
 
 @role_required(*SELLER_ROLES)
+@require_GET
+def my_listings(request):
+    listings = Listing.objects.filter(seller=request.user).order_by("-created_at")
+    search = request.GET.get("q", "").strip()[:100]
+    status = request.GET.get("status", "")
+    category = request.GET.get("category", "")
+    if search:
+        listings = listings.filter(Q(title__icontains=search) | Q(district__icontains=search))
+    if status == "hidden":
+        listings = listings.filter(status=Listing.Status.APPROVED, active=False)
+    elif status == "out_of_stock":
+        listings = listings.filter(status=Listing.Status.APPROVED, quantity__lte=0)
+    elif status in Listing.Status.values:
+        listings = listings.filter(status=status)
+    if category in Listing.Category.values:
+        listings = listings.filter(category=category)
+    return render(
+        request,
+        "market/my_listings.html",
+        {
+            "listings": Paginator(listings, 20).get_page(request.GET.get("page")),
+            "search": search,
+            "status_filter": status,
+            "category_filter": category,
+            "statuses": [
+                *Listing.Status.choices,
+                ("hidden", _("Hidden")),
+                ("out_of_stock", _("Out of stock")),
+            ],
+            "categories": Listing.Category.choices,
+        },
+    )
+
+
+@role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_create(request):
     blocked = require_listing_documents(request)
@@ -4178,25 +4281,96 @@ def listing_edit(request, listing_id):
     if blocked:
         return blocked
     listing = get_object_or_404(Listing, pk=listing_id, seller=request.user)
-    form = ListingForm(request.POST or None, instance=listing)
-    if request.method == "POST" and form.is_valid():
-        updated = form.save(commit=False)
-        updated.status = Listing.Status.PENDING
-        updated.active = False
-        updated.verified = False
-        updated.review_reason = ""
-        updated.save()
+    form = ListingRevisionForm(
+        request.POST or None,
+        instance=listing,
+        initial=listing.pending_changes or None,
+    )
+    if request.method == "POST" and listing.pending_changes:
+        form.add_error(None, _("Changes are already pending Super Admin approval."))
+    if request.method == "POST" and not listing.pending_changes and form.is_valid():
+        changes = {
+            field_name: str(value) if isinstance(value, Decimal) else value
+            for field_name, value in form.cleaned_data.items()
+        }
+        with transaction.atomic():
+            locked_listing = Listing.objects.select_for_update().get(
+                pk=listing.pk, seller=request.user
+            )
+            if locked_listing.pending_changes:
+                form.add_error(None, _("Changes are already pending Super Admin approval."))
+            else:
+                locked_listing.pending_changes = changes
+                locked_listing.save(update_fields=["pending_changes"])
+        if form.errors:
+            return render(
+                request,
+                "market/form_page.html",
+                {"form": form, "title": _("Edit listing"), "listing": listing},
+            )
         notify_super_admins(
             lambda: _("An edited product listing is waiting for Super Admin review.")
         )
         notify(
             request.user,
             lambda: _("Your edited product listing was submitted for Super Admin review."),
-            "/dashboard/",
+            "/my-listings/",
         )
         messages.success(request, _("Your listing changes are awaiting administrator approval."))
-        return redirect("dashboard")
-    return render(request, "market/form_page.html", {"form": form, "title": _("Update listing and stock")})
+        return redirect("my_listings")
+    return render(
+        request,
+        "market/form_page.html",
+        {"form": form, "title": _("Edit listing"), "listing": listing},
+    )
+
+
+@role_required(*SELLER_ROLES)
+@require_POST
+def listing_stock_adjust(request, listing_id):
+    blocked = require_listing_documents(request)
+    if blocked:
+        return blocked
+    listing = get_object_or_404(Listing, pk=listing_id, seller=request.user)
+    if listing.status != Listing.Status.APPROVED:
+        messages.error(request, _("Stock can be adjusted only for an approved listing."))
+        return redirect("my_listings")
+    try:
+        adjustment = Decimal(request.POST.get("quantity", ""))
+        if not adjustment.is_finite() or adjustment == 0:
+            raise InvalidOperation
+        StockMovement._meta.get_field("quantity").clean(adjustment, None)
+    except (InvalidOperation, ValueError, ValidationError):
+        messages.error(request, _("Enter a non-zero valid stock adjustment."))
+        return redirect("my_listings")
+    reason = request.POST.get("reason", "").strip()
+    if not reason or len(reason) > 500:
+        messages.error(request, _("Enter a reason of 1 to 500 characters for the stock adjustment."))
+        return redirect("my_listings")
+    with transaction.atomic():
+        listing = Listing.objects.select_for_update().get(pk=listing.pk, seller=request.user)
+        if listing.quantity + adjustment < 0:
+            messages.error(request, _("The adjustment cannot reduce stock below zero."))
+            return redirect("my_listings")
+        listing.quantity += adjustment
+        listing.save(update_fields=["quantity"])
+        StockMovement.objects.create(
+            listing=listing,
+            quantity=adjustment,
+            movement_type=StockMovement.Type.ADJUSTMENT,
+            reason=reason,
+        )
+        AdminAuditLog.objects.create(
+            actor=request.user,
+            action="seller_stock_adjusted",
+            target_type="Listing",
+            target_id=str(listing.pk),
+            summary=f"Seller adjusted listing #{listing.pk} stock by {adjustment}.",
+            details={"quantity": str(adjustment), "reason": reason},
+            ip_address=request.META.get("REMOTE_ADDR"),
+        )
+    messages.success(request, _("Inventory stock was updated."))
+    return redirect("my_listings")
 
 
 @login_required
@@ -4238,7 +4412,8 @@ def order_create(request, listing_id):
     ) as error:
         if order and method == Order.PaymentMethod.RAZORPAY:
             rollback_unpaid_order(order)
-        messages.error(request, str(error))
+        message = error.messages[0] if isinstance(error, ValidationError) and error.messages else str(error)
+        messages.error(request, message)
         return redirect("marketplace")
     messages.success(request, _("Order placed. The seller has been notified."))
     return redirect("dashboard")
@@ -4247,34 +4422,181 @@ def order_create(request, listing_id):
 @login_required
 @require_POST
 def order_status(request, order_id):
-    next_status = request.POST.get("status")
+    try:
+        order, refund = _update_order_status(
+            order_id,
+            request.user,
+            request.POST.get("status", ""),
+            request.POST.get("reason", "").strip()[:500],
+        )
+    except ValidationError as error:
+        messages.error(request, error.messages[0] if error.messages else str(error))
+        return redirect("dashboard")
+    except OperationalError as error:
+        if connection.vendor != "sqlite" or "locked" not in str(error).casefold():
+            raise
+        logger.warning("SQLite was busy during order transition for order %s", order_id)
+        messages.error(request, _("The database is busy. Please retry updating this order."))
+        return redirect("dashboard")
+    if refund:
+        try:
+            initiate_order_refund(refund)
+        except (ServiceError, razorpay.errors.BadRequestError, razorpay.errors.GatewayError, razorpay.errors.ServerError) as error:
+            logger.exception("Could not initiate refund for order %s", order.pk)
+            refund.status = OrderRefund.Status.FAILED
+            refund.save(update_fields=["status", "updated_at"])
+            messages.error(request, _("Order updated, but the refund request could not be confirmed: %(error)s") % {"error": str(error)})
+    _notify_order_parties(order)
+    messages.success(request, _("Order status updated."))
+    return redirect("dashboard")
+
+
+def _update_order_status(order_id, actor, next_status, reason="", *, is_admin=False):
+    refund = None
     with transaction.atomic():
         order = get_object_or_404(
             Order.objects.select_for_update().select_related("listing", "buyer", "seller"),
             pk=order_id,
         )
-        allowed = {
-            (order.seller_id, Order.Status.PLACED, Order.Status.ACCEPTED),
-            (order.seller_id, Order.Status.ACCEPTED, Order.Status.READY),
-            (order.buyer_id, Order.Status.PLACED, Order.Status.CANCELLED),
+        cancellable = {
+            Order.Status.PLACED,
+            Order.Status.ACCEPTED,
+            Order.Status.READY,
+            Order.Status.OUT_FOR_DELIVERY,
         }
-        if (request.user.pk, order.status, next_status) not in allowed:
-            raise PermissionDenied
+        seller_transitions = {
+            (Order.Status.PLACED, Order.Status.ACCEPTED),
+            (Order.Status.PLACED, Order.Status.REJECTED),
+            (Order.Status.ACCEPTED, Order.Status.READY),
+        }
+        if next_status == Order.Status.CANCELLED and order.status == Order.Status.DELIVERED:
+            raise ValidationError(_("Delivered orders cannot be cancelled."))
         if next_status == Order.Status.CANCELLED:
-            if order.payments.filter(status=Payment.Status.PAID).exists():
-                messages.error(request, _("A paid order cannot be cancelled here; contact support for a refund."))
-                return redirect("dashboard")
+            allowed = (
+                is_admin and order.status in cancellable
+                or actor.pk in {order.buyer_id, order.seller_id} and order.status in cancellable
+            )
+        else:
+            allowed = actor.pk == order.seller_id and (order.status, next_status) in seller_transitions
+        if not allowed:
+            raise PermissionDenied
+        if next_status == Order.Status.REJECTED and not reason:
+            raise ValidationError(_("A reason is required to reject an order."))
+        if next_status == Order.Status.ACCEPTED:
+            listing = Listing.objects.select_for_update().get(pk=order.listing_id)
+            if StockMovement.objects.filter(
+                order=order, movement_type=StockMovement.Type.ORDER_ACCEPTED
+            ).exists():
+                raise ValidationError(_("Stock has already been deducted for this order."))
+            if not order.inventory_pre_reserved:
+                changed = Listing.objects.filter(
+                    pk=listing.pk, quantity__gte=order.quantity
+                ).update(quantity=F("quantity") - order.quantity)
+                if changed != 1:
+                    raise ValidationError(_("There is not enough stock remaining to accept this order."))
+            StockMovement.objects.create(
+                listing=listing,
+                order=order,
+                quantity=-order.quantity,
+                movement_type=StockMovement.Type.ORDER_ACCEPTED,
+            )
+            order.inventory_pre_reserved = False
+        if next_status in {Order.Status.CANCELLED, Order.Status.REJECTED}:
+            had_acceptance_movement = StockMovement.objects.filter(
+                order=order, movement_type=StockMovement.Type.ORDER_ACCEPTED
+            ).exists()
+            if order.status in {
+                Order.Status.ACCEPTED,
+                Order.Status.READY,
+                Order.Status.OUT_FOR_DELIVERY,
+            } or order.inventory_pre_reserved:
+                listing = Listing.objects.select_for_update().get(pk=order.listing_id)
+                if order.status in {
+                    Order.Status.ACCEPTED,
+                    Order.Status.READY,
+                    Order.Status.OUT_FOR_DELIVERY,
+                } and not had_acceptance_movement:
+                    raise ValidationError(_("The accepted order is missing its stock movement record."))
+                movement, created = StockMovement.objects.get_or_create(
+                    order=order,
+                    movement_type=StockMovement.Type.ORDER_CANCELLED,
+                    defaults={
+                        "listing": listing,
+                        "quantity": order.quantity,
+                    },
+                )
+                if created:
+                    Listing.objects.filter(pk=listing.pk).update(
+                        quantity=F("quantity") + order.quantity
+                    )
+                order.inventory_pre_reserved = False
             order.payments.filter(status=Payment.Status.CREATED).update(status=Payment.Status.FAILED)
-            Listing.objects.filter(pk=order.listing_id).update(quantity=F("quantity") + order.quantity)
+            paid_payment = order.payments.filter(status=Payment.Status.PAID).first()
+            if paid_payment:
+                refund, refund_created = OrderRefund.objects.get_or_create(
+                    payment=paid_payment,
+                    defaults={
+                        "amount": paid_payment.amount,
+                        "reason": reason or _("Order cancelled before delivery."),
+                    },
+                )
+                paid_payment.status = Payment.Status.REFUND_PENDING
+                paid_payment.save(update_fields=["status", "updated_at"])
             SellerLedger.objects.filter(order=order).delete()
+            DeliveryTask.objects.filter(order=order).exclude(
+                status=DeliveryTask.Status.DELIVERED
+            ).update(status=DeliveryTask.Status.CANCELLED)
         order.status = next_status
-        order.save(update_fields=["status"])
+        order.status_reason = reason if next_status in {
+            Order.Status.CANCELLED,
+            Order.Status.REJECTED,
+        } else ""
+        order.save(update_fields=["status", "status_reason", "inventory_pre_reserved"])
         if next_status == Order.Status.READY:
             DeliveryTask.objects.get_or_create(order=order)
-    recipient = order.buyer if request.user == order.seller else order.seller
-    notify(recipient, lambda: f"Order #{order.pk} status: {order.get_status_display()}.")
+        if is_admin:
+            record_admin_action(
+                actor,
+                "order_cancelled",
+                order,
+                f"Cancelled order #{order.pk}; restored accepted stock if applicable.",
+                details={"reason": reason},
+            )
+    return order, refund
+
+
+def _notify_order_parties(order):
+    message = lambda: f"Order #{order.pk} status: {order.get_status_display()}."
+    notify(order.buyer, message)
+    notify(order.seller, message)
+
+
+@login_required
+@require_POST
+def super_admin_order_cancel(request, order_id):
+    require_super_admin(request.user)
+    try:
+        order, refund = _update_order_status(
+            order_id,
+            request.user,
+            Order.Status.CANCELLED,
+            request.POST.get("reason", "").strip()[:500],
+            is_admin=True,
+        )
+    except ValidationError as error:
+        messages.error(request, error.messages[0] if error.messages else str(error))
+        return redirect("super_admin_dashboard")
+    if refund:
+        try:
+            initiate_order_refund(refund)
+        except (ServiceError, razorpay.errors.BadRequestError, razorpay.errors.GatewayError, razorpay.errors.ServerError) as error:
+            logger.exception("Could not initiate refund for order %s", order.pk)
+            refund.status = OrderRefund.Status.FAILED
+            refund.save(update_fields=["status", "updated_at"])
+            messages.error(request, _("Order updated, but the refund request could not be confirmed: %(error)s") % {"error": str(error)})
+    _notify_order_parties(order)
     messages.success(request, _("Order status updated."))
-    return redirect("dashboard")
+    return redirect("super_admin_dashboard")
 
 
 @login_required
