@@ -204,12 +204,14 @@ Copy the variables in `.env.example` into the hosting environment. Never commit
    `DATABASE_URL`; retain `sslmode=require`. It should begin with
    `postgresql://`.
 3. Keep `DEBUG=True` locally if you want to run the application against Neon
-   from your workstation. Apply migrations with:
+   from your workstation. For local development migrations, run:
 
    ```bash
    python manage.py migrate
    ```
 
+   For production, do not use this command; use the release checklist and
+   `scripts/migrate_production.sh` with Neon's direct URL.
 4. Create the production administrator against the same database:
 
    ```bash
@@ -217,8 +219,8 @@ Copy the variables in `.env.example` into the hosting environment. Never commit
    ```
 
    Confirm that `DATABASE_URL` points to the intended Neon database before
-   running either command. Production startup raises an error if `DEBUG=False`
-   and `DATABASE_URL` is absent.
+   running the administrator command. Production startup raises an error if
+   `DEBUG=False` and `DATABASE_URL` is absent.
 
 ### Cloudinary media uploads
 
@@ -334,18 +336,46 @@ to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
    - `SITE_URL`: the canonical HTTPS origin.
 3. Deploy. Vercel's Python runtime serves the WSGI app and its build command
    collects CSS, JavaScript and other static files for the CDN.
-4. Apply migrations from a trusted local machine with production environment
-   variables loaded (or with `DATABASE_URL` set to the Neon URL):
+4. From a trusted local machine or secure CI release step, set
+   `DIRECT_DATABASE_URL` to Neon's **direct (non-pooled) PostgreSQL connection
+   URL`, `DEBUG=False`, `DJANGO_SIGNING_VALUE`, and the required Django
+   settings, then run:
 
    ```bash
-   python manage.py migrate
+   bash scripts/migrate_production.sh
    ```
 
-   Do not run migrations as a side effect of a serverless request or on every
-   deployment. Create the first admin with `python manage.py createsuperuser`
-   using the same Neon connection.
+   The script prefers `DIRECT_DATABASE_URL`, falls back to `DATABASE_URL`,
+   refuses SQLite and reports migration names without printing a database URL.
+   Use a direct Neon connection for migration operations; pooled URLs are for
+   application traffic. Do not run migrations as a build command or as a
+   side effect of a serverless request. Create the first admin with
+   `python manage.py createsuperuser` using the same direct connection.
 5. In Vercel project settings, add the final deployed hostname to `ALLOWED_HOSTS`
    and its HTTPS origin to `CSRF_TRUSTED_ORIGINS`, then redeploy.
+
+### Release checklist
+
+1. Commit and push the release to the deployment branch.
+2. Wait for the Vercel production deployment to finish successfully.
+3. Run `bash scripts/migrate_production.sh` from a trusted environment with
+   `DIRECT_DATABASE_URL` set to the Neon direct (non-pooled) URL and the
+   production Django settings (`DEBUG=False` and `DJANGO_SIGNING_VALUE`)
+   available. Never paste connection URLs into source files, command arguments,
+   or chat.
+4. Test the live site: open `/health/` and confirm it returns `{"status":"ok"}`.
+   If migrations remain unapplied, the public health response is generic and
+   unavailable; sign in as the Super Admin and open `/health/` to see the
+   pending migration names.
+
+Vercel's current [Django deployment documentation](https://vercel.com/docs/frameworks/full-stack/django)
+supports a Build Command that runs after dependencies are installed and before
+deployment. That does not make production migrations safe during build:
+preview builds, concurrent builds, and builds that are later canceled or
+rolled back can still change the shared production database before the new
+application is serving traffic. Keep migrations as the explicit post-deploy
+release step above; leave `vercel.json`'s build command limited to static
+collection.
 
 Vercel's Django integration serves the app through serverless functions. Use
 the external Neon and Cloudinary services for persistent state/media; local
@@ -353,7 +383,9 @@ filesystem uploads and background workers are not used.
 
 ## Smoke test a live deployment
 
-1. Open `/health/` and confirm `{"status":"ok"}`.
+1. Open `/health/` and confirm `{"status":"ok"}`. This check also verifies
+   migration state; detailed pending migration names are shown only to the
+   authenticated Super Admin.
 2. Register a farmer and a shopkeeper with different email addresses, verify
    their OTPs, and confirm each lands on their own dashboard.
 3. Create a crop listing, search by district and category, then place a small

@@ -2095,6 +2095,37 @@ class PageRenderingTests(TestCase):
         self.assertEqual(unavailable.status_code, 503)
         self.assertEqual(unavailable.json(), {"status": "unavailable"})
 
+    def test_health_hides_pending_migrations_from_public(self):
+        migration = SimpleNamespace(app_label="market", name="0001_private_migration")
+        with patch("market.views.MigrationExecutor") as executor:
+            executor.return_value.loader.graph.leaf_nodes.return_value = [("market", migration.name)]
+            executor.return_value.migration_plan.return_value = [(migration, False)]
+            response = self.client.get(reverse("health"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
+        self.assertNotIn(migration.name, response.content.decode())
+
+    def test_super_admin_health_reports_pending_migrations(self):
+        migration = SimpleNamespace(app_label="market", name="0001_private_migration")
+        super_admin = User.objects.create_superuser(
+            email="health-admin@example.test",
+            password="StrongPassword123!",
+        )
+        self.client.force_login(super_admin)
+
+        with patch("market.views.MigrationExecutor") as executor:
+            executor.return_value.loader.graph.leaf_nodes.return_value = [("market", migration.name)]
+            executor.return_value.migration_plan.return_value = [(migration, False)]
+            response = self.client.get(reverse("health"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "migration_required")
+        self.assertEqual(
+            response.json()["pending_migrations"],
+            [{"app": "market", "name": migration.name}],
+        )
+
     def test_custom_500_page_renders_without_authentication_middleware(self):
         from .views import server_error
 

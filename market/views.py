@@ -28,6 +28,7 @@ from django.core.paginator import Paginator
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, IntegrityError, OperationalError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
 from django.db.models import Exists, F, Q, Sum
 from django.contrib.sessions.models import Session
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
@@ -5444,10 +5445,32 @@ def health(request):
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
+        executor = MigrationExecutor(connection)
+        pending = executor.migration_plan(executor.loader.graph.leaf_nodes())
     except DatabaseError:
         response = JsonResponse({"status": "unavailable"}, status=503)
     else:
-        response = JsonResponse({"status": "ok", "database": "ok"})
+        is_super_admin = (
+            request.user.is_authenticated
+            and request.user.is_superuser
+            and request.user.role == User.Role.ADMIN
+        )
+        if is_super_admin:
+            response = JsonResponse(
+                {
+                    "status": "migration_required" if pending else "ok",
+                    "database": "ok",
+                    "pending_migrations": [
+                        {"app": migration.app_label, "name": migration.name}
+                        for migration, _backwards in pending
+                    ],
+                },
+                status=503 if pending else 200,
+            )
+        elif pending:
+            response = JsonResponse({"status": "unavailable"}, status=503)
+        else:
+            response = JsonResponse({"status": "ok", "database": "ok"})
     response["Cache-Control"] = "no-store"
     return response
 
