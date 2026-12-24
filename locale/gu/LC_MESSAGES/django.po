@@ -591,6 +591,22 @@ msgstr "UPI ID"
 msgid "Current password"
 msgstr "વર્તમાન પાસવર્ડ"
 
+#: django.contrib.auth.password_validation
+msgid "Your password can’t be too similar to your other personal information."
+msgstr "તમારો પાસવર્ડ તમારી અન્ય વ્યક્તિગત માહિતી જેવો ખૂબ સમાન ન હોવો જોઈએ."
+
+#: django.contrib.auth.password_validation
+msgid "Your password can’t be a commonly used password."
+msgstr "તમારો પાસવર્ડ સામાન્ય રીતે વપરાતો પાસવર્ડ ન હોવો જોઈએ."
+
+#: django.contrib.auth.password_validation
+msgid "Your password can’t be entirely numeric."
+msgstr "તમારો પાસવર્ડ સંપૂર્ણપણે આંકડાકીય ન હોવો જોઈએ."
+
+#: django.contrib.auth.password_validation
+msgid "Enter the same password as before, for verification."
+msgstr "ચકાસણી માટે અગાઉનો જ પાસવર્ડ દાખલ કરો."
+
 #: market/forms.py:143 market/views.py:1740 market/views.py:2422
 #: templates/market/account/documents.html:53
 #: templates/market/account_status.html:27 templates/market/profile.html:59
@@ -4599,6 +4615,14 @@ msgid "unavailable"
 msgstr "અનુપલબ્ધ"
 
 #: templates/market/dashboard.html:24
+#: templates/market/dashboard.html
+msgid "Driver profile setup is incomplete."
+msgstr "ડ્રાઇવર પ્રોફાઇલ સેટઅપ અધૂરું છે."
+
+#: templates/market/dashboard.html
+msgid "Complete your profile and submit your licence documents before requesting or accepting trips."
+msgstr "ટ્રિપની વિનંતી અથવા સ્વીકાર કરતાં પહેલાં તમારી પ્રોફાઇલ પૂર્ણ કરો અને લાઇસન્સ દસ્તાવેજો સબમિટ કરો."
+
 msgid "Driver approval pending"
 msgstr "ડ્રાઇવરની મંજૂરી બાકી છે"
 
@@ -4683,6 +4707,14 @@ msgid "Secure accreditation document"
 msgstr "સુરક્ષિત માન્યતા દસ્તાવેજ"
 
 #: templates/market/dashboard.html:26
+#: templates/market/dashboard.html
+msgid "Laboratory profile setup is incomplete."
+msgstr "પ્રયોગશાળા પ્રોફાઇલ સેટઅપ અધૂરું છે."
+
+#: templates/market/dashboard.html
+msgid "Complete your laboratory profile and submit your accreditation document before adding tests."
+msgstr "ટેસ્ટ ઉમેરતાં પહેલાં તમારી પ્રયોગશાળા પ્રોફાઇલ પૂર્ણ કરો અને માન્યતા દસ્તાવેજ સબમિટ કરો."
+
 msgid "Laboratory approval pending"
 msgstr "લેબોરેટરીની મંજૂરી બાકી છે"
 
@@ -6897,19 +6929,6 @@ msgstr "નવો કોડ મોકલો"
 
 #~ msgid "Edits awaiting Super Admin approval"
 #~ msgstr "સંપાદનો સુપર એડમિનની મંજૂરીની રાહ જોઈ રહ્યા છે"
-
-#~ msgid ""
-#~ "Your password can’t be too similar to your other personal information."
-#~ msgstr "તમારો પાસવર્ડ તમારી અન્ય વ્યક્તિગત માહિતી જેવો ખૂબ સમાન ન હોવો જોઈએ."
-
-#~ msgid "Your password can’t be a commonly used password."
-#~ msgstr "તમારો પાસવર્ડ સામાન્ય રીતે વપરાતો પાસવર્ડ ન હોવો જોઈએ."
-
-#~ msgid "Your password can’t be entirely numeric."
-#~ msgstr "તમારો પાસવર્ડ સંપૂર્ણપણે આંકડાકીય ન હોવો જોઈએ."
-
-#~ msgid "Enter the same password as before, for verification."
-#~ msgstr "ચકાસણી માટે અગાઉનો જ પાસવર્ડ દાખલ કરો."
 
 #~ msgid ""
 #~ "Up to eight images, each under 10 MB. Tractor listings may include a "

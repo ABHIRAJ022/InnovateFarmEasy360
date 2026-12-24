@@ -284,11 +284,12 @@ browser/CDN caches fetch new CSS and JavaScript after each change. For local
 `DEBUG=False` runs, run `python manage.py collectstatic --noinput` first; the
 local static route serves the collected manifest files from `STATIC_ROOT`.
 
-The `buildCommand` in `vercel.json` runs `python manage.py collectstatic
---noinput`. Vercel's Django integration also collects static assets when
-`STATIC_ROOT` is configured, and serves the collected files at `/static/`
-through its CDN. All templates load first-party assets with Django's `{%
-static %}` template tag. Do not copy assets into `staticfiles/` manually.
+Vercel's Django integration automatically runs `collectstatic` when
+`STATIC_ROOT` is configured and serves the collected files at `/static/`
+through its CDN. No custom build command is needed. All templates load
+first-party assets with Django's `{% static %}` template tag. Do not copy
+assets into `staticfiles/` manually. Migrations remain an explicit post-deploy
+step and are never run during the build.
 
 Only when `CODESPACES=true` outside Vercel, settings allow forwarded
 `*.app.github.dev` hosts and origins, localhost on ports 8000, and the HTTPS
@@ -356,26 +357,29 @@ to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
 
 ### Release checklist
 
-1. Commit and push the release to the deployment branch.
-2. Wait for the Vercel production deployment to finish successfully.
-3. Run `bash scripts/migrate_production.sh` from a trusted environment with
+1. Run `bash scripts/pre_deploy_check.sh` locally or in trusted CI; it uses an
+   isolated SQLite database and fails if compile checks, Django checks, tests,
+   or migration consistency checks fail.
+2. Commit and push the verified release to the deployment branch.
+3. Wait for the Vercel production deployment to finish successfully.
+4. Run `bash scripts/migrate_production.sh` from a trusted environment with
    `DIRECT_DATABASE_URL` set to the Neon direct (non-pooled) URL and the
    production Django settings (`DEBUG=False` and `DJANGO_SIGNING_VALUE`)
    available. Never paste connection URLs into source files, command arguments,
    or chat.
-4. Test the live site: open `/health/` and confirm it returns `{"status":"ok"}`.
+5. Test the live site: open `/health/` and confirm it returns `{"status":"ok"}`.
    If migrations remain unapplied, the public health response is generic and
    unavailable; sign in as the Super Admin and open `/health/` to see the
-   pending migration names.
+   pending migration names. Also open `/`, `/marketplace/`, `/login/`, and
+   the intended role dashboard to smoke-test the deployed pages.
 
 Vercel's current [Django deployment documentation](https://vercel.com/docs/frameworks/full-stack/django)
-supports a Build Command that runs after dependencies are installed and before
-deployment. That does not make production migrations safe during build:
-preview builds, concurrent builds, and builds that are later canceled or
-rolled back can still change the shared production database before the new
+says static assets are collected automatically when `STATIC_ROOT` is set and
+that a custom build command is not needed. Production migrations are not run
+during build: preview builds, concurrent builds, and builds that are later
+canceled or rolled back could change the shared database before the new
 application is serving traffic. Keep migrations as the explicit post-deploy
-release step above; leave `vercel.json`'s build command limited to static
-collection.
+release step above.
 
 Vercel's Django integration serves the app through serverless functions. Use
 the external Neon and Cloudinary services for persistent state/media; local
@@ -439,6 +443,7 @@ filesystem uploads and background workers are not used.
 ## Checks and tests
 
 ```bash
+bash scripts/pre_deploy_check.sh
 python manage.py check
 python manage.py test
 python manage.py check --deploy
@@ -456,8 +461,8 @@ For an isolated local SQLite test run even when `.env` points to Neon, use
 The test email address enables notification paths without requiring SMTP
 credentials; test OTP emails are captured by Django's in-memory test backend.
 
-For the deploy check, use a production-like environment with a strong
-`DJANGO_SIGNING_VALUE`, `DEBUG=False`, a valid `DATABASE_URL`, and appropriate host and
-CSRF settings. Static assets are in `static/market/`; templates are in
+For a manual deploy check, use a production-like environment with a strong
+`DJANGO_SIGNING_VALUE`, `DEBUG=False`, a valid `DATABASE_URL`, and appropriate
+host and CSRF settings. Static assets are in `static/market/`; templates are in
 `templates/market/`. English, Hindi and Gujarati are configured as Django
 languages; compiled translation catalogs are in `locale/`.

@@ -21,19 +21,16 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_noop as N_
+from django.utils.translation import gettext as _
 from django.utils.translation import override
 
 from .models import (
     Listing,
     DriverProfile,
     DriverTrip,
-    LabBooking,
     LabPayment,
-    LabProfile,
-    LabReport,
     Notification,
     Order,
     OrderRefund,
@@ -42,7 +39,6 @@ from .models import (
     PaymentWebhookEvent,
     PayoutDetails,
     SellerLedger,
-    StockMovement,
     User,
     VerificationDocument,
     VehicleBooking,
@@ -984,6 +980,7 @@ def transition_driver_trip(trip, action, actor):
             raise ValidationError(_("This trip status cannot be changed that way."))
         locked.save(update_fields=["status", "updated_at"])
         return locked
+
 
 def validate_verification_asset(
     user, kind, public_id, resource_type, file_format, brand_name=""

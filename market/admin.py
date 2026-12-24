@@ -113,6 +113,7 @@ def reject_documents(modeladmin, request, queryset):
             User.objects.filter(pk=document.user_id).update(licence_verified=False)
         notify(document.user, lambda: f"Your {document.get_kind_display().lower()} needs attention.")
 
+
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
     ordering = ("email",)

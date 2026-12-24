@@ -21,8 +21,6 @@ from django.contrib.auth import (
     update_session_auth_hash,
 )
 from django.contrib.auth.decorators import login_required
-from django.contrib.admin.views.decorators import staff_member_required
-from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.paginator import Paginator
 from django.contrib.staticfiles.storage import staticfiles_storage
@@ -35,7 +33,7 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonRespo
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy as _lazy, gettext_noop as N_
+from django.utils.translation import gettext as _, gettext_noop as N_
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django.views.i18n import set_language as django_set_language
@@ -71,6 +69,7 @@ from .forms import (
     RegistrationForm,
     ReviewForm,
     ROLE_DOCUMENT_KINDS,
+    TranslatablePasswordChangeForm,
     TractorEnquiryActionForm,
     TractorEnquiryForm,
     TractorListingForm,
@@ -2974,33 +2973,34 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
             request,
             {"reason": reason},
         )
-    if (
-        kind == "listing"
-        and is_revision
-        and revision_actor
-        and revision_actor.role == User.Role.AREA_ADMIN
-    ):
-        if action == "approve":
-            notification = lambda: _(
-                "The Area Administrator's changes to your listing were approved. "
-                "Edit reason: %(reason)s"
-            ) % {"reason": revision_reason}
-        else:
-            notification = lambda: _(
+
+    def notification():
+        if (
+            kind == "listing"
+            and is_revision
+            and revision_actor
+            and revision_actor.role == User.Role.AREA_ADMIN
+        ):
+            if action == "approve":
+                return _(
+                    "The Area Administrator's changes to your listing were approved. "
+                    "Edit reason: %(reason)s"
+                ) % {"reason": revision_reason}
+            return _(
                 "The Area Administrator's listing changes were rejected. "
                 "Edit reason: %(edit_reason)s. Decision reason: %(decision_reason)s"
             ) % {"edit_reason": revision_reason, "decision_reason": reason}
-    else:
-        notification = (
-            lambda: _("Your submitted item was approved.")
-            if action == "approve"
-            else _("Your approved document was revoked. Reason: %(reason)s.") % {"reason": reason}
-            if action == "revoke"
-            else _(
-                "Your submitted item was rejected. Reason: %(reason)s. "
-                "Update it and submit it for review again."
-            ) % {"reason": reason}
-        )
+        if action == "approve":
+            return _("Your submitted item was approved.")
+        if action == "revoke":
+            return _("Your approved document was revoked. Reason: %(reason)s.") % {
+                "reason": reason
+            }
+        return _(
+            "Your submitted item was rejected. Reason: %(reason)s. "
+            "Update it and submit it for review again."
+        ) % {"reason": reason}
+
     notify(
         owner,
         notification,
@@ -3549,7 +3549,7 @@ def account_payments(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def account_security(request):
-    form = PasswordChangeForm(request.user, request.POST or None)
+    form = TranslatablePasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
@@ -5159,7 +5159,9 @@ def _update_order_status(order_id, actor, next_status, reason="", *, is_admin=Fa
 
 
 def _notify_order_parties(order):
-    message = lambda: f"Order #{order.pk} status: {order.get_status_display()}."
+    def message():
+        return f"Order #{order.pk} status: {order.get_status_display()}."
+
     notify(order.buyer, message)
     notify(order.seller, message)
 
@@ -5508,7 +5510,7 @@ def vehicle_request(request, vehicle_id):
     except (ValueError, InvalidOperation, ValidationError):
         messages.error(request, _("Enter a valid pickup time and distance."))
         return redirect("vehicle_board")
-    booking = VehicleBooking.objects.create(
+    VehicleBooking.objects.create(
         vehicle=vehicle,
         requester=request.user,
         pickup_at=pickup_at,
@@ -5958,5 +5960,3 @@ def permission_denied(request, exception):
 
 def server_error(request):
     return render(request, "500.html", status=500)
-
-

@@ -2,12 +2,13 @@ from urllib.parse import urlsplit
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .models import (
-    AdminInvitation,
     BulkRequirement,
     Complaint,
     EquipmentListing,
@@ -106,7 +107,6 @@ FORM_FIELD_LABELS = {
     "closes_on": _("Closing date"),
     "quantity": _("Quantity"),
     "unit_price": _("Price per unit"),
-    "registration_number": _("Registration number"),
     "listing_type": _("Listing type"),
     "capacity_kg": _("Capacity in kg"),
     "rate_per_km": _("Rate per km"),
@@ -140,6 +140,9 @@ FORM_FIELD_LABELS = {
     "bank_account_number": _("Bank account number"),
     "upi_id": _("UPI ID"),
     "current_password": _("Current password"),
+    "old_password": _("Current password"),
+    "new_password1": _("New password"),
+    "new_password2": _("Confirm password"),
     "kind": _("Document type"),
     "brand_name": _("Authorised brand"),
     "public_id": _("Uploaded file"),
@@ -148,12 +151,10 @@ FORM_FIELD_LABELS = {
     "request_type": _("Request type"),
     "message": _("Message"),
     "action": _("Action"),
-    "reason": _("Reason"),
     "quoted_price": _("Quotation price"),
     "booking_deposit": _("Booking deposit"),
     "scheduled_at": _("Test drive time"),
     "requested_areas": _("Requested districts and PIN codes"),
-    "areas": _("Final service areas"),
     "review_reason": _("Reason"),
 }
 
@@ -171,6 +172,10 @@ class TranslatableFormMixin:
             self.fields["sale_price"].label = _("Sale price")
         if "is_available" in self.fields:
             self.fields["is_available"].label = _("Availability")
+
+
+class TranslatablePasswordChangeForm(TranslatableFormMixin, PasswordChangeForm):
+    pass
 
 
 ROLE_FIELDS = {
@@ -630,6 +635,7 @@ class AreaAdminApplicationReviewForm(TranslatableFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["areas"].queryset = ServiceArea.objects.order_by("district", "pincode")
+        self.fields["areas"].label = _("Final service areas")
 
     def clean(self):
         cleaned = super().clean()
@@ -775,6 +781,7 @@ class VehicleForm(TranslatableFormMixin, forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
+        self.fields["registration_number"].label = _("Registration number")
         self.fields["insurance_expiry"].required = True
         self.fields["puc_expiry"].required = True
 
@@ -1214,5 +1221,3 @@ class ReviewForm(TranslatableFormMixin, forms.ModelForm):
         model = Review
         fields = ["rating", "comment"]
         widgets = {"rating": forms.NumberInput(attrs={"min": 1, "max": 5})}
-
-

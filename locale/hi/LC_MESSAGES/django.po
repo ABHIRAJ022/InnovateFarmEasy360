@@ -591,6 +591,22 @@ msgstr "यूपीआई आईडी"
 msgid "Current password"
 msgstr "वर्तमान पासवर्ड"
 
+#: django.contrib.auth.password_validation
+msgid "Your password can’t be too similar to your other personal information."
+msgstr "आपका पासवर्ड आपकी अन्य निजी जानकारी से बहुत मिलता-जुलता नहीं होना चाहिए।"
+
+#: django.contrib.auth.password_validation
+msgid "Your password can’t be a commonly used password."
+msgstr "आपका पासवर्ड आमतौर पर इस्तेमाल किया जाने वाला पासवर्ड नहीं होना चाहिए।"
+
+#: django.contrib.auth.password_validation
+msgid "Your password can’t be entirely numeric."
+msgstr "आपका पासवर्ड पूरी तरह से अंकों में नहीं हो सकता।"
+
+#: django.contrib.auth.password_validation
+msgid "Enter the same password as before, for verification."
+msgstr "पुष्टि के लिए पहले जैसा ही पासवर्ड दर्ज करें।"
+
 #: market/forms.py:143 market/views.py:1740 market/views.py:2422
 #: templates/market/account/documents.html:53
 #: templates/market/account_status.html:27 templates/market/profile.html:59
@@ -4608,6 +4624,14 @@ msgid "unavailable"
 msgstr "अनुपलब्ध"
 
 #: templates/market/dashboard.html:24
+#: templates/market/dashboard.html
+msgid "Driver profile setup is incomplete."
+msgstr "ड्राइवर प्रोफ़ाइल सेटअप अधूरा है।"
+
+#: templates/market/dashboard.html
+msgid "Complete your profile and submit your licence documents before requesting or accepting trips."
+msgstr "यात्रा का अनुरोध करने या स्वीकार करने से पहले अपनी प्रोफ़ाइल पूरी करें और लाइसेंस दस्तावेज़ जमा करें।"
+
 msgid "Driver approval pending"
 msgstr "ड्राइवर की मंजूरी लंबित है"
 
@@ -4692,6 +4716,14 @@ msgid "Secure accreditation document"
 msgstr "सुरक्षित मान्यता दस्तावेज़"
 
 #: templates/market/dashboard.html:26
+#: templates/market/dashboard.html
+msgid "Laboratory profile setup is incomplete."
+msgstr "प्रयोगशाला प्रोफ़ाइल सेटअप अधूरा है।"
+
+#: templates/market/dashboard.html
+msgid "Complete your laboratory profile and submit your accreditation document before adding tests."
+msgstr "जाँच जोड़ने से पहले अपनी प्रयोगशाला प्रोफ़ाइल पूरी करें और मान्यता दस्तावेज़ जमा करें।"
+
 msgid "Laboratory approval pending"
 msgstr "प्रयोगशाला की मंजूरी लंबित है"
 
@@ -6910,19 +6942,6 @@ msgstr "एक नया कोड भेजें"
 
 #~ msgid "Edits awaiting Super Admin approval"
 #~ msgstr "संपादन सुपर एडमिन की मंज़ूरी की प्रतीक्षा में"
-
-#~ msgid ""
-#~ "Your password can’t be too similar to your other personal information."
-#~ msgstr "आपका पासवर्ड आपकी अन्य निजी जानकारी से बहुत मिलता-जुलता नहीं होना चाहिए।"
-
-#~ msgid "Your password can’t be a commonly used password."
-#~ msgstr "आपका पासवर्ड आमतौर पर इस्तेमाल किया जाने वाला पासवर्ड नहीं होना चाहिए।"
-
-#~ msgid "Your password can’t be entirely numeric."
-#~ msgstr "आपका पासवर्ड पूरी तरह से अंकों में नहीं हो सकता।"
-
-#~ msgid "Enter the same password as before, for verification."
-#~ msgstr "पुष्टि के लिए पहले जैसा ही पासवर्ड दर्ज करें।"
 
 #~ msgid ""
 #~ "Up to eight images, each under 10 MB. Tractor listings may include a "

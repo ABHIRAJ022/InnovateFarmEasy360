@@ -10,7 +10,7 @@ from decimal import Decimal
 from io import StringIO
 from smtplib import SMTPException
 from threading import Barrier
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
@@ -21,7 +21,7 @@ from django.core.signals import got_request_exception
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError, close_old_connections, transaction
 from django.http import HttpResponse
-from django.test import Client, RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import override
@@ -31,8 +31,6 @@ from django.contrib.staticfiles import finders
 
 from .models import (
     AdminAuditLog,
-    AdminAuditLog,
-    AdminInvitation,
     AreaAdminApplication,
     AreaAdminAssignment,
     BulkOrder,
@@ -2501,6 +2499,31 @@ class PageRenderingTests(TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertContains(response, "We hit a temporary problem", status_code=500)
 
+    def test_production_exceptions_log_tracebacks_but_return_generic_500_page(self):
+        from django.urls import path
+
+        urlconf = ModuleType("production_error_urlconf")
+
+        def failing_view(request):
+            raise RuntimeError("private production failure marker")
+
+        urlconf.urlpatterns = [path("failure/", failing_view)]
+        urlconf.handler500 = "market.views.server_error"
+        client = Client(raise_request_exception=False)
+        with override_settings(
+            ROOT_URLCONF=urlconf,
+            DEBUG=False,
+            SECURE_SSL_REDIRECT=False,
+        ):
+            with self.assertLogs("django.request", level="ERROR") as captured:
+                response = client.get("/failure/")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertContains(response, "We hit a temporary problem", status_code=500)
+        self.assertNotContains(response, "private production failure marker", status_code=500)
+        self.assertIn("Traceback", captured.output[0])
+        self.assertIn("private production failure marker", captured.output[0])
+
     @override_settings(DEBUG=False, CODESPACES=True)
     def test_request_exception_signal_prints_traceback_in_development(self):
         exception = RuntimeError("test traceback")
@@ -2638,6 +2661,206 @@ class PageRenderingTests(TestCase):
                 else:
                     response = self.client.get(reverse("role_dashboard", kwargs={"role": role}))
                 self.assertEqual(response.status_code, 200)
+
+
+class RoleLanguageRouteSmokeTests(TestCase):
+    public_pages = (
+        "home",
+        "about",
+        "privacy",
+        "terms",
+        "refunds",
+        "contact",
+        "marketplace",
+        "tractor_board",
+        "equipment_board",
+        "job_board",
+        "vehicle_board",
+        "driver_board",
+        "lab_board",
+        "bulk_board",
+    )
+    role_pages = {
+        User.Role.FARMER: ("listing_create", "my_listings", "job_create"),
+        User.Role.SHOPKEEPER: ("listing_create", "my_listings"),
+        User.Role.PHARMA: ("listing_create", "my_listings"),
+        User.Role.COMPANY: ("listing_create", "my_listings", "bulk_create"),
+        User.Role.WORKER: ("job_board",),
+        User.Role.VEHICLE: ("vehicle_create", "driver_board"),
+        User.Role.DRIVER: ("driver_board",),
+        User.Role.LAB_OWNER: ("lab_test_create", "lab_board"),
+        User.Role.TRACTOR_DEALER: ("tractor_listing_create", "tractor_board"),
+        User.Role.EQUIPMENT_DEALER: ("equipment_listing_create", "equipment_board"),
+    }
+    form_pages = {
+        User.Role.FARMER: ("listing_create", "job_create"),
+        User.Role.SHOPKEEPER: ("listing_create",),
+        User.Role.PHARMA: ("listing_create",),
+        User.Role.COMPANY: ("listing_create", "bulk_create"),
+        User.Role.VEHICLE: ("vehicle_create",),
+        User.Role.LAB_OWNER: ("lab_test_create",),
+        User.Role.TRACTOR_DEALER: ("tractor_listing_create",),
+        User.Role.EQUIPMENT_DEALER: ("equipment_listing_create",),
+    }
+
+    def setUp(self):
+        self.users = {}
+        for role, _label in User.Role.choices:
+            email = f"route-smoke-{role}@example.test"
+            if role == User.Role.ADMIN:
+                user = User.objects.create_superuser(
+                    email=email,
+                    password="StrongPassword123!",
+                )
+            elif role == User.Role.AREA_ADMIN:
+                user = User(
+                    email=email,
+                    role=role,
+                    district="Ahmedabad",
+                    pincode="380001",
+                    is_active=True,
+                    email_verified=True,
+                    account_status=User.AccountStatus.APPROVED,
+                )
+                user.set_password("StrongPassword123!")
+                user.save()
+            else:
+                user = User.objects.create_user(
+                    email=email,
+                    password="StrongPassword123!",
+                    role=role,
+                    district="Ahmedabad",
+                    pincode="380001",
+                    is_active=True,
+                    email_verified=True,
+                    account_status=User.AccountStatus.APPROVED,
+                )
+            self.users[role] = user
+
+        area = ServiceArea.objects.create(district="Ahmedabad", pincode="380001")
+        AreaAdminAssignment.objects.create(
+            administrator=self.users[User.Role.AREA_ADMIN],
+            area=area,
+            permissions=["users", "documents", "listings", "professionals", "complaints", "orders"],
+        )
+
+    def client_for(self, role, language):
+        client = Client(raise_request_exception=False)
+        if role == "visitor":
+            pass
+        elif role in {User.Role.ADMIN, User.Role.AREA_ADMIN}:
+            force_login_admin(client, self.users[role])
+        else:
+            client.force_login(self.users[role])
+        client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+        return client
+
+    def assert_no_server_error(self, client, route_name, kwargs=None):
+        response = client.get(reverse(route_name, kwargs=kwargs), follow=True)
+        self.assertLess(
+            response.status_code,
+            500,
+            f"{route_name} returned HTTP {response.status_code}",
+        )
+
+    def test_role_pages_and_public_routes_render_in_every_language_without_market_data(self):
+        account_pages = (
+            "account_profile",
+            "account_documents",
+            "account_payments",
+            "account_security",
+            "account_payout",
+            "notifications",
+            "complaint_create",
+        )
+        for language, _language_name in settings.LANGUAGES:
+            for role in ("visitor", *self.users.keys()):
+                with self.subTest(language=language, role=role):
+                    client = self.client_for(role, language)
+                    for route_name in self.public_pages:
+                        self.assert_no_server_error(client, route_name)
+                    if role == "visitor":
+                        for route_name in (
+                            "login",
+                            "register_roles",
+                            "forgot_password",
+                            "area_admin_apply",
+                        ):
+                            self.assert_no_server_error(client, route_name)
+                        self.assertIn(
+                            client.get(reverse("dashboard")).status_code,
+                            {302, 403},
+                        )
+                        continue
+
+                    for route_name in account_pages:
+                        self.assert_no_server_error(client, route_name)
+                    self.assert_no_server_error(client, "dashboard")
+
+                    if role == User.Role.ADMIN:
+                        self.assert_no_server_error(client, "super_admin_dashboard")
+                        self.assertIn(
+                            client.get(reverse("area_admin_dashboard")).status_code,
+                            {302, 403},
+                        )
+                    elif role == User.Role.AREA_ADMIN:
+                        self.assert_no_server_error(client, "area_admin_dashboard")
+                        self.assertIn(
+                            client.get(reverse("super_admin_dashboard")).status_code,
+                            {302, 403},
+                        )
+                    else:
+                        self.assert_no_server_error(
+                            client,
+                            "role_dashboard",
+                            {"role": role},
+                        )
+
+                    for route_name in self.role_pages.get(role, ()):
+                        self.assert_no_server_error(client, route_name)
+                    for route_name in self.form_pages.get(role, ()):
+                        self.assert_no_server_error(client, route_name)
+                        response = client.post(reverse(route_name), {})
+                        self.assertLess(response.status_code, 500)
+
+    def test_populated_marketplace_renders_for_every_role_and_language(self):
+        smoke_seller = User.objects.create_user(
+            email="route-smoke-listing-seller@example.test",
+            password="StrongPassword123!",
+            role=User.Role.FARMER,
+            district="Ahmedabad",
+            pincode="380001",
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        VerificationDocument.objects.create(
+            user=smoke_seller,
+            kind=VerificationDocument.Kind.LAND_RECORD,
+            public_id="route-smoke/other-seller-land-record.pdf",
+            resource_type="raw",
+            file_format="pdf",
+            status=VerificationDocument.Status.VERIFIED,
+        )
+        Listing.objects.create(
+            seller=smoke_seller,
+            title="Smoke-test approved wheat",
+            description="A listing used by route smoke tests.",
+            category=Listing.Category.CROPS,
+            price="25.00",
+            quantity="5.000",
+            unit="kg",
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+        )
+        for language, _language_name in settings.LANGUAGES:
+            for role in ("visitor", *self.users.keys()):
+                with self.subTest(language=language, role=role):
+                    client = self.client_for(role, language)
+                    response = client.get(reverse("marketplace"))
+                    self.assertLess(response.status_code, 500)
+                    self.assertContains(response, "Smoke-test approved wheat")
 
 
 class VerificationDocumentTests(TestCase):

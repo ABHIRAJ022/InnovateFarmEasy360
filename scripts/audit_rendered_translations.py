@@ -362,7 +362,7 @@ def run_audit(output_path: Path | None, baseline: dict[str, object] | None = Non
     from django.test.runner import DiscoverRunner
     from django.urls import path, reverse
     from django.utils import timezone
-    from types import ModuleType, SimpleNamespace
+    from types import ModuleType
     from unittest.mock import patch
     from market import views
     from market.models import (
