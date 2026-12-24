@@ -13,11 +13,11 @@
   {% endif %}
   <p>{% trans "Status:" %} <strong>{{ order.get_status_display }}</strong> {% trans "· Issued" %} {{ order.created_at|date:"d/m/Y" }}</p>
   <div class="mini-list">
-    <div><strong>{% trans "Product" %}</strong><span>{{ order.listing.title }}</span></div>
+    <div><strong>{% trans "Product" %}</strong><span>{{ order.listing_title }}</span></div>
     <div><strong>{% trans "Seller" %}</strong><span>{{ order.seller.business_name|default:order.seller.get_full_name|default:order.seller.email }}</span></div>
     <div><strong>{% trans "Buyer" %}</strong><span>{{ order.buyer.get_full_name|default:order.buyer.email }}</span></div>
-    <div><strong>{% trans "Quantity" %}</strong><span>{{ order.quantity }} {{ order.listing.unit }}</span></div>
-    <div><strong>{% trans "Unit price" %}</strong><span>₹{{ order.listing.price }}</span></div>
+    <div><strong>{% trans "Quantity" %}</strong><span>{{ order.quantity }} {{ order.listing_unit }}</span></div>
+    <div><strong>{% trans "Unit price" %}</strong><span>₹{{ order.listing_unit_price }}</span></div>
     <div><strong>{% trans "Total" %}</strong><span>₹{{ order.total }}</span></div>
     <div><strong>{% trans "Payment" %}</strong><span>{{ order.get_payment_method_display }} · {% for payment in order.payments.all %}{{ payment.get_status_display }}{% empty %}{{ order.get_status_display }}{% endfor %}</span></div>
   </div>

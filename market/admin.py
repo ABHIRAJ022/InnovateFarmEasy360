@@ -203,6 +203,7 @@ class ListingAdmin(AuditedModelAdmin):
     readonly_fields = (
         "seller", "title", "description", "category", "price", "quantity", "unit",
         "district", "image_url", "media_type", "pending_changes", "status",
+        "pending_reason", "pending_actor", "pending_submitted_at",
         "active", "verified", "review_reason", "created_at",
     )
 
@@ -223,6 +224,7 @@ class OrderAdmin(AuditedModelAdmin):
     list_display = ("id", "listing", "buyer", "seller", "total", "status", "payment_method", "created_at")
     list_filter = ("status", "payment_method")
     search_fields = ("listing__title", "buyer__email", "seller__email")
+    readonly_fields = ("listing_snapshot",)
 
 
 @admin.register(VerificationDocument)

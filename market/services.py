@@ -290,6 +290,17 @@ def create_order(*, listing_id, buyer, quantity, payment_method):
             seller=listing.seller,
             quantity=quantity,
             total=total,
+            listing_snapshot={
+                "title": listing.title,
+                "description": listing.description,
+                "category": listing.category,
+                "price": str(listing.price),
+                "unit": listing.unit,
+                "district": listing.district,
+                "image_url": listing.image_url,
+                "media_type": listing.media_type,
+                "media_assets": listing.media_assets or [],
+            },
             payment_method=payment_method,
         )
         SellerLedger.objects.create(order=order, seller=listing.seller, amount_owed=total)

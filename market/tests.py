@@ -881,6 +881,35 @@ class MarketplaceWorkflowTests(TestCase):
             active=True,
         )
 
+    def create_listing_area_admin(self, email="area-editor@example.test", district="Ahmedabad"):
+        administrator = User.objects.create(
+            email=email,
+            role=User.Role.AREA_ADMIN,
+            is_active=True,
+            email_verified=True,
+            account_status=User.AccountStatus.APPROVED,
+        )
+        administrator.set_password("StrongPassword123!")
+        administrator.save()
+        area = ServiceArea.objects.create(district=district)
+        AreaAdminAssignment.objects.create(
+            administrator=administrator,
+            area=area,
+            permissions=["listings"],
+        )
+        return administrator
+
+    def admin_listing_data(self, title="Admin edited wheat", reason="Correcting listing details"):
+        return {
+            "title": title,
+            "description": "Admin-edited description",
+            "category": Listing.Category.CROPS,
+            "price": "31.25",
+            "unit": "kg",
+            "district": "Ahmedabad",
+            "reason": reason,
+        }
+
     def test_form_and_service_errors_follow_the_active_language(self):
         messages_by_language = {
             "hi": (
@@ -1318,11 +1347,347 @@ class MarketplaceWorkflowTests(TestCase):
         self.listing.refresh_from_db()
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PLACED)
+        self.assertEqual(order.listing_title, "Premium wheat")
+        self.assertEqual(order.listing_unit_price, Decimal("25.50"))
         self.assertEqual(self.listing.title, "Premium wheat updated")
         self.assertEqual(self.listing.price, Decimal("30.00"))
         self.assertEqual(self.listing.quantity, Decimal("5.000"))
         self.assertEqual(self.listing.status, Listing.Status.APPROVED)
         self.assertEqual(self.listing.pending_changes, {})
+
+    def test_area_admin_can_edit_only_listings_from_assigned_seller_area(self):
+        self.seller.district = "Ahmedabad"
+        self.seller.save(update_fields=["district"])
+        administrator = self.create_listing_area_admin()
+        edit_url = reverse("admin_listing_edit", kwargs={"listing_id": self.listing.pk})
+        force_login_admin(self.client, administrator)
+
+        self.assertEqual(self.client.get(edit_url).status_code, 200)
+        response = self.client.post(edit_url, self.admin_listing_data())
+
+        self.assertRedirects(
+            response,
+            reverse("area_admin_record_detail", kwargs={
+                "kind": "listing",
+                "object_id": self.listing.pk,
+            }),
+            fetch_redirect_response=False,
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Premium wheat")
+        self.assertEqual(self.listing.pending_changes["title"], "Admin edited wheat")
+        self.assertEqual(self.listing.pending_reason, "Correcting listing details")
+        self.assertEqual(self.listing.pending_actor, administrator)
+        self.assertEqual(
+            AdminAuditLog.objects.filter(
+                target_type="Listing",
+                target_id=str(self.listing.pk),
+                action="area_admin_listing_revision_requested",
+            ).count(),
+            1,
+        )
+
+        self.seller.district = "Surat"
+        self.seller.save(update_fields=["district"])
+        self.listing.district = "Ahmedabad"
+        self.listing.save(update_fields=["district"])
+        self.assertEqual(self.client.get(edit_url).status_code, 404)
+        self.assertEqual(self.client.post(edit_url, self.admin_listing_data()).status_code, 404)
+
+    def test_other_roles_cannot_open_admin_listing_edit_url(self):
+        edit_url = reverse("admin_listing_edit", kwargs={"listing_id": self.listing.pk})
+        self.client.force_login(self.buyer)
+
+        self.assertEqual(self.client.get(edit_url).status_code, 403)
+        self.assertEqual(self.client.post(edit_url, self.admin_listing_data()).status_code, 403)
+
+    @patch("market.views.create_listing_media_signature")
+    def test_area_admin_media_signature_requires_assigned_area_and_listing_owner(
+        self,
+        create_signature,
+    ):
+        self.seller.district = "Ahmedabad"
+        self.seller.save(update_fields=["district"])
+        VerificationDocument.objects.create(
+            user=self.seller,
+            kind=VerificationDocument.Kind.LAND_RECORD,
+            public_id="innovatefarm/test/land-record",
+            resource_type="raw",
+            file_format="pdf",
+            status=VerificationDocument.Status.VERIFIED,
+        )
+        area_admin = self.create_listing_area_admin()
+        create_signature.return_value = {"signature": "signed", "folder": "expected"}
+        endpoint = reverse("listing_media_upload_signature")
+        force_login_admin(self.client, area_admin)
+
+        response = self.client.post(
+            endpoint,
+            {"kind": "image", "listing_id": self.listing.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        create_signature.assert_called_once_with(
+            self.seller,
+            "image",
+            self.listing.pk,
+        )
+        other_listing = Listing.objects.create(
+            seller=self.buyer,
+            title="Another seller's listing",
+            description="Not owned by the area",
+            category=Listing.Category.SEEDS,
+            price=Decimal("10"),
+            quantity=Decimal("2"),
+            district="Ahmedabad",
+        )
+        self.assertEqual(
+            self.client.post(
+                endpoint,
+                {"kind": "image", "listing_id": other_listing.pk},
+            ).status_code,
+            404,
+        )
+
+        self.seller.district = "Surat"
+        self.seller.save(update_fields=["district"])
+        self.assertEqual(
+            self.client.post(
+                endpoint,
+                {"kind": "image", "listing_id": self.listing.pk},
+            ).status_code,
+            404,
+        )
+
+    def test_super_admin_edit_is_immediate_requires_reason_and_keeps_order_snapshot(self):
+        order = create_order(
+            listing_id=self.listing.pk,
+            buyer=self.buyer,
+            quantity=Decimal("1"),
+            payment_method=Order.PaymentMethod.COD,
+        )
+        administrator = User.objects.create_superuser(
+            email="immediate-listing-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, administrator)
+        edit_url = reverse("admin_listing_edit", kwargs={"listing_id": self.listing.pk})
+
+        missing_reason = self.client.post(
+            edit_url,
+            self.admin_listing_data(reason=""),
+        )
+        self.assertEqual(missing_reason.status_code, 200)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Premium wheat")
+
+        response = self.client.post(edit_url, self.admin_listing_data())
+
+        self.assertRedirects(
+            response,
+            reverse("super_admin_review", kwargs={
+                "kind": "listing",
+                "object_id": self.listing.pk,
+            }),
+            fetch_redirect_response=False,
+        )
+        self.listing.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(self.listing.title, "Admin edited wheat")
+        self.assertEqual(self.listing.price, Decimal("31.25"))
+        self.assertEqual(self.listing.quantity, Decimal("5.000"))
+        self.assertEqual(self.listing.pending_changes, {})
+        self.assertEqual(order.listing_title, "Premium wheat")
+        self.assertEqual(order.listing_unit_price, Decimal("25.50"))
+        self.assertTrue(
+            AdminAuditLog.objects.filter(
+                actor=administrator,
+                target_type="Listing",
+                target_id=str(self.listing.pk),
+                action="super_admin_listing_edited",
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.seller,
+                message__icontains="Correcting listing details",
+            ).exists()
+        )
+
+    def test_area_admin_revision_approval_and_rejection_are_audited_and_notified(self):
+        self.seller.district = "Ahmedabad"
+        self.seller.save(update_fields=["district"])
+        area_admin = self.create_listing_area_admin()
+        force_login_admin(self.client, area_admin)
+        edit_url = reverse("admin_listing_edit", kwargs={"listing_id": self.listing.pk})
+        self.client.post(edit_url, self.admin_listing_data())
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.seller,
+                message__icontains="Correcting listing details",
+            ).exists()
+        )
+
+        super_admin = User.objects.create_superuser(
+            email="revision-decision-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, super_admin)
+        review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "listing", "object_id": self.listing.pk},
+        )
+        review_page = self.client.get(review_url)
+        self.assertContains(review_page, "Correcting listing details")
+        self.assertContains(review_page, "Admin edited wheat")
+        self.client.post(review_url, {"action": "approve"})
+
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Admin edited wheat")
+        self.assertEqual(self.listing.pending_changes, {})
+        self.assertTrue(
+            AdminAuditLog.objects.filter(
+                actor=super_admin,
+                target_type="Listing",
+                target_id=str(self.listing.pk),
+                action="listing_revision_approved",
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.seller,
+                message__icontains="approved",
+            ).exists()
+        )
+
+        force_login_admin(self.client, area_admin)
+        self.client.post(
+            edit_url,
+            self.admin_listing_data("Rejected title", "Second requested edit"),
+        )
+        force_login_admin(self.client, super_admin)
+        missing_reason = self.client.post(review_url, {"action": "reject"})
+        self.assertContains(missing_reason, "A reason is required for this decision.")
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.pending_changes["title"], "Rejected title")
+        self.client.post(
+            review_url,
+            {"action": "reject", "reason": "Please verify the price."},
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Admin edited wheat")
+        self.assertEqual(self.listing.pending_changes, {})
+        self.assertTrue(
+            AdminAuditLog.objects.filter(
+                target_type="Listing",
+                target_id=str(self.listing.pk),
+                action="listing_revision_rejected",
+                details__reason="Please verify the price.",
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.seller,
+                message__icontains="rejected",
+            ).exists()
+        )
+
+    def test_admin_cannot_approve_own_listing_revision_and_duplicate_approval_is_blocked(self):
+        self.seller.district = "Ahmedabad"
+        self.seller.save(update_fields=["district"])
+        area_admin = self.create_listing_area_admin()
+        super_admin = User.objects.create_superuser(
+            email="duplicate-decision-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, super_admin)
+
+        own_listing = Listing.objects.create(
+            seller=super_admin,
+            title="Admin-owned listing",
+            description="Self-approval test",
+            category=Listing.Category.CROPS,
+            price=Decimal("10"),
+            quantity=Decimal("1"),
+            unit="kg",
+            district="Ahmedabad",
+            status=Listing.Status.APPROVED,
+            active=True,
+            pending_changes={"title": "Changed by its admin owner"},
+            pending_reason="Own revision",
+            pending_actor=area_admin,
+        )
+        own_review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "listing", "object_id": own_listing.pk},
+        )
+        self.assertEqual(
+            self.client.post(own_review_url, {"action": "approve"}).status_code,
+            302,
+        )
+        self.assertTrue(
+            AdminAuditLog.objects.filter(
+                actor=super_admin,
+                action="listing_revision_self_approval_blocked",
+                target_id=str(own_listing.pk),
+            ).exists()
+        )
+
+        force_login_admin(self.client, area_admin)
+        self.client.post(
+            reverse("admin_listing_edit", kwargs={"listing_id": self.listing.pk}),
+            self.admin_listing_data(),
+        )
+        force_login_admin(self.client, super_admin)
+        review_url = reverse(
+            "super_admin_review",
+            kwargs={"kind": "listing", "object_id": self.listing.pk},
+        )
+        self.client.post(review_url, {"action": "approve"})
+        second_decision = self.client.post(review_url, {"action": "approve"})
+        self.assertEqual(second_decision.status_code, 200)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.title, "Admin edited wheat")
+        self.assertEqual(
+            AdminAuditLog.objects.filter(
+                action="listing_revision_approved",
+                target_id=str(self.listing.pk),
+            ).count(),
+            1,
+        )
+
+    def test_admin_edit_cannot_replace_existing_seller_pending_revision(self):
+        self.seller.district = "Ahmedabad"
+        self.seller.save(update_fields=["district"])
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
+            {
+                "title": "Seller pending title",
+                "description": "Seller pending description",
+                "category": Listing.Category.CROPS,
+                "price": "29",
+                "unit": "kg",
+                "district": "Ahmedabad",
+            },
+        )
+        administrator = self.create_listing_area_admin()
+        force_login_admin(self.client, administrator)
+        edit_url = reverse("admin_listing_edit", kwargs={"listing_id": self.listing.pk})
+
+        response = self.client.get(edit_url)
+
+        self.assertRedirects(
+            response,
+            reverse("area_admin_record_detail", kwargs={
+                "kind": "listing",
+                "object_id": self.listing.pk,
+            }),
+            fetch_redirect_response=False,
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.pending_changes["title"], "Seller pending title")
+        self.assertEqual(self.listing.pending_actor, self.seller)
 
     def test_rejected_listing_edit_keeps_approved_listing_unchanged(self):
         self.client.force_login(self.seller)
@@ -3499,8 +3864,9 @@ class ApprovalWorkflowTests(TestCase):
         self.assertContains(response, "only the Super Admin can approve")
 
         listing.district = "Surat"
+        owner.district = "Surat"
         owner.pincode = "395001"
-        owner.save(update_fields=["pincode"])
+        owner.save(update_fields=["district", "pincode"])
         listing.save(update_fields=["district"])
         response = self.client.get(
             reverse(

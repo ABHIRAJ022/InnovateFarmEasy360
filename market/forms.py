@@ -148,6 +148,7 @@ FORM_FIELD_LABELS = {
     "request_type": _("Request type"),
     "message": _("Message"),
     "action": _("Action"),
+    "reason": _("Reason"),
     "quoted_price": _("Quotation price"),
     "booking_deposit": _("Booking deposit"),
     "scheduled_at": _("Test drive time"),
@@ -716,6 +717,13 @@ class ListingRevisionForm(TranslatableFormMixin, forms.ModelForm):
             "district",
         ]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
+
+
+class AdminListingRevisionForm(ListingRevisionForm):
+    reason = forms.CharField(
+        max_length=500,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
 
 
 class JobForm(TranslatableFormMixin, forms.ModelForm):

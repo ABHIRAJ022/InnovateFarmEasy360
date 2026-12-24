@@ -237,6 +237,15 @@ class Listing(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     review_reason = models.CharField(max_length=500, blank=True)
     pending_changes = models.JSONField(default=dict, blank=True)
+    pending_reason = models.CharField(max_length=500, blank=True)
+    pending_actor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="pending_listing_revisions",
+    )
+    pending_submitted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -513,6 +522,7 @@ class Order(models.Model):
     seller = models.ForeignKey(User, on_delete=models.PROTECT, related_name="sales")
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     total = models.DecimalField(max_digits=12, decimal_places=2)
+    listing_snapshot = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.PLACED)
     status_reason = models.CharField(max_length=500, blank=True)
     inventory_pre_reserved = models.BooleanField(default=False)
@@ -521,6 +531,36 @@ class Order(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    def _listing_snapshot_value(self, key, fallback):
+        snapshot = self.listing_snapshot or {}
+        return snapshot[key] if key in snapshot else getattr(self.listing, fallback)
+
+    @property
+    def listing_title(self):
+        return self._listing_snapshot_value("title", "title")
+
+    @property
+    def listing_description(self):
+        return self._listing_snapshot_value("description", "description")
+
+    @property
+    def listing_category(self):
+        return self._listing_snapshot_value("category", "category")
+
+    @property
+    def listing_unit(self):
+        return self._listing_snapshot_value("unit", "unit")
+
+    @property
+    def listing_unit_price(self):
+        return Decimal(
+            str(self._listing_snapshot_value("price", "price"))
+        )
+
+    @property
+    def listing_district(self):
+        return self._listing_snapshot_value("district", "district")
 
 
 class Job(models.Model):

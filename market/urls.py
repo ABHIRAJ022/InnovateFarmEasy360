@@ -96,6 +96,7 @@ urlpatterns = [
     path("listings/new/", views.listing_create, name="listing_create"),
     path("my-listings/", views.my_listings, name="my_listings"),
     path("listings/<int:listing_id>/edit/", views.listing_edit, name="listing_edit"),
+    path("listing-admin/<int:listing_id>/edit/", views.admin_listing_edit, name="admin_listing_edit"),
     path("listings/<int:listing_id>/stock/", views.listing_stock_adjust, name="listing_stock_adjust"),
     path("listings/<int:listing_id>/order/", views.order_create, name="order_create"),
     path("orders/<int:order_id>/status/", views.order_status, name="order_status"),

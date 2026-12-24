@@ -25,8 +25,11 @@
         <p>{{ listing.get_category_display }} · {{ listing.district }} · ₹{{ listing.price }} / {{ listing.unit }}</p>
         <p>{% if listing.quantity <= 0 %}<strong>{% trans "Out of stock" %}</strong>{% else %}{% trans "Available quantity:" %} {{ listing.quantity }} {{ listing.unit }}{% endif %}</p>
         {% if listing.review_reason %}<p class="notice-panel">{% trans "Review note:" %} {{ listing.review_reason }}</p>{% endif %}
+        <nav class="trust-row" aria-label="{% trans "Listing sections" %}"><a href="#listing-history-{{ listing.id }}">{% trans "History" %}</a></nav>
         {% if listing.pending_changes %}
-          <div class="notice-panel"><strong>{% trans "Edits awaiting Super Admin approval" %}</strong>
+          <div class="notice-panel"><strong>{% trans "Changes pending approval" %}</strong>
+            {% if listing.pending_actor %}<p>{% trans "Changed by" %} {{ listing.pending_actor.email }} · {{ listing.pending_submitted_at|date:"d/m/Y H:i" }}</p>{% endif %}
+            {% if listing.pending_reason %}<p>{% trans "Reason" %}: {{ listing.pending_reason }}</p>{% endif %}
             <p>{% trans "The public listing stays unchanged until the review is approved." %}</p>
             <ul>
               {% for field, value in listing.pending_changes.items %}
@@ -41,6 +44,7 @@
         {% if not listing.pending_changes %}<a class="button button-small button-outline" href="{% url 'listing_edit' listing.id %}">{% trans "Edit listing" %}</a>{% else %}<button class="button button-small button-outline" type="button" disabled>{% trans "Edit listing" %}</button><span class="pill">{% trans "Changes pending approval" %}</span>{% endif %}
         {% if listing.status == "approved" %}<form method="post" action="{% url 'listing_stock_adjust' listing.id %}" class="stack-form">{% csrf_token %}<label for="stock-adjust-{{ listing.id }}">{% trans "Stock adjustment (use a negative number to correct)" %}</label><input id="stock-adjust-{{ listing.id }}" name="quantity" type="number" step="0.001" required><label for="stock-reason-{{ listing.id }}">{% trans "Reason" %}</label><input id="stock-reason-{{ listing.id }}" name="reason" maxlength="500" required><button class="button button-small button-outline" type="submit">{% trans "Adjust stock" %}</button></form>{% endif %}
       </div>
+      <section id="listing-history-{{ listing.id }}" class="dashboard-section"><h3>{% trans "History" %}</h3><div class="mini-list">{% for event in listing.history_events %}<article><strong>{{ event.action }} · {{ event.created_at|date:"d/m/Y H:i" }}</strong><span>{{ event.actor.email|default:"System" }} · {{ event.summary }}{% if event.details.reason %} · {% trans "Reason" %}: {{ event.details.reason }}{% endif %}</span>{% if event.details.old_values %}<details><summary>{% trans "Old values" %}</summary><dl class="detail-list">{% for field,value in event.details.old_values.items %}<dt>{{ field|cut:"_"|capfirst }}</dt><dd>{{ value|default:"—" }}</dd>{% endfor %}</dl></details>{% endif %}{% if event.details.new_values %}<details><summary>{% trans "New values" %}</summary><dl class="detail-list">{% for field,value in event.details.new_values.items %}<dt>{{ field|cut:"_"|capfirst }}</dt><dd>{{ value|default:"—" }}</dd>{% endfor %}</dl></details>{% endif %}</article>{% empty %}<p class="empty-state">{% trans "No listing history has been recorded." %}</p>{% endfor %}</div></section>
     </article>
   {% empty %}
     <p class="empty-state">{% trans "You have not created any listings yet." %}</p>

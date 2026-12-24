@@ -12,7 +12,7 @@
   <div class="content-list">
     {% for order in purchases %}
       <article class="content-card">
-        <div><span class="pill">{{ order.get_status_display }}</span><h3>{% trans "Order #" %}{{ order.pk }} · {{ order.listing.title }}</h3><p>₹{{ order.total }} · {{ order.get_payment_method_display }} · {{ order.created_at|date:"d/m/Y" }}</p>
+        <div><span class="pill">{{ order.get_status_display }}</span><h3>{% trans "Order #" %}{{ order.pk }} · {{ order.listing_title }}</h3><p>₹{{ order.total }} · {{ order.get_payment_method_display }} · {{ order.created_at|date:"d/m/Y" }}</p>
           {% for payment in order.payments.all %}<p>{% trans "Payment" %}: {{ payment.get_status_display }} · ₹{{ payment.amount }}{% if payment.refund %} · {% trans "Refund" %}: {{ payment.refund.get_status_display }}{% endif %}</p>{% empty %}<p>{% trans "No online payment record; see the order status for cash on delivery." %}</p>{% endfor %}
         </div>
         <a class="button button-small button-outline" href="{% url 'order_invoice' order.pk %}">{% trans "View receipt" %}</a>
@@ -26,7 +26,7 @@
 <section class="dashboard-section">
   <h2>{% trans "Refunds" %}</h2>
   <div class="mini-list">
-    {% for payment in refunds %}<div><strong>{% trans "Order #" %}{{ payment.order_id }} · {{ payment.order.listing.title }}</strong><span>₹{{ payment.amount }} · {{ payment.refund.get_status_display }}</span></div>{% empty %}{% endfor %}
+    {% for payment in refunds %}<div><strong>{% trans "Order #" %}{{ payment.order_id }} · {{ payment.order.listing_title }}</strong><span>₹{{ payment.amount }} · {{ payment.refund.get_status_display }}</span></div>{% empty %}{% endfor %}
     {% for payment in lab_refunds %}<div><strong>{% trans "Laboratory booking #" %}{{ payment.booking_id }}</strong><span>₹{{ payment.amount }} · {{ payment.get_status_display }}</span></div>{% empty %}{% endfor %}
     {% if not refunds and not lab_refunds %}<p class="empty-state">{% trans "No refunds are recorded for your account." %}</p>{% endif %}
   </div>
@@ -35,8 +35,8 @@
   <h2>{% trans "Recorded earnings" %}</h2>
   <p class="fine-print">{% trans "These are recorded amounts owed, not automatic payouts." %}</p>
   <div class="content-list">
-    {% for entry in ledger_entries %}<article class="content-card"><div><h3>{% if entry.order %}{% trans "Order #" %}{{ entry.order_id }} · {{ entry.order.listing.title }}{% else %}{% trans "Bulk order #" %}{{ entry.bulk_order_id }}{% endif %}</h3><p>₹{{ entry.amount_owed }} · {{ entry.created_at|date:"d/m/Y" }}</p></div></article>{% empty %}{% endfor %}
-    {% for task in delivery_earnings %}<article class="content-card"><div><h3>{% trans "Delivery for order #" %}{{ task.order_id }}</h3><p>{{ task.order.listing.title }} · ₹{{ task.earnings }}</p></div></article>{% empty %}{% endfor %}
+    {% for entry in ledger_entries %}<article class="content-card"><div><h3>{% if entry.order %}{% trans "Order #" %}{{ entry.order_id }} · {{ entry.order.listing_title }}{% else %}{% trans "Bulk order #" %}{{ entry.bulk_order_id }}{% endif %}</h3><p>₹{{ entry.amount_owed }} · {{ entry.created_at|date:"d/m/Y" }}</p></div></article>{% empty %}{% endfor %}
+    {% for task in delivery_earnings %}<article class="content-card"><div><h3>{% trans "Delivery for order #" %}{{ task.order_id }}</h3><p>{{ task.order.listing_title }} · ₹{{ task.earnings }}</p></div></article>{% empty %}{% endfor %}
     {% for trip in driver_earnings %}<article class="content-card"><div><h3>{% trans "Completed driver trip" %}</h3><p>{{ trip.pickup_district }} → {{ trip.destination }} · ₹{{ trip.agreed_earnings }}</p></div></article>{% empty %}{% endfor %}
     {% for booking in vehicle_earnings %}<article class="content-card"><div><h3>{% trans "Vehicle booking" %} · {{ booking.vehicle.registration_number }}</h3><p>₹{{ booking.estimated_total }} · {{ booking.pickup_at|date:"d/m/Y" }}</p></div></article>{% empty %}{% endfor %}
     {% for booking in lab_earnings %}<article class="content-card"><div><h3>{% trans "Laboratory test" %} · {{ booking.test.name }}</h3><p>₹{{ booking.amount }} · {{ booking.farmer.email }}</p></div></article>{% empty %}{% endfor %}

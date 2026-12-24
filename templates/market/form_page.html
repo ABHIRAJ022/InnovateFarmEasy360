@@ -3,7 +3,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <section class="form-panel form-panel-wide">
-  <a class="back-link" href="{% url 'dashboard' %}">{% trans "← Dashboard" %}</a>
+  <a class="back-link" href="{{ cancel_url|default:'#' }}">{% if cancel_url %}{% trans "← Back to listing" %}{% else %}{% trans "← Dashboard" %}{% endif %}</a>
   <span class="eyebrow">{% trans "InnovateFarmEasy360 workspace" %}</span>
   <h1>{{ title }}</h1>
   {% if media_upload_mode == "listing" and not cloudinary_configured %}<p class="notice-panel" role="status">{% trans "Cloudinary is not configured. You can still save listing details without uploading new media." %}</p>{% endif %}

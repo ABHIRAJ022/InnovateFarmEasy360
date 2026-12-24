@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: InnovateFarmEasy360 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 11:14+0530\n"
+"POT-Creation-Date: 2026-12-24 14:54+0530\n"
 "PO-Revision-Date: 2026-12-13 09:52+0530\n"
 "Last-Translator: InnovateFarmEasy360 localization team\n"
 "Language-Team: Hindi\n"
@@ -21,7 +21,7 @@ msgid ""
 "Administrators cannot approve, reject, suspend or restore their own account."
 msgstr "प्रशासक अपने खाते को मंज़ूर, अस्वीकार, निलंबित या बहाल नहीं कर सकते।"
 
-#: market/admin.py:147 market/views.py:2589
+#: market/admin.py:147 market/views.py:2622
 msgid "Verify the user's email before approving the account."
 msgstr "खाते को मंजूरी देने से पहले उपयोगकर्ता का ईमेल सत्यापित करें।"
 
@@ -29,23 +29,23 @@ msgstr "खाते को मंजूरी देने से पहले 
 msgid "A reason is required to reject or suspend an account."
 msgstr "किसी खाते को अस्वीकार या निलंबित करने के लिए एक कारण आवश्यक है।"
 
-#: market/admin.py:213
+#: market/admin.py:214
 msgid "You cannot approve or reject your own listing."
 msgstr "आप अपनी सूची को मंज़ूर या अस्वीकार नहीं कर सकते।"
 
-#: market/admin.py:215
+#: market/admin.py:216
 msgid "A reason is required to reject a listing."
 msgstr "किसी सूची को अस्वीकार करने के लिए एक कारण आवश्यक है.."
 
-#: market/admin.py:284
+#: market/admin.py:286
 msgid "You cannot approve or reject your own vehicle listing."
 msgstr "आप अपने वाहन की सूची को मंज़ूर या अस्वीकार नहीं कर सकते।"
 
-#: market/admin.py:286
+#: market/admin.py:288
 msgid "A reason is required to reject a vehicle listing."
 msgstr "वाहन सूची को अस्वीकार करने के लिए एक कारण आवश्यक है।"
 
-#: market/admin.py:288 market/views.py:2739
+#: market/admin.py:290 market/views.py:2807
 msgid "Current insurance and PUC are required to approve a vehicle."
 msgstr "वाहन को मंज़ूर करने के लिए वैध बीमा और PUC ज़रूरी हैं।"
 
@@ -118,9 +118,9 @@ msgid "Pending Super Admin approval"
 msgstr "सुपर एडमिन की मंज़ूरी लंबित है"
 
 #: market/document_gates.py:97 market/models.py:55 market/models.py:209
-#: market/models.py:389 market/models.py:461 market/models.py:505
-#: market/models.py:628 market/models.py:751 market/models.py:883
-#: market/models.py:1026 templates/market/account/documents.html:25
+#: market/models.py:398 market/models.py:470 market/models.py:514
+#: market/models.py:668 market/models.py:791 market/models.py:923
+#: market/models.py:1066 templates/market/account/documents.html:25
 msgid "Rejected"
 msgstr "अस्वीकृत"
 
@@ -128,7 +128,7 @@ msgstr "अस्वीकृत"
 msgid "Expiry date missing"
 msgstr "समाप्ति तिथि उपलब्ध नहीं है"
 
-#: market/document_gates.py:101 market/models.py:395 market/models.py:465
+#: market/document_gates.py:101 market/models.py:404 market/models.py:474
 #: templates/market/account/documents.html:26
 msgid "Expired"
 msgstr "खत्म हो चुका"
@@ -153,18 +153,18 @@ msgstr "मेल पता"
 msgid "Phone number"
 msgstr "फ़ोन नंबर"
 
-#: market/forms.py:37 market/views.py:2386
+#: market/forms.py:37 market/views.py:2413
 #: templates/market/area_admin_user_detail.html:10
 msgid "Address"
 msgstr "पता"
 
-#: market/forms.py:38 market/views.py:2387
+#: market/forms.py:38 market/views.py:2414
 msgid "Village"
 msgstr "गाँव"
 
-#: market/forms.py:39 market/views.py:1746 market/views.py:1772
-#: market/views.py:1791 market/views.py:1810 market/views.py:1830
-#: market/views.py:2404 market/views.py:2432 market/views.py:2464
+#: market/forms.py:39 market/views.py:1762 market/views.py:1788
+#: market/views.py:1807 market/views.py:1826 market/views.py:1846
+#: market/views.py:2431 market/views.py:2462 market/views.py:2494
 #: templates/market/bulk_board.html:6 templates/market/equipment_board.html:11
 #: templates/market/job_board.html:4 templates/market/marketplace.html:21
 #: templates/market/tractor_board.html:16 templates/market/vehicle_board.html:6
@@ -219,11 +219,11 @@ msgstr "अधिकृत पात्र"
 msgid "GSTIN"
 msgstr "जीएसटीआईएन"
 
-#: market/forms.py:52 market/forms.py:264
+#: market/forms.py:52 market/forms.py:265
 msgid "Tractor brands sold"
 msgstr "ट्रैक्टर ब्रांड बेचे गए"
 
-#: market/forms.py:53 market/forms.py:270
+#: market/forms.py:53 market/forms.py:271
 msgid "Equipment categories"
 msgstr "उपकरण श्रेणियाँ"
 
@@ -271,7 +271,7 @@ msgstr "वाहन क्रमांक"
 msgid "Vehicle capacity in kg"
 msgstr "वाहन की क्षमता किलो में"
 
-#: market/forms.py:65 market/forms.py:112 market/views.py:1807
+#: market/forms.py:65 market/forms.py:112 market/views.py:1823
 msgid "Rate per km"
 msgstr "दर प्रति किमी"
 
@@ -279,17 +279,17 @@ msgstr "दर प्रति किमी"
 msgid "List for rent or sale"
 msgstr "किराये या बिक्री के लिए सूची"
 
-#: market/forms.py:67 market/forms.py:170
+#: market/forms.py:67 market/forms.py:171
 msgid "Sale price"
 msgstr "विक्रय कीमत"
 
-#: market/forms.py:68 market/forms.py:113 market/views.py:1808
-#: market/views.py:2433
+#: market/forms.py:68 market/forms.py:113 market/views.py:1824
+#: market/views.py:2463
 msgid "Insurance expiry"
 msgstr "बीमा समाप्ति"
 
-#: market/forms.py:69 market/forms.py:114 market/views.py:1809
-#: market/views.py:2434
+#: market/forms.py:69 market/forms.py:114 market/views.py:1825
+#: market/views.py:2464
 msgid "PUC expiry"
 msgstr "पीयूसी की समाप्ति"
 
@@ -341,27 +341,27 @@ msgstr "गंतव्य"
 msgid "Agreed earnings"
 msgstr "सहमत कमाई"
 
-#: market/forms.py:83 market/views.py:1805 market/views.py:2397
-#: market/views.py:2431
+#: market/forms.py:83 market/views.py:1821 market/views.py:2424
+#: market/views.py:2461
 msgid "Vehicle"
 msgstr "वाहन"
 
-#: market/forms.py:84 market/views.py:2382
+#: market/forms.py:84 market/views.py:2409
 msgid "Name"
 msgstr "नाम"
 
-#: market/forms.py:85 market/views.py:1742 market/views.py:1786
-#: market/views.py:2454 templates/market/equipment_board.html:8
+#: market/forms.py:85 market/views.py:1758 market/views.py:1802
+#: market/views.py:2484 templates/market/equipment_board.html:8
 #: templates/market/marketplace.html:20 templates/market/my_listings.html:14
 msgid "Category"
 msgstr "वर्ग"
 
-#: market/forms.py:86 market/views.py:1743 market/views.py:2455
+#: market/forms.py:86 market/views.py:1759 market/views.py:2485
 msgid "Description"
 msgstr "विवरण"
 
-#: market/forms.py:87 market/views.py:1744 market/views.py:1770
-#: market/views.py:1789 market/views.py:2456
+#: market/forms.py:87 market/views.py:1760 market/views.py:1786
+#: market/views.py:1805 market/views.py:2486
 #: templates/market/tractor_board.html:22
 msgid "Price"
 msgstr "कीमत"
@@ -374,7 +374,7 @@ msgstr "दिनों में टर्नअराउंड समय"
 msgid "Sample description"
 msgstr "नमूना विवरण"
 
-#: market/forms.py:90 market/views.py:2468 templates/market/marketplace.html:52
+#: market/forms.py:90 market/views.py:2498 templates/market/marketplace.html:52
 msgid "Payment method"
 msgstr "भुगतान विधि"
 
@@ -386,9 +386,9 @@ msgstr "विषय"
 msgid "Resolution note"
 msgstr "संकल्प नोट"
 
-#: market/forms.py:93 market/views.py:1727 market/views.py:1747
-#: market/views.py:1773 market/views.py:1792 market/views.py:1811
-#: market/views.py:1829 market/views.py:2405 market/views.py:2467
+#: market/forms.py:93 market/views.py:1742 market/views.py:1763
+#: market/views.py:1789 market/views.py:1808 market/views.py:1827
+#: market/views.py:1845 market/views.py:2432 market/views.py:2497
 #: templates/market/area_admin_user_detail.html:10
 #: templates/market/dealer_invoice.html:14 templates/market/my_listings.html:13
 msgid "Status"
@@ -406,21 +406,25 @@ msgstr "प्रशासक"
 msgid "Active"
 msgstr "सक्रिय"
 
-#: market/forms.py:98 market/forms.py:156 market/views.py:2390
-#: templates/market/account/documents.html:31
+#: market/forms.py:98 market/forms.py:151 market/forms.py:157
+#: market/views.py:2417 templates/market/account/documents.html:31
 #: templates/market/account_status.html:14
 #: templates/market/area_admin_application_status.html:11
-#: templates/market/my_listings.html:42
+#: templates/market/area_admin_item_detail.html:12
+#: templates/market/area_admin_item_detail.html:20
+#: templates/market/my_listings.html:32 templates/market/my_listings.html:45
+#: templates/market/my_listings.html:47
 #: templates/market/super_admin_dashboard.html:28
+#: templates/market/super_admin_review.html:26
 msgid "Reason"
 msgstr "कारण"
 
-#: market/forms.py:99 market/views.py:1741
+#: market/forms.py:99 market/views.py:1757
 msgid "Title"
 msgstr "शीर्षक"
 
-#: market/forms.py:100 market/forms.py:928 market/models.py:212
-#: market/models.py:347 market/models.py:352 market/models.py:767
+#: market/forms.py:100 market/forms.py:936 market/models.py:212
+#: market/models.py:356 market/models.py:361 market/models.py:807
 msgid "Image"
 msgstr "छवि"
 
@@ -448,8 +452,8 @@ msgstr "लक्ष्य कीमत"
 msgid "Closing date"
 msgstr "समापन तिथि"
 
-#: market/forms.py:107 market/views.py:1745 market/views.py:1827
-#: market/views.py:2465 templates/market/dealer_invoice.html:17
+#: market/forms.py:107 market/views.py:1761 market/views.py:1843
+#: market/views.py:2495 templates/market/dealer_invoice.html:17
 #: templates/market/equipment_board.html:23 templates/market/invoice.html:19
 msgid "Quantity"
 msgstr "मात्रा"
@@ -478,7 +482,7 @@ msgstr "तस्वीरें"
 msgid "Video"
 msgstr "वीडियो"
 
-#: market/forms.py:117 market/views.py:1726 market/views.py:2396
+#: market/forms.py:117 market/views.py:1741 market/views.py:2423
 #: templates/market/equipment_board.html:7
 #: templates/market/tractor_board.html:12
 msgid "Brand"
@@ -492,12 +496,12 @@ msgstr "नमूना"
 msgid "Horsepower (HP)"
 msgstr "अश्वशक्ति (एचपी)"
 
-#: market/forms.py:120 market/views.py:1768
+#: market/forms.py:120 market/views.py:1784
 #: templates/market/tractor_board.html:22
 msgid "Year"
 msgstr "वर्ष"
 
-#: market/forms.py:121 market/views.py:1769
+#: market/forms.py:121 market/views.py:1785
 #: templates/market/tractor_board.html:13
 #: templates/market/tractor_board.html:22
 msgid "Condition"
@@ -507,7 +511,7 @@ msgstr "स्थिति"
 msgid "Warranty in months"
 msgstr "वारंटी महीनों में"
 
-#: market/forms.py:123 market/views.py:1771 market/views.py:1790
+#: market/forms.py:123 market/views.py:1787 market/views.py:1806
 msgid "Stock"
 msgstr "भंडार"
 
@@ -539,7 +543,7 @@ msgstr "बीमा दस्तावेज़ प्रारूप"
 msgid "Insurance document type"
 msgstr "बीमा दस्तावेज़ प्रकार"
 
-#: market/forms.py:131 market/views.py:1788
+#: market/forms.py:131 market/views.py:1804
 msgid "Specifications"
 msgstr "विशेष विवरण"
 
@@ -587,7 +591,7 @@ msgstr "यूपीआई आईडी"
 msgid "Current password"
 msgstr "वर्तमान पासवर्ड"
 
-#: market/forms.py:143 market/views.py:1725 market/views.py:2395
+#: market/forms.py:143 market/views.py:1740 market/views.py:2422
 #: templates/market/account/documents.html:53
 #: templates/market/account_status.html:27 templates/market/profile.html:59
 msgid "Document type"
@@ -621,168 +625,168 @@ msgstr "संदेश"
 msgid "Action"
 msgstr "कार्रवाई"
 
-#: market/forms.py:151 templates/market/dealer_dashboard_panels.html:52
+#: market/forms.py:152 templates/market/dealer_dashboard_panels.html:52
 msgid "Quotation price"
 msgstr "कोटेशन कीमत"
 
-#: market/forms.py:152 templates/market/dealer_dashboard_panels.html:14
+#: market/forms.py:153 templates/market/dealer_dashboard_panels.html:14
 #: templates/market/dealer_dashboard_panels.html:50
 #: templates/market/dealer_dashboard_panels.html:52
 #: templates/market/dealer_invoice.html:14
 msgid "Booking deposit"
 msgstr "बुकिंग जमा"
 
-#: market/forms.py:153 templates/market/dealer_dashboard_panels.html:53
+#: market/forms.py:154 templates/market/dealer_dashboard_panels.html:53
 msgid "Test drive time"
 msgstr "टेस्ट ड्राइव का समय"
 
-#: market/forms.py:154
+#: market/forms.py:155
 msgid "Requested districts and PIN codes"
 msgstr "अनुरोधित जिले और पिन कोड"
 
-#: market/forms.py:155
+#: market/forms.py:156
 msgid "Final service areas"
 msgstr "अंतिम सेवा क्षेत्र"
 
-#: market/forms.py:166
+#: market/forms.py:167
 msgid "This field is required."
 msgstr "यह फ़ील्ड भरना ज़रूरी है।"
 
-#: market/forms.py:168
+#: market/forms.py:169
 msgid "Enter a valid email address."
 msgstr "कृपया सही ईमेल पता दर्ज करें।"
 
-#: market/forms.py:172
+#: market/forms.py:173
 msgid "Availability"
 msgstr "उपलब्धता"
 
-#: market/forms.py:251 market/forms.py:565 market/models.py:84
+#: market/forms.py:252 market/forms.py:566 market/models.py:84
 #: templates/market/base.html:56
 msgid "English"
 msgstr "अंग्रेज़ी"
 
-#: market/forms.py:251 market/forms.py:565 market/models.py:84
+#: market/forms.py:252 market/forms.py:566 market/models.py:84
 msgid "Hindi"
 msgstr "हिंदी"
 
-#: market/forms.py:251 market/forms.py:565 market/models.py:84
+#: market/forms.py:252 market/forms.py:566 market/models.py:84
 msgid "Gujarati"
 msgstr "गुजराती"
 
-#: market/forms.py:257
+#: market/forms.py:258
 msgid "Company logo"
 msgstr "कंपनी का लोगो"
 
-#: market/forms.py:265
+#: market/forms.py:266
 msgid ""
 "Separate brands with commas; submit an authorisation certificate for each "
 "brand."
 msgstr ""
 "अल्पविराम के साथ अलग-अलग ब्रांड; प्रत्येक ब्रांड के लिए एक प्राधिकरण प्रमाणपत्र जमा करें।"
 
-#: market/forms.py:271
+#: market/forms.py:272
 msgid ""
 "List categories such as trolleys, ploughs, rotavators, sprayers and tools."
 msgstr "ट्रॉली, हल, रोटावेटर, स्प्रेयर और उपकरण जैसी श्रेणियों की सूची बनाएं।"
 
-#: market/forms.py:286 market/models.py:621
+#: market/forms.py:287 market/models.py:661
 msgid "Rent"
 msgstr "किराया"
 
-#: market/forms.py:286 market/models.py:622
+#: market/forms.py:287 market/models.py:662
 msgid "Sale"
 msgstr "बिक्री करना"
 
-#: market/forms.py:330 market/forms.py:857
+#: market/forms.py:331 market/forms.py:865
 msgid "Dealership name"
 msgstr "डीलरशिप का नाम"
 
-#: market/forms.py:331 market/forms.py:858
+#: market/forms.py:332 market/forms.py:866
 msgid "Showroom address"
 msgstr "शोरूम का पता"
 
-#: market/forms.py:333 market/forms.py:860
+#: market/forms.py:334 market/forms.py:868
 msgid "Shop address"
 msgstr "दुकान का पता"
 
-#: market/forms.py:338 market/forms.py:534 market/views.py:566
+#: market/forms.py:339 market/forms.py:535 market/views.py:567
 msgid "An account already uses this email."
 msgstr "एक खाता पहले से ही इस ईमेल का उपयोग करता है।"
 
-#: market/forms.py:345
+#: market/forms.py:346
 msgid "List at least one tractor brand you are authorised to sell."
 msgstr "कम से कम एक ट्रैक्टर ब्रांड की सूची बनाएं जिसे बेचने के लिए आप अधिकृत हैं।"
 
-#: market/forms.py:352
+#: market/forms.py:353
 msgid "List at least one equipment category."
 msgstr "कम से कम एक उपकरण श्रेणी सूचीबद्ध करें।"
 
-#: market/forms.py:358
+#: market/forms.py:359
 msgid "Add your dealership logo from your profile after approval."
 msgstr "अनुमोदन के बाद अपनी प्रोफ़ाइल से अपना डीलरशिप लोगो जोड़ें।"
 
-#: market/forms.py:365
+#: market/forms.py:366
 msgid "The licence must not be expired."
 msgstr "लाइसेंस समाप्त नहीं होना चाहिए।"
 
-#: market/forms.py:369 market/forms.py:777 market/forms.py:974
+#: market/forms.py:370 market/forms.py:785 market/forms.py:982
 msgid "This document must not be expired."
 msgstr "इस दस्तावेज़ की वैधता समाप्त नहीं होनी चाहिए।"
 
-#: market/forms.py:374 market/forms.py:799
+#: market/forms.py:375 market/forms.py:807
 msgid "Enter an asking price for vehicles listed for sale."
 msgstr "बिक्री के लिए सूचीबद्ध वाहनों के लिए मांगी गई कीमत दर्ज करें।"
 
-#: market/forms.py:376
+#: market/forms.py:377
 msgid "Upload the licence photo."
 msgstr "लाइसेंस फोटो अपलोड करें।"
 
-#: market/forms.py:378
+#: market/forms.py:379
 msgid "Upload the lab accreditation document."
 msgstr "लैब मान्यता दस्तावेज़ अपलोड करें।"
 
-#: market/forms.py:380 market/forms.py:603 market/forms.py:683
-#: market/views.py:1002
+#: market/forms.py:381 market/forms.py:604 market/forms.py:684
+#: market/views.py:1003
 msgid "Passwords do not match."
 msgstr "पासवर्ड से मेल नहीं खाते।"
 
-#: market/forms.py:461
+#: market/forms.py:462
 msgid "Select one of your vehicles (optional)"
 msgstr "अपने वाहनों में से एक चुनें (वैकल्पिक)"
 
-#: market/forms.py:469
+#: market/forms.py:470
 msgid "Choose a vehicle you own."
 msgstr "वह वाहन चुनें जो आपके पास है।"
 
-#: market/forms.py:508
+#: market/forms.py:509
 msgid "Review users"
 msgstr "उपयोगकर्ताओं की समीक्षा करें"
 
-#: market/forms.py:509 templates/market/document_gate_notice.html:11
+#: market/forms.py:510 templates/market/document_gate_notice.html:11
 msgid "Review documents"
 msgstr "दस्तावेज़ों की समीक्षा करें"
 
-#: market/forms.py:510
+#: market/forms.py:511
 msgid "Review listings and videos"
 msgstr "लिस्टिंग और वीडियो की समीक्षा करें"
 
-#: market/forms.py:511
+#: market/forms.py:512
 msgid "Approve driver and lab profiles"
 msgstr "ड्राइवर और लैब प्रोफाइल को मंजूरी दें"
 
-#: market/forms.py:512
+#: market/forms.py:513
 msgid "Handle complaints"
 msgstr "शिकायतों को संभालें"
 
-#: market/forms.py:513
+#: market/forms.py:514
 msgid "Monitor orders"
 msgstr "आदेशों की निगरानी करें"
 
-#: market/forms.py:514
+#: market/forms.py:515
 msgid "Approve videos"
 msgstr "स्वीकृत"
 
-#: market/forms.py:570
+#: market/forms.py:571
 msgid ""
 "Enter one district or PIN code per line. You may write a district and PIN "
 "code separated by a comma."
@@ -790,192 +794,192 @@ msgstr ""
 "हर पंक्ति में एक जिला या PIN कोड दर्ज करें। चाहें तो जिला और PIN कोड के बीच अल्पविराम "
 "लिखें।"
 
-#: market/forms.py:585
+#: market/forms.py:586
 msgid "Use one district or PIN code per line, optionally separated by a comma."
 msgstr "हर पंक्ति में एक जिला या पिन कोड लिखें। चाहें तो दोनों के बीच अल्पविराम लगाएँ।"
 
-#: market/forms.py:589
+#: market/forms.py:590
 msgid "District names must be 80 characters or fewer."
 msgstr "जिले का नाम 80 अक्षरों से अधिक नहीं होना चाहिए।"
 
-#: market/forms.py:591
+#: market/forms.py:592
 msgid "Enter a valid six-digit PIN code."
 msgstr "छह अंकों का सही पिन कोड दर्ज करें।"
 
-#: market/forms.py:597
+#: market/forms.py:598
 msgid "Enter at least one requested district or PIN code."
 msgstr "कम से कम एक अनुरोधित जिला या पिन कोड दर्ज करें।"
 
-#: market/forms.py:615 market/forms.py:646 market/views.py:1865
-#: market/views.py:2339 market/views.py:2372
+#: market/forms.py:616 market/forms.py:647 market/views.py:1887
+#: market/views.py:2366 market/views.py:2399
+#: templates/market/super_admin_review.html:15
 msgid "Approve"
 msgstr "मंज़ूरी देना"
 
-#: market/forms.py:615 market/forms.py:647 market/forms.py:1172
-#: market/forms.py:1192 market/views.py:1866 market/views.py:2340
-#: market/views.py:2372 templates/market/dashboard.html:24
+#: market/forms.py:616 market/forms.py:648 market/forms.py:1180
+#: market/forms.py:1200 market/views.py:1888 market/views.py:2367
+#: market/views.py:2399 templates/market/dashboard.html:24
 #: templates/market/dealer_dashboard_panels.html:51
 #: templates/market/dealer_dashboard_panels.html:61
+#: templates/market/super_admin_review.html:15
 msgid "Reject"
 msgstr "अस्वीकार करना"
 
-#: market/forms.py:637
+#: market/forms.py:638
 msgid "Select at least one final service area to approve this application."
 msgstr "इस आवेदन को मंज़ूर करने के लिए कम से कम एक अंतिम सेवा क्षेत्र चुनें।"
 
-#: market/forms.py:639
+#: market/forms.py:640
 msgid "A reason is required to reject an application."
 msgstr "आवेदन अस्वीकार करने का कारण देना ज़रूरी है।"
 
-#: market/forms.py:648 market/views.py:1867 market/views.py:1869
-#: market/views.py:2341 market/views.py:2343
+#: market/forms.py:649 market/views.py:1889 market/views.py:1891
+#: market/views.py:2368 market/views.py:2370
 msgid "Suspend"
 msgstr "निलंबित करें"
 
-#: market/forms.py:649 market/views.py:1870 market/views.py:2344
+#: market/forms.py:650 market/views.py:1892 market/views.py:2371
 msgid "Restore"
 msgstr "बहाल करें"
 
-#: market/forms.py:658
+#: market/forms.py:659
 msgid "A reason is required for this decision."
 msgstr "इस निर्णय का कारण देना ज़रूरी है।"
 
-#: market/forms.py:660
+#: market/forms.py:661
 msgid "A reason is required to revoke document approval."
 msgstr "दस्तावेज़ की मंज़ूरी रद्द करने के लिए कारण आवश्यक है।"
 
-#: market/forms.py:672
+#: market/forms.py:673
 msgid "Enter a district or pincode."
 msgstr "एक जिला या पिनकोड दर्ज करें।"
 
-#: market/forms.py:743
+#: market/forms.py:751
 msgid "The closing date cannot be in the past."
 msgstr "समापन तिथि अतीत में नहीं हो सकती।"
 
-#: market/forms.py:781
-#| msgid "Upload profile photo"
+#: market/forms.py:789
 msgid "Upload up to five photos."
 msgstr "अधिकतम पाँच फ़ोटो अपलोड करें।"
 
-#: market/forms.py:786 market/forms.py:1019 market/views.py:4405
+#: market/forms.py:794 market/forms.py:1027
 msgid "Listing photos must be secure image URLs."
 msgstr "फ़ोटो सूचीबद्ध करना सुरक्षित छवि URL होना चाहिए।"
 
-#: market/forms.py:876
-#| msgid "Upload the dealership logo to your Cloudinary dealer media folder."
+#: market/forms.py:884
 msgid "Upload the business logo to your secure Cloudinary media folder."
 msgstr "अपने सुरक्षित Cloudinary मीडिया फ़ोल्डर में व्यवसाय का लोगो अपलोड करें।"
 
-#: market/forms.py:889
+#: market/forms.py:897
 msgid "Enter a valid bank account number."
 msgstr "एक वैध बैंक खाता संख्या दर्ज करें।"
 
-#: market/forms.py:895
+#: market/forms.py:903
 msgid "Enter a valid 11-character IFSC code."
 msgstr "एक वैध 11-अक्षर वाला IFSC कोड दर्ज करें।"
 
-#: market/forms.py:901
+#: market/forms.py:909
 msgid "Enter a valid UPI ID."
 msgstr "एक वैध UPI ID दर्ज करें।"
 
-#: market/forms.py:912
+#: market/forms.py:920
 msgid "Provide the account holder, account number and IFSC together."
 msgstr "खाताधारक, खाता संख्या और IFSC एक साथ प्रदान करें।"
 
-#: market/forms.py:914
+#: market/forms.py:922
 msgid "Provide complete bank details or a UPI ID."
 msgstr "संपूर्ण बैंक विवरण या UPI ID प्रदान करें।"
 
-#: market/forms.py:928 market/models.py:347 market/models.py:352
-#: market/models.py:767
+#: market/forms.py:936 market/models.py:356 market/models.py:361
+#: market/models.py:807
 msgid "Document"
 msgstr "दस्तावेज़"
 
-#: market/forms.py:972
+#: market/forms.py:980
 msgid "Enter the document expiry date."
 msgstr "दस्तावेज़ की समाप्ति तिथि दर्ज करें।"
 
-#: market/forms.py:987
+#: market/forms.py:995
 msgid "Choose a brand listed on your dealer profile."
 msgstr "अपने डीलर प्रोफ़ाइल पर सूचीबद्ध ब्रांड चुनें।"
 
-#: market/forms.py:1007
+#: market/forms.py:1015
 msgid "Choose a district listed in your dealer service areas."
 msgstr "अपने डीलर सेवा क्षेत्रों में सूचीबद्ध एक जिला चुनें।"
 
-#: market/forms.py:1013
+#: market/forms.py:1021
 msgid "Upload at least one listing photo."
 msgstr "कम से कम एक लिस्टिंग फ़ोटो अपलोड करें।"
 
-#: market/forms.py:1015
+#: market/forms.py:1023
 msgid "Upload up to eight listing photos."
 msgstr "अधिकतम आठ लिस्टिंग फ़ोटो अपलोड करें।"
 
-#: market/forms.py:1026
+#: market/forms.py:1034
 msgid "Use photos uploaded to your secure dealer media folder."
 msgstr "अपने सुरक्षित डीलर मीडिया फ़ोल्डर पर अपलोड की गई तस्वीरों का उपयोग करें।"
 
-#: market/forms.py:1065
+#: market/forms.py:1073
 msgid "Only list brands on your dealer profile."
 msgstr "केवल अपने डीलर प्रोफाइल पर ब्रांड सूचीबद्ध करें।"
 
-#: market/forms.py:1078
+#: market/forms.py:1086
 msgid "Upload the tractor video to your secure dealer media folder."
 msgstr "ट्रैक्टर वीडियो को अपने सुरक्षित डीलर मीडिया फ़ोल्डर पर अपलोड करें।"
 
-#: market/forms.py:1090
+#: market/forms.py:1098
 msgid "Enter a valid manufacturing year."
 msgstr "वैध विनिर्माण वर्ष दर्ज करें।"
 
-#: market/forms.py:1103
+#: market/forms.py:1111
 msgid "Required for used tractors."
 msgstr "पुराने ट्रैक्टर के लिए ज़रूरी है।"
 
-#: market/forms.py:1154
+#: market/forms.py:1162
 msgid "Rental end must be after its start."
 msgstr "किराये की समाप्ति इसकी शुरुआत के बाद होनी चाहिए।"
 
-#: market/forms.py:1156
+#: market/forms.py:1164
 msgid "Rental start must be in the future."
 msgstr "किराये की शुरुआत भविष्य में होनी चाहिए.."
 
-#: market/forms.py:1171 market/forms.py:1191 templates/market/dashboard.html:24
+#: market/forms.py:1179 market/forms.py:1199 templates/market/dashboard.html:24
 #: templates/market/dealer_dashboard_panels.html:51
 #: templates/market/dealer_dashboard_panels.html:61
 msgid "Accept"
 msgstr "स्वीकार करना"
 
-#: market/forms.py:1173 templates/market/dealer_dashboard_panels.html:52
+#: market/forms.py:1181 templates/market/dealer_dashboard_panels.html:52
 msgid "Send quotation"
 msgstr "उद्धरण भेजें"
 
-#: market/forms.py:1174
+#: market/forms.py:1182
 msgid "Schedule test drive"
 msgstr "टेस्ट ड्राइव शेड्यूल करें"
 
-#: market/forms.py:1175 templates/market/dealer_dashboard_panels.html:19
+#: market/forms.py:1183 templates/market/dealer_dashboard_panels.html:19
 #: templates/market/dealer_dashboard_panels.html:54
 msgid "Accept quotation and book"
 msgstr "उद्धरण और पुस्तक स्वीकार करें"
 
-#: market/forms.py:1176
+#: market/forms.py:1184
 msgid "Record booking deposit"
 msgstr "रिकार्ड बुकिंग जमा"
 
-#: market/forms.py:1177 templates/market/dealer_dashboard_panels.html:55
+#: market/forms.py:1185 templates/market/dealer_dashboard_panels.html:55
 msgid "Record sale"
 msgstr "रिकॉर्ड बिक्री"
 
-#: market/forms.py:1193 templates/market/dashboard.html:20
+#: market/forms.py:1201 templates/market/dashboard.html:20
 #: templates/market/dealer_dashboard_panels.html:61
 msgid "Mark delivered"
 msgstr "मार्क वितरित"
 
-#: market/forms.py:1194 templates/market/dealer_dashboard_panels.html:61
+#: market/forms.py:1202 templates/market/dealer_dashboard_panels.html:61
 msgid "Record return"
 msgstr "रिकार्ड वापसी"
 
-#: market/forms.py:1195 templates/market/dealer_dashboard_panels.html:39
+#: market/forms.py:1203 templates/market/dealer_dashboard_panels.html:39
 #: templates/market/dealer_dashboard_panels.html:61
 msgid "Cancel request"
 msgstr "अनुरोध को रद्द करें"
@@ -984,8 +988,8 @@ msgstr "अनुरोध को रद्द करें"
 msgid "Pending approval"
 msgstr "लंबित अनुमोदन"
 
-#: market/models.py:54 market/models.py:208 market/models.py:627
-#: market/models.py:662 market/models.py:1025
+#: market/models.py:54 market/models.py:208 market/models.py:667
+#: market/models.py:702 market/models.py:1065
 #: templates/market/account/documents.html:24
 #: templates/market/area_admin_dashboard.html:29
 #: templates/market/area_admin_dashboard.html:30
@@ -1114,12 +1118,12 @@ msgstr "पासवर्ड रीसेट"
 msgid "Verify administrator login"
 msgstr "व्यवस्थापक लॉगिन सत्यापित करें"
 
-#: market/models.py:206 market/models.py:625
+#: market/models.py:206 market/models.py:665
 msgid "Draft"
 msgstr "मसौदा"
 
-#: market/models.py:207 market/models.py:626 market/models.py:749
-#: market/models.py:1024
+#: market/models.py:207 market/models.py:666 market/models.py:789
+#: market/models.py:1064
 msgid "Pending review"
 msgstr "समीक्षा लंबित है"
 
@@ -1151,324 +1155,324 @@ msgstr "उपकरण और औज़ार"
 msgid "Other"
 msgstr "अन्य"
 
-#: market/models.py:294
+#: market/models.py:303
 msgid "Order accepted"
 msgstr "ऑर्डर स्वीकार किया गया"
 
-#: market/models.py:295
+#: market/models.py:304
 msgid "Accepted order cancelled"
 msgstr "स्वीकृत ऑर्डर रद्द किया गया"
 
-#: market/models.py:296
+#: market/models.py:305
 msgid "Seller stock adjustment"
 msgstr "विक्रेता द्वारा स्टॉक समायोजन"
 
-#: market/models.py:331 templates/market/tractor_board.html:13
+#: market/models.py:340 templates/market/tractor_board.html:13
 msgid "New"
 msgstr "नया"
 
-#: market/models.py:332 templates/market/tractor_board.html:13
+#: market/models.py:341 templates/market/tractor_board.html:13
 msgid "Used"
 msgstr "इस्तेमाल किया गया"
 
-#: market/models.py:382 templates/market/tractor_board.html:38
+#: market/models.py:391 templates/market/tractor_board.html:38
 msgid "Enquiry"
 msgstr "जाँच करना"
 
-#: market/models.py:383 templates/market/dealer_dashboard_panels.html:15
+#: market/models.py:392 templates/market/dealer_dashboard_panels.html:15
 #: templates/market/dealer_dashboard_panels.html:50
 #: templates/market/tractor_board.html:38
 msgid "Test drive"
 msgstr "टेस्ट ड्राइव"
 
-#: market/models.py:384 templates/market/dealer_dashboard_panels.html:50
+#: market/models.py:393 templates/market/dealer_dashboard_panels.html:50
 #: templates/market/tractor_board.html:38
 msgid "Quotation"
 msgstr "उद्धरण"
 
-#: market/models.py:387 market/models.py:459 market/models.py:661
-#: market/models.py:881 market/models.py:942
+#: market/models.py:396 market/models.py:468 market/models.py:701
+#: market/models.py:921 market/models.py:982
 msgid "Requested"
 msgstr "अनुरोधित"
 
-#: market/models.py:388 market/models.py:460 market/models.py:500
-#: market/models.py:605 market/models.py:684 market/models.py:882
+#: market/models.py:397 market/models.py:469 market/models.py:509
+#: market/models.py:645 market/models.py:724 market/models.py:922
 msgid "Accepted"
 msgstr "स्वीकृत"
 
-#: market/models.py:390
+#: market/models.py:399
 msgid "Quoted"
 msgstr "उद्धृत"
 
-#: market/models.py:391
+#: market/models.py:400
 msgid "Test drive scheduled"
 msgstr "टेस्ट ड्राइव निर्धारित"
 
-#: market/models.py:392
+#: market/models.py:401
 msgid "Booked"
 msgstr "बुक किया गया"
 
-#: market/models.py:393
+#: market/models.py:402
 msgid "Sold"
 msgstr "बिका हुआ"
 
-#: market/models.py:394 market/models.py:464 market/models.py:504
-#: market/models.py:608 market/models.py:664 market/models.py:687
-#: market/models.py:886 market/models.py:948
+#: market/models.py:403 market/models.py:473 market/models.py:513
+#: market/models.py:648 market/models.py:704 market/models.py:727
+#: market/models.py:926 market/models.py:988
 msgid "Cancelled"
 msgstr "रद्द कर दिया गया"
 
-#: market/models.py:416
+#: market/models.py:425
 msgid "Trolley"
 msgstr "ट्रॉली"
 
-#: market/models.py:417
+#: market/models.py:426
 msgid "Plough"
 msgstr "हल"
 
-#: market/models.py:418
+#: market/models.py:427
 msgid "Rotavator"
 msgstr "रोटावेटर"
 
-#: market/models.py:419
+#: market/models.py:428
 msgid "Sprayer"
 msgstr "स्प्रेयर"
 
-#: market/models.py:420
+#: market/models.py:429
 msgid "Tools"
 msgstr "औजार"
 
-#: market/models.py:421
+#: market/models.py:430
 msgid "Other equipment"
 msgstr "अन्य उपकरण"
 
-#: market/models.py:424 templates/market/equipment_board.html:9
+#: market/models.py:433 templates/market/equipment_board.html:9
 msgid "For sale"
 msgstr "बिक्री के लिए"
 
-#: market/models.py:425 templates/market/equipment_board.html:9
+#: market/models.py:434 templates/market/equipment_board.html:9
 msgid "For rent"
 msgstr "किराए के लिए"
 
-#: market/models.py:462 market/models.py:503 market/models.py:607
-#: market/models.py:686
+#: market/models.py:471 market/models.py:512 market/models.py:647
+#: market/models.py:726
 msgid "Delivered"
 msgstr "पहुंचा दिया"
 
-#: market/models.py:463
+#: market/models.py:472
 msgid "Returned"
 msgstr "लौटा हुआ"
 
-#: market/models.py:499 market/models.py:604
+#: market/models.py:508 market/models.py:644
 msgid "Placed"
 msgstr "रखा गया"
 
-#: market/models.py:501 market/models.py:606
+#: market/models.py:510 market/models.py:646
 msgid "Ready"
 msgstr "तैयार"
 
-#: market/models.py:502
+#: market/models.py:511
 msgid "Out for delivery"
 msgstr "डिलीवरी के लिए निकले हैं"
 
-#: market/models.py:508 templates/market/marketplace.html:52
+#: market/models.py:517 templates/market/marketplace.html:52
 msgid "Cash on delivery"
 msgstr "डिलवरी पर नकदी"
 
-#: market/models.py:509 market/models.py:952
+#: market/models.py:518 market/models.py:992
 #: templates/market/marketplace.html:52
 msgid "Razorpay"
 msgstr "रेज़रपे"
 
-#: market/models.py:528 market/models.py:561 market/models.py:1067
+#: market/models.py:568 market/models.py:601 market/models.py:1107
 msgid "Open"
 msgstr "खुला"
 
-#: market/models.py:529
+#: market/models.py:569
 msgid "Filled"
 msgstr "भरा हुआ"
 
-#: market/models.py:530 market/models.py:563
+#: market/models.py:570 market/models.py:603
 msgid "Closed"
 msgstr "बंद किया हुआ"
 
-#: market/models.py:545
+#: market/models.py:585
 msgid "Applied"
 msgstr "लागू"
 
-#: market/models.py:546 market/models.py:584
+#: market/models.py:586 market/models.py:624
 msgid "Selected"
 msgstr "अस्वीकृत"
 
-#: market/models.py:547 market/models.py:585
+#: market/models.py:587 market/models.py:625
 msgid "Not selected"
 msgstr "अस्वीकृत"
 
-#: market/models.py:562
+#: market/models.py:602
 msgid "Fulfilled"
 msgstr "पूरा हुआ"
 
-#: market/models.py:583
+#: market/models.py:623
 msgid "Offered"
 msgstr "की पेशकश की"
 
-#: market/models.py:663 market/models.py:885 market/models.py:947
+#: market/models.py:703 market/models.py:925 market/models.py:987
 msgid "Completed"
 msgstr "पूर्ण"
 
-#: market/models.py:683 templates/market/dashboard.html:20
+#: market/models.py:723 templates/market/dashboard.html:20
 msgid "Available"
 msgstr "उपलब्ध"
 
-#: market/models.py:685
+#: market/models.py:725
 msgid "Picked up"
 msgstr "उठाया"
 
-#: market/models.py:732
+#: market/models.py:772
 msgid "Pharmacy licence"
 msgstr "फार्मेसी लाइसेंस"
 
-#: market/models.py:733
+#: market/models.py:773
 msgid "Business document"
 msgstr "व्यवसाय दस्तावेज़"
 
-#: market/models.py:734 market/views.py:3309
+#: market/models.py:774 market/views.py:3432
 msgid "Business registration"
 msgstr "व्यवसाय पंजीकरण"
 
-#: market/models.py:735 market/views.py:3193 market/views.py:3304
-#: market/views.py:3315
+#: market/models.py:775 market/views.py:3316 market/views.py:3427
+#: market/views.py:3438
 msgid "GSTIN certificate"
 msgstr "GSTIN प्रमाणपत्र"
 
-#: market/models.py:736
+#: market/models.py:776
 msgid "Authorisation letter"
 msgstr "प्राधिकरण पत्र"
 
-#: market/models.py:737 market/views.py:3188
+#: market/models.py:777 market/views.py:3311
 msgid "Shop licence"
 msgstr "दुकान का लाइसेंस"
 
-#: market/models.py:738 market/views.py:3273
+#: market/models.py:778 market/views.py:3396
 msgid "Vehicle RC"
 msgstr "वाहन RC"
 
-#: market/models.py:739 market/views.py:3274
+#: market/models.py:779 market/views.py:3397
 msgid "Vehicle insurance"
 msgstr "वाहन बीमा"
 
-#: market/models.py:740
+#: market/models.py:780
 msgid "Vehicle PUC"
 msgstr "वाहन PUC"
 
-#: market/models.py:741 market/views.py:3250 market/views.py:3267
+#: market/models.py:781 market/views.py:3373 market/views.py:3390
 msgid "Driving licence"
 msgstr "ड्राइविंग लाइसेंस"
 
-#: market/models.py:742 market/views.py:3281
+#: market/models.py:782 market/views.py:3404
 msgid "Accreditation or registration certificate"
 msgstr "मान्यता या पंजीकरण प्रमाणपत्र"
 
-#: market/models.py:743 market/views.py:3176
+#: market/models.py:783 market/views.py:3299
 msgid "Land record (7/12 extract)"
 msgstr "भूमि रिकॉर्ड (7/12 उतारा)"
 
-#: market/models.py:744
+#: market/models.py:784
 msgid "Dealer brand authorisation"
 msgstr "डीलर ब्रांड प्राधिकरण"
 
-#: market/models.py:745
+#: market/models.py:785
 msgid "Identity document"
 msgstr "पहचान दस्तावेज़"
 
-#: market/models.py:746
+#: market/models.py:786
 msgid "Other document"
 msgstr "अन्य दस्तावेज़"
 
-#: market/models.py:750 templates/market/account_status.html:9
+#: market/models.py:790 templates/market/account_status.html:9
 #: templates/market/area_admin_application_status.html:9
 #: templates/market/dashboard.html:14 templates/market/profile.html:9
 msgid "Verified"
 msgstr "सत्यापित"
 
-#: market/models.py:788 market/views.py:1831 market/views.py:2469
+#: market/models.py:828 market/views.py:1847 market/views.py:2499
 msgid "Created"
 msgstr "बनाया था"
 
-#: market/models.py:789
+#: market/models.py:829
 msgid "Paid"
 msgstr "चुकाया गया"
 
-#: market/models.py:790 market/models.py:808
+#: market/models.py:830 market/models.py:848
 msgid "Failed"
 msgstr "असफल"
 
-#: market/models.py:791
+#: market/models.py:831
 msgid "Refund pending"
 msgstr "धनवापसी लंबित"
 
-#: market/models.py:792
+#: market/models.py:832
 msgid "Refunded"
 msgstr "धनवापसी"
 
-#: market/models.py:806 templates/market/account/documents.html:23
+#: market/models.py:846 templates/market/account/documents.html:23
 #: templates/market/profile.html:9
 msgid "Pending"
 msgstr "लंबित"
 
-#: market/models.py:807
+#: market/models.py:847
 msgid "Processed"
 msgstr "संसाधित"
 
-#: market/models.py:884
+#: market/models.py:924
 msgid "In progress"
 msgstr "प्रगति में"
 
-#: market/models.py:919
+#: market/models.py:959
 msgid "Soil testing"
 msgstr "मिट्टी परीक्षण"
 
-#: market/models.py:920
+#: market/models.py:960
 msgid "Water testing"
 msgstr "जल परीक्षण"
 
-#: market/models.py:921
+#: market/models.py:961
 msgid "Seed testing"
 msgstr "बीज परीक्षण"
 
-#: market/models.py:922
+#: market/models.py:962
 msgid "Crop testing"
 msgstr "फसल परीक्षण"
 
-#: market/models.py:943
+#: market/models.py:983
 msgid "Confirmed"
 msgstr "की पुष्टि की"
 
-#: market/models.py:944
+#: market/models.py:984
 msgid "Sample received"
 msgstr "नमूना प्राप्त हुआ"
 
-#: market/models.py:945
+#: market/models.py:985
 msgid "Processing"
 msgstr "प्रसंस्करण"
 
-#: market/models.py:946
+#: market/models.py:986
 msgid "Report ready"
 msgstr "रिपोर्ट तैयार"
 
-#: market/models.py:951
+#: market/models.py:991
 msgid "Cash"
 msgstr "नकद"
 
-#: market/models.py:1068
+#: market/models.py:1108
 msgid "Investigating"
 msgstr "जाँच जारी"
 
-#: market/models.py:1069
+#: market/models.py:1109
 msgid "Resolved"
 msgstr "समाधान किया गया"
 
-#: market/models.py:1070
+#: market/models.py:1110
 msgid "Escalated to Super Admin"
 msgstr "मुख्य प्रशासक को भेजा गया"
 
@@ -1810,211 +1814,203 @@ msgstr "आप अपनी ही सूची से खरीदारी न
 msgid "There is not enough stock for that quantity."
 msgstr "इतनी मात्रा के लिए पर्याप्त माल उपलब्ध नहीं है।"
 
-#: market/services.py:312
+#: market/services.py:323
 msgid "Razorpay refunds are not configured."
 msgstr "रेज़रपे धनवापसी कॉन्फ़िगर नहीं है।"
 
-#: market/services.py:317
+#: market/services.py:328
 msgid "The captured Razorpay payment identifier is missing."
 msgstr "कैप्चर किए गए रेज़रपे भुगतान की पहचान संख्या मौजूद नहीं है।"
 
-#: market/services.py:335 market/views.py:4591
+#: market/services.py:346 market/views.py:4983
 msgid ""
 "Razorpay is not configured. Choose cash on delivery or contact the site "
 "administrator."
 msgstr "रेज़रपे कॉन्फ़िगर नहीं है कैश ऑन डिलीवरी चुनें या साइट व्यवस्थापक से संपर्क करें।"
 
-#: market/services.py:356 market/services.py:919
+#: market/services.py:367 market/services.py:930
 msgid "Razorpay payment verification is not configured."
 msgstr "रेज़रपे भुगतान सत्यापन कॉन्फ़िगर नहीं किया गया है।"
 
-#: market/services.py:358
+#: market/services.py:369
 msgid "The payment does not match this order."
 msgstr "भुगतान इस ऑर्डर से मेल नहीं खाता।"
 
-#: market/services.py:369 market/services.py:932
+#: market/services.py:380 market/services.py:943
 msgid "Payment signature verification failed."
 msgstr "भुगतान के हस्ताक्षर की जाँच नहीं हो सकी।"
 
-#: market/services.py:409
+#: market/services.py:420
 msgid "Webhook is missing its event or matching payment identifier."
 msgstr "वेबहुक में इवेंट या उससे जुड़ी भुगतान पहचान संख्या नहीं है।"
 
-#: market/services.py:418
+#: market/services.py:429
 msgid "Captured amount does not match the recorded lab booking amount."
 msgstr "जमा हुई रकम लैब बुकिंग की दर्ज रकम से मेल नहीं खाती।"
 
-#: market/services.py:443
+#: market/services.py:454
 msgid "Captured amount does not match the recorded order amount."
 msgstr "जमा हुई रकम ऑर्डर में दर्ज रकम से मेल नहीं खाती।"
 
-#: market/services.py:453
+#: market/services.py:464
 msgid "Refund amount does not match the recorded order refund."
 msgstr "धनवापसी की राशि ऑर्डर में दर्ज राशि से मेल नहीं खाती।"
 
-#: market/services.py:475
+#: market/services.py:486
 msgid "This booking has already been processed."
 msgstr "इस बुकिंग पर पहले ही कार्रवाई हो चुकी है।"
 
-#: market/services.py:477
+#: market/services.py:488
 msgid "This booking request has expired."
 msgstr "इस बुकिंग अनुरोध की समय-सीमा समाप्त हो गई है।"
 
-#: market/services.py:479
+#: market/services.py:490
 msgid "Current insurance and PUC are required to accept bookings."
 msgstr "बुकिंग स्वीकार करने के लिए वैध बीमा और PUC ज़रूरी हैं।"
 
-#: market/services.py:481
+#: market/services.py:492
 msgid ""
 "Current Super Admin-approved owner documents are required to accept bookings."
 msgstr "बुकिंग स्वीकार करने के लिए मालिक के सुपर एडमिन-मंज़ूर वैध दस्तावेज़ ज़रूरी हैं।"
 
-#: market/services.py:491
+#: market/services.py:502
 msgid "This vehicle is already booked during that time."
 msgstr "इस समय वाहन पहले से बुक है।"
 
-#: market/services.py:499 market/services.py:528 market/services.py:730
-#: market/services.py:752 market/services.py:776 market/services.py:876
+#: market/services.py:510 market/services.py:539 market/services.py:741
+#: market/services.py:763 market/services.py:787 market/services.py:887
 msgid "Cloudinary is not configured."
 msgstr "क्लाउडिनरी कॉन्फ़िगर नहीं है।"
 
-#: market/services.py:509 market/services.py:543 market/services.py:733
-#: market/services.py:757 market/services.py:779 market/services.py:879
+#: market/services.py:520 market/services.py:554 market/services.py:744
+#: market/services.py:768 market/services.py:790 market/services.py:890
 msgid "Cloudinary credentials are incomplete."
 msgstr "क्लाउडिनरी क्रेडेंशियल अपूर्ण हैं।"
 
-#: market/services.py:526
+#: market/services.py:537
 msgid "Choose images or video for a listing upload."
 msgstr "सूची के लिए अपलोड करने हेतु फ़ोटो या वीडियो चुनें।"
 
-#: market/services.py:557 market/services.py:648
-#| msgid "The uploaded profile photo is not valid."
+#: market/services.py:568 market/services.py:659
 msgid "Upload up to five photos and one video."
 msgstr "अधिकतम पाँच फ़ोटो और एक वीडियो अपलोड करें।"
 
-#: market/services.py:578
+#: market/services.py:589
 msgid "One or more uploaded media items are invalid."
 msgstr "एक या अधिक अपलोड किए गए मीडिया आइटम अमान्य हैं।"
 
-#: market/services.py:584
+#: market/services.py:595
 msgid ""
 "Cloudinary is not configured. You can save text changes without new media."
-msgstr "Cloudinary कॉन्फ़िगर नहीं है। आप नया मीडिया अपलोड किए बिना पाठ में बदलाव सहेज सकते हैं।"
+msgstr ""
+"Cloudinary कॉन्फ़िगर नहीं है। आप नया मीडिया अपलोड किए बिना पाठ में बदलाव सहेज सकते हैं।"
 
-#: market/services.py:599
-#| msgid "The uploaded profile photo could not be verified."
+#: market/services.py:610
 msgid "An uploaded media file could not be verified. Upload it again."
 msgstr "अपलोड की गई मीडिया फ़ाइल सत्यापित नहीं हो सकी। इसे फिर अपलोड करें।"
 
-#: market/services.py:607
-#| msgid "The uploaded profile photo is not valid for this account."
+#: market/services.py:618
 msgid "An uploaded media file does not belong to this account."
 msgstr "अपलोड की गई मीडिया फ़ाइल इस खाते की नहीं है।"
 
-#: market/services.py:615
-#| msgid "The uploaded file exceeds the supported type or 10 MB size limit."
+#: market/services.py:626
 msgid "An uploaded file has an unsupported format or exceeds its size limit."
 msgstr "अपलोड की गई फ़ाइल का प्रारूप असमर्थित है या आकार सीमा से अधिक है।"
 
-#: market/services.py:624
+#: market/services.py:635
 msgid "Cloudinary returned an invalid media URL."
 msgstr "Cloudinary ने अमान्य मीडिया URL लौटाया।"
 
-#: market/services.py:668
-#| msgid "Choose a profile photo uploaded to your Cloudinary account."
+#: market/services.py:679
 msgid "Choose media uploaded to your Cloudinary account."
 msgstr "अपने Cloudinary खाते में अपलोड किया गया मीडिया चुनें।"
 
-#: market/services.py:673
-#| msgid "The uploaded profile photo is not valid."
+#: market/services.py:684
 msgid "The uploaded media URL is invalid."
 msgstr "अपलोड किए गए मीडिया का URL अमान्य है।"
 
-#: market/services.py:677
-#| msgid "The uploaded profile photo is not valid for this account."
+#: market/services.py:688
 msgid "The uploaded media does not belong to this account."
 msgstr "अपलोड किया गया मीडिया इस खाते से संबंधित नहीं है।"
 
-#: market/services.py:681
-#| msgid "The uploaded profile photo could not be verified."
+#: market/services.py:692
 msgid "The uploaded media could not be verified."
 msgstr "अपलोड किए गए मीडिया का सत्यापन नहीं हो सका।"
 
-#: market/services.py:690
-#| msgid "The uploaded file exceeds the supported type or 10 MB size limit."
+#: market/services.py:701
 msgid "The uploaded media has an unsupported format or size."
 msgstr "अपलोड किए गए मीडिया का प्रारूप या आकार स्वीकार्य नहीं है।"
 
-#: market/services.py:754 market/services.py:798
+#: market/services.py:765 market/services.py:809
 msgid "Registration upload session is invalid. Reload the page and try again."
 msgstr "रजिस्ट्रेशन अपलोड सत्र मान्य नहीं है। पेज फिर से खोलकर कोशिश करें।"
 
-#: market/services.py:823
+#: market/services.py:834
 msgid "Choose a profile photo uploaded to your Cloudinary account."
 msgstr "अपने Cloudinary खाते पर अपलोड की गई प्रोफ़ाइल फ़ोटो चुनें।"
 
-#: market/services.py:829
+#: market/services.py:840
 msgid "The uploaded profile photo is not valid."
 msgstr "अपलोड की गई प्रोफ़ाइल फ़ोटो मान्य नहीं है।"
 
-#: market/services.py:833
+#: market/services.py:844
 msgid "The uploaded profile photo is not valid for this account."
 msgstr "अपलोड की गई प्रोफ़ाइल फ़ोटो इस खाते के लिए मान्य नहीं है।"
 
-#: market/services.py:837
+#: market/services.py:848
 msgid "The uploaded profile photo could not be verified."
 msgstr "अपलोड की गई प्रोफ़ाइल फ़ोटो की जाँच नहीं हो सकी।"
 
-#: market/services.py:843
+#: market/services.py:854
 msgid "Choose an unmodified JPEG, PNG or WebP profile photo under 5 MB."
 msgstr ""
 "बिना बदलाव वाली JPEG, PNG या WebP फ़ोटो चुनें। फ़ाइल 5 MB से छोटी होनी चाहिए।"
 
-#: market/services.py:853
+#: market/services.py:864
 msgid "The uploaded private file is not valid for this submission."
 msgstr "अपलोड की गई निजी फ़ाइल इस आवेदन के लिए मान्य नहीं है।"
 
-#: market/services.py:861 market/services.py:997
+#: market/services.py:872 market/services.py:1008
 msgid "We could not verify the uploaded file. Please upload it again."
 msgstr "हम अपलोड की गई फ़ाइल को सत्यापित नहीं कर सके कृपया इसे फिर से अपलोड करें।"
 
-#: market/services.py:868
+#: market/services.py:879
 msgid "The uploaded file exceeds the supported type or 10 MB size limit."
 msgstr "अपलोड की गई फ़ाइल का प्रकार मान्य नहीं है या वह 10 MB से बड़ी है।"
 
-#: market/services.py:874
+#: market/services.py:885
 msgid "Only the laboratory for this booking can upload its report."
 msgstr "इस बुकिंग की लैब ही इसकी रिपोर्ट अपलोड कर सकती है।"
 
-#: market/services.py:899
+#: market/services.py:910
 msgid "Razorpay is not configured. Choose cash or contact the laboratory."
 msgstr "रेज़रपे कॉन्फ़िगर नहीं है नकद चुनें या प्रयोगशाला से संपर्क करें।"
 
-#: market/services.py:921
+#: market/services.py:932
 msgid "The payment does not match this laboratory booking."
 msgstr "भुगतान इस लैब बुकिंग से मेल नहीं खाता।"
 
-#: market/services.py:949
+#: market/services.py:960
 msgid "Only the assigned driver can update this trip."
 msgstr "इस यात्रा की जानकारी केवल तय किया गया ड्राइवर बदल सकता है।"
 
-#: market/services.py:952
+#: market/services.py:963
 msgid "Your driver profile must be approved and available."
 msgstr "आपकी ड्राइवर प्रोफ़ाइल मंज़ूर और उपलब्ध होनी चाहिए।"
 
-#: market/services.py:954
+#: market/services.py:965
 msgid "Your driving licence has expired and cannot be used to accept trips."
 msgstr "आपके ड्राइविंग लाइसेंस की अवधि समाप्त हो गई है। इससे यात्रा स्वीकार नहीं कर सकते।"
 
-#: market/services.py:956
+#: market/services.py:967
 msgid "This trip request has expired."
 msgstr "इस यात्रा अनुरोध की समय-सीमा समाप्त हो गई है।"
 
-#: market/services.py:958
+#: market/services.py:969
 msgid "This trip request has already been processed."
 msgstr "इस यात्रा अनुरोध पर पहले ही कार्रवाई हो चुकी है।"
 
-#: market/services.py:964
+#: market/services.py:975
 msgid ""
 "This trip overlaps another accepted trip; the driver already has an active "
 "trip."
@@ -2023,27 +2019,27 @@ msgstr ""
 "किसी अन्य भागीदार ने इस कार्य को स्वीकार कर लिया है, या आपके पास पहले से ही एक सक्रिय "
 "डिलीवरी है।"
 
-#: market/services.py:973
+#: market/services.py:984
 msgid "This trip status cannot be changed that way."
 msgstr "इस तरीके से यात्रा की स्थिति नहीं बदली जा सकती।"
 
-#: market/services.py:988
+#: market/services.py:999
 msgid "The uploaded document is not a supported file for this account."
 msgstr "अपलोड किया गया दस्तावेज़ इस खाते के लिए मान्य फ़ाइल प्रकार का नहीं है।"
 
-#: market/services.py:1004
+#: market/services.py:1015
 msgid "The uploaded document exceeds allowed type or size limits."
 msgstr "दस्तावेज़ का फ़ाइल प्रकार मान्य नहीं है या वह तय आकार से बड़ा है।"
 
-#: market/services.py:1015
+#: market/services.py:1026
 msgid "Choose one of the tractor brands on your dealer profile."
 msgstr "अपने डीलर प्रोफ़ाइल में दर्ज ट्रैक्टर ब्रांड चुनें।"
 
-#: market/services.py:1017
+#: market/services.py:1028
 msgid "Only a brand authorisation document can name a brand."
 msgstr "ब्रांड का नाम केवल ब्रांड-अनुमति दस्तावेज़ में दिया जा सकता है।"
 
-#: market/views.py:220
+#: market/views.py:221
 msgid ""
 "Required documents must be approved and current before you can create or "
 "edit listings. Review their status on the Documents page."
@@ -2051,19 +2047,19 @@ msgstr ""
 "सूची बनाने या संपादित करने से पहले सभी आवश्यक दस्तावेज़ मंज़ूर और वैध होने चाहिए। दस्तावेज़ "
 "पृष्ठ पर उनकी स्थिति देखें।"
 
-#: market/views.py:327
+#: market/views.py:328
 msgid "About InnovateFarmEasy360"
 msgstr "InnovateFarmEasy360 के बारे में"
 
-#: market/views.py:327
+#: market/views.py:328
 msgid "A trusted digital marketplace connecting India's farming communities."
 msgstr "भारत के कृषक समुदायों को जोड़ने वाला एक विश्वसनीय डिजिटल बाज़ार।"
 
-#: market/views.py:328
+#: market/views.py:329
 msgid "Privacy policy"
 msgstr "गोपनीयता नीति"
 
-#: market/views.py:328
+#: market/views.py:329
 msgid ""
 "We use account and transaction data only to operate and protect "
 "InnovateFarmEasy360."
@@ -2071,11 +2067,11 @@ msgstr ""
 "हम खाता और लेनदेन डेटा का उपयोग केवल InnovateFarmEasy360 को संचालित और संरक्षित करने "
 "के लिए करते हैं।"
 
-#: market/views.py:329
+#: market/views.py:330
 msgid "Terms of service"
 msgstr "सेवा की शर्तें"
 
-#: market/views.py:329
+#: market/views.py:330
 msgid ""
 "Use accurate listings, honour accepted orders, and follow applicable Indian "
 "laws."
@@ -2083,244 +2079,250 @@ msgstr ""
 "सटीक लिस्टिंग का उपयोग करें, स्वीकृत आदेशों का सम्मान करें और लागू भारतीय कानूनों का पालन "
 "करें।"
 
-#: market/views.py:330
+#: market/views.py:331
 msgid "Refund policy"
 msgstr "भुगतान वापसी की नीति"
 
-#: market/views.py:330
+#: market/views.py:331
 msgid ""
 "Refunds are reviewed against payment status and the order's recorded outcome."
 msgstr ""
 "भुगतान की स्थिति और ऑर्डर के रिकॉर्ड किए गए परिणाम के आधार पर रिफंड की समीक्षा की "
 "जाती है।"
 
-#: market/views.py:353
+#: market/views.py:354
 msgid "A verified user account is waiting for approval."
 msgstr "एक सत्यापित उपयोगकर्ता खाते को मंज़ूरी का इंतज़ार है।"
 
-#: market/views.py:354
+#: market/views.py:355
 msgid "Your verified account is waiting for approval."
 msgstr "आपके सत्यापित खाते को मंज़ूरी का इंतज़ार है।"
 
-#: market/views.py:371
+#: market/views.py:372
 msgid "A professional profile is waiting for Super Admin review."
 msgstr "एक पेशेवर प्रोफ़ाइल सुपर एडमिन की समीक्षा की प्रतीक्षा कर रही है।"
 
-#: market/views.py:386
+#: market/views.py:387
 msgid "An account already uses this email or an application is pending."
 msgstr "इस ईमेल से पहले से खाता है या आवेदन अभी लंबित है।"
 
-#: market/views.py:440
+#: market/views.py:441
 msgid "Check your email to verify your Area Administrator application."
 msgstr "क्षेत्र प्रशासक के आवेदन का सत्यापन करने के लिए अपना ईमेल देखें।"
 
-#: market/views.py:452
+#: market/views.py:453
 msgid "Please provide your name, email and a message under 4,000 characters."
 msgstr "कृपया अपना नाम, ईमेल और 4,000 अक्षरों से कम का संदेश प्रदान करें।"
 
-#: market/views.py:454
+#: market/views.py:455
 msgid "Contact email is not configured yet. Please try again later."
 msgstr "संपर्क ईमेल अभी तक कॉन्फ़िगर नहीं किया गया है कृपया बाद में पुनः प्रयास करें।"
 
-#: market/views.py:468
+#: market/views.py:469
 msgid "We could not deliver your message. Please try again later."
 msgstr "हम आपका संदेश वितरित नहीं कर सके कृपया बाद में पुनः प्रयास करें।"
 
-#: market/views.py:470
+#: market/views.py:471
 msgid "Your message has been sent."
 msgstr "आपका संदेश भेज दिया गया है।"
 
-#: market/views.py:575
+#: market/views.py:576
 msgid "We could not start email verification. Please try again."
 msgstr "हम ईमेल सत्यापन प्रारंभ नहीं कर सके कृपया पुनः प्रयास करें.."
 
-#: market/views.py:579
+#: market/views.py:580
 msgid "Check your email for the six-digit activation code."
 msgstr "छह अंकों वाले सक्रियण कोड के लिए अपना ईमेल जांचें।"
 
-#: market/views.py:652
+#: market/views.py:653
 msgid "Enter the six-digit code."
 msgstr "छह अंकों का कोड दर्ज करें।"
 
-#: market/views.py:688
+#: market/views.py:689
 msgid "A verified Area Administrator application is waiting for review."
 msgstr "एक सत्यापित क्षेत्र प्रशासक आवेदन समीक्षा का इंतज़ार कर रहा है।"
 
-#: market/views.py:693
+#: market/views.py:694
 msgid ""
 "Your Area Administrator application was verified and is awaiting review."
 msgstr "आपका क्षेत्र प्रशासक आवेदन सत्यापित हो गया है और समीक्षा की प्रतीक्षा में है।"
 
-#: market/views.py:696
+#: market/views.py:697
 msgid "Your application was verified and sent to the Super Admin."
 msgstr "आपका आवेदन सत्यापित करके सुपर एडमिन को भेज दिया गया है।"
 
-#: market/views.py:710
+#: market/views.py:711
 msgid "Your email is verified. Your account is waiting for approval."
 msgstr "आपका ईमेल सत्यापित है। आपका खाता मंज़ूरी का इंतज़ार कर रहा है।"
 
-#: market/views.py:715 market/views.py:1014
+#: market/views.py:716 market/views.py:1015
 msgid "That code has expired or was already used. Request a new code."
 msgstr ""
 "वह कोड समाप्त हो चुका है या पहले ही उपयोग किया जा चुका है एक नए कोड का अनुरोध करें।"
 
-#: market/views.py:717 market/views.py:1016
+#: market/views.py:718 market/views.py:1017
 msgid "Too many incorrect codes. Request a new code to continue."
 msgstr "बहुत सारे गलत कोड जारी रखने के लिए एक नए कोड का अनुरोध करें।"
 
-#: market/views.py:719 market/views.py:1018
+#: market/views.py:720 market/views.py:1019
 msgid "That code is incorrect. Check it and try again."
 msgstr "वह कोड गलत है इसे जांचें और पुनः प्रयास करें।"
 
-#: market/views.py:769
+#: market/views.py:770
 msgid "A new code has been emailed."
 msgstr "एक नया कोड ईमेल किया गया है।"
 
-#: market/views.py:787 market/views.py:860
+#: market/views.py:788 market/views.py:861
 msgid "Invalid email or password"
 msgstr "ईमेल या पासवर्ड अमान्य है"
 
-#: market/views.py:827 templates/market/account_status.html:11
+#: market/views.py:828 templates/market/account_status.html:11
 msgid "Your account approval is pending with your Area Admin."
 msgstr "आपका खाता क्षेत्र प्रशासक की मंज़ूरी की प्रतीक्षा में है।"
 
-#: market/views.py:849
+#: market/views.py:850
 msgid "Your account has been suspended. For help, contact support."
 msgstr "आपका खाता निलंबित कर दिया गया है। सहायता के लिए समर्थन टीम से संपर्क करें।"
 
-#: market/views.py:913
+#: market/views.py:914
 msgid "Your updated details were resubmitted for approval."
 msgstr "आपकी बदली हुई जानकारी फिर से मंज़ूरी के लिए भेज दी गई है।"
 
-#: market/views.py:915 market/views.py:3100
+#: market/views.py:916 market/views.py:3223
 msgid "Your profile has been updated."
 msgstr "आपकी प्रोफ़ाइल अपडेट कर दी गई है।"
 
-#: market/views.py:965 market/views.py:967
+#: market/views.py:966 market/views.py:968
 msgid "If the account exists, a reset code has been sent."
 msgstr "यदि खाता मौजूद है, तो एक रीसेट कोड भेजा गया है।"
 
-#: market/views.py:983 market/views.py:985
+#: market/views.py:984 market/views.py:986
 msgid "If the account exists, a new reset code has been sent."
 msgstr "यदि खाता मौजूद है, तो एक नया रीसेट कोड भेजा गया है।"
 
-#: market/views.py:1000
+#: market/views.py:1001
 msgid "Use a password with at least 10 characters."
 msgstr "आपके पासवर्ड में कम से कम 10 अक्षर होने चाहिए।"
 
-#: market/views.py:1007
+#, python-format
+msgid "Your password must contain at least %(min_length)d character."
+msgid_plural "Your password must contain at least %(min_length)d characters."
+msgstr[0] "आपके पासवर्ड में कम से कम %(min_length)d अक्षर होना चाहिए।"
+msgstr[1] "आपके पासवर्ड में कम से कम %(min_length)d अक्षर होने चाहिए।"
+
+#: market/views.py:1008
 msgid " "
 msgstr " "
 
-#: market/views.py:1010
+#: market/views.py:1011
 msgid "Enter the six-digit code from your email."
 msgstr "अपने ईमेल से छह अंकों का कोड दर्ज करें।"
 
-#: market/views.py:1023
+#: market/views.py:1024
 msgid "Your password was reset. Sign in with the new password."
 msgstr "आपका पासवर्ड रीसेट कर दिया गया था नए पासवर्ड के साथ साइन इन करें।"
 
-#: market/views.py:1207
+#: market/views.py:1208
 msgid "Choose a future pickup time."
 msgstr "भविष्य का पिकअप समय चुनें।"
 
-#: market/views.py:1211
+#: market/views.py:1212
 msgid "This driver does not serve the selected district."
 msgstr "यह ड्राइवर चयनित जिले को सेवा प्रदान नहीं करता है"
 
-#: market/views.py:1215
+#: market/views.py:1216
 msgid "Trip request sent to the driver."
 msgstr "यात्रा अनुरोध ड्राइवर को भेजा गया।"
 
-#: market/views.py:1222
+#: market/views.py:1223
 #, python-format
 msgid "Request a trip with %(driver)s"
 msgstr "%(driver)s के साथ यात्रा का अनुरोध करें"
 
-#: market/views.py:1223
+#: market/views.py:1224
 msgid "driver"
 msgstr "ड्राइवर"
 
-#: market/views.py:1236
+#: market/views.py:1237
 msgid "; "
 msgstr ";"
 
-#: market/views.py:1241
+#: market/views.py:1242
 #, python-format
 msgid "Trip marked %(status)s."
 msgstr "यात्रा की स्थिति: %(status)s।"
 
-#: market/views.py:1252
+#: market/views.py:1253
 msgid "Driver availability updated."
 msgstr "ड्राइवर उपलब्धता अद्यतन।"
 
-#: market/views.py:1319
+#: market/views.py:1320
 msgid "A laboratory test is waiting for Super Admin review."
 msgstr "एक प्रयोगशाला परीक्षण सुपर एडमिन की समीक्षा की प्रतीक्षा कर रहा है।"
 
-#: market/views.py:1323
+#: market/views.py:1324
 msgid "Your laboratory test was submitted for Super Admin review."
 msgstr "आपकी प्रयोगशाला जांच सुपर एडमिन की समीक्षा के लिए भेजी गई।"
 
-#: market/views.py:1326
+#: market/views.py:1327
 msgid "Laboratory test and price added."
 msgstr "प्रयोगशाला परीक्षण और मूल्य जोड़ा गया।"
 
-#: market/views.py:1328
+#: market/views.py:1329
 msgid "Add a laboratory test"
 msgstr "एक प्रयोगशाला परीक्षण जोड़ें"
 
-#: market/views.py:1364
+#: market/views.py:1365
 msgid "This laboratory has reached its limit of 10 active requests."
 msgstr "यह प्रयोगशाला 10 सक्रिय अनुरोधों की अपनी सीमा तक पहुंच गई है।"
 
-#: market/views.py:1378 market/views.py:1406
+#: market/views.py:1379 market/views.py:1407
 #, python-format
 msgid "Book %(test)s · ₹%(price)s"
 msgstr "बुक करें %(test)s · ₹%(price)s"
 
-#: market/views.py:1399
+#: market/views.py:1400
 msgid "Laboratory booking requested. Pay cash at the lab."
 msgstr "प्रयोगशाला बुकिंग का अनुरोध प्रयोगशाला में नकद भुगतान करें।"
 
-#: market/views.py:1426
+#: market/views.py:1427
 msgid "This unaccepted laboratory request has expired."
 msgstr "यह अस्वीकार्य प्रयोगशाला अनुरोध समाप्त हो गया है।"
 
-#: market/views.py:1434
+#: market/views.py:1435
 msgid "Cash payment recorded."
 msgstr "नकद भुगतान रिकॉर्ड किया गया।"
 
-#: market/views.py:1447
+#: market/views.py:1448
 msgid "Sample status updated."
 msgstr "नमूना स्थिति अद्यतन।"
 
-#: market/views.py:1477
+#: market/views.py:1478
 msgid "Upload a PDF report before submitting."
 msgstr "सबमिट करने से पहले एक पीडीएफ रिपोर्ट अपलोड करें।"
 
-#: market/views.py:1492
+#: market/views.py:1493
 msgid "A report has already been submitted for this booking."
 msgstr "इस बुकिंग के लिए एक रिपोर्ट पहले ही सबमिट की जा चुकी है.."
 
-#: market/views.py:1500
+#: market/views.py:1501
 msgid "Private report submitted to the farmer."
 msgstr "किसान को सौंपी गई निजी रिपोर्ट।"
 
-#: market/views.py:1516
+#: market/views.py:1517
 msgid "Laboratory service marked complete."
 msgstr "प्रयोगशाला सेवा को पूर्ण के रूप में चिह्नित किया गया।"
 
-#: market/views.py:1570
+#: market/views.py:1571
 msgid "Your complaint has been submitted."
 msgstr "आपकी शिकायत सबमिट कर दी गई है।"
 
-#: market/views.py:1723 market/views.py:1740 market/views.py:1804
-#: market/views.py:2403 market/views.py:2430 market/views.py:2452
+#: market/views.py:1738 market/views.py:1756 market/views.py:1820
+#: market/views.py:2430 market/views.py:2460 market/views.py:2482
 msgid "Owner"
 msgstr "स्वामी:."
 
-#: market/views.py:1724 market/views.py:2323 market/views.py:2383
+#: market/views.py:1739 market/views.py:2350 market/views.py:2410
 #: templates/market/account/profile.html:9
 #: templates/market/account_status.html:8
 #: templates/market/area_admin_application_status.html:8
@@ -2328,16 +2330,16 @@ msgstr "स्वामी:."
 msgid "Email"
 msgstr "ईमेल:."
 
-#: market/views.py:1728 market/views.py:2399 templates/market/profile.html:84
+#: market/views.py:1743 market/views.py:2426 templates/market/profile.html:84
 msgid "Submitted"
 msgstr "प्रस्तुत किया गया"
 
-#: market/views.py:1729
+#: market/views.py:1744
 msgid "Review note"
 msgstr "समीक्षा टिप्पणी"
 
-#: market/views.py:1748 market/views.py:1774 market/views.py:1793
-#: market/views.py:1812 templates/market/listing_approval_status.html:6
+#: market/views.py:1764 market/views.py:1790 market/views.py:1809
+#: market/views.py:1828 templates/market/listing_approval_status.html:6
 #: templates/market/listing_approval_status.html:9
 #: templates/market/listing_approval_status.html:12
 #: templates/market/listing_approval_status.html:15
@@ -2345,147 +2347,147 @@ msgstr "समीक्षा टिप्पणी"
 msgid "Review reason"
 msgstr "समीक्षा का कारण"
 
-#: market/views.py:1765 market/views.py:1785
+#: market/views.py:1781 market/views.py:1801
 #: templates/market/dealer_invoice.html:14
 #: templates/market/dealer_invoice.html:17
 #: templates/market/tractor_board.html:22
 msgid "Dealer"
 msgstr "विक्रेता"
 
-#: market/views.py:1766 market/views.py:1787
+#: market/views.py:1782 market/views.py:1803
 msgid "Brand and model"
 msgstr "ब्रांड और मॉडल"
 
-#: market/views.py:1767 templates/market/tractor_board.html:22
+#: market/views.py:1783 templates/market/tractor_board.html:22
 msgid "Horsepower"
 msgstr "अश्वशक्ति"
 
-#: market/views.py:1806 templates/market/vehicle_board.html:16
+#: market/views.py:1822 templates/market/vehicle_board.html:16
 msgid "Capacity"
 msgstr "क्षमता"
 
-#: market/views.py:1824 market/views.py:2461
+#: market/views.py:1840 market/views.py:2491
 #: templates/market/marketplace.html:52
 msgid "Order"
 msgstr "आदेश देना"
 
-#: market/views.py:1825 market/views.py:2462
+#: market/views.py:1841 market/views.py:2492
 #: templates/market/dealer_invoice.html:17 templates/market/invoice.html:18
 msgid "Buyer"
 msgstr "क्रेता"
 
-#: market/views.py:1826 market/views.py:2463 templates/market/invoice.html:17
+#: market/views.py:1842 market/views.py:2493 templates/market/invoice.html:17
 msgid "Seller"
 msgstr "विक्रेता"
 
-#: market/views.py:1828 market/views.py:2466
+#: market/views.py:1844 market/views.py:2496
 #: templates/market/dealer_invoice.html:17 templates/market/invoice.html:21
 msgid "Total"
 msgstr "कुल"
 
-#: market/views.py:1914 market/views.py:2570
+#: market/views.py:1936 market/views.py:2603
 msgid ""
 "This account has already received a decision. Reload and review its current "
 "status."
 msgstr ""
 "इस खाते पर पहले ही निर्णय लिया जा चुका है। पृष्ठ पुनः लोड करें और वर्तमान स्थिति देखें।"
 
-#: market/views.py:1916 market/views.py:2587
+#: market/views.py:1938 market/views.py:2620
 msgid "Only a pending account can be approved or rejected."
 msgstr "केवल लंबित खाते को मंज़ूर या अस्वीकार किया जा सकता है।"
 
-#: market/views.py:1918
+#: market/views.py:1940
 msgid "Only an email-verified pending account can be approved."
 msgstr "केवल ईमेल सत्यापित लंबित खाते को मंज़ूर किया जा सकता है।"
 
-#: market/views.py:1954
+#: market/views.py:1976
 #, python-format
 msgid "Your account was %(status)s by the area administrator. %(reason)s"
 msgstr "क्षेत्र व्यवस्थापक ने आपके खाते को %(status)s किया। %(reason)s"
 
-#: market/views.py:2019
+#: market/views.py:2041
 msgid "Enter a valid complaint status and note."
 msgstr "वैध शिकायत स्थिति दर्ज करें और नोट करें।"
 
-#: market/views.py:2031
+#: market/views.py:2053
 msgid "Choose a valid complaint status and note."
 msgstr "एक वैध शिकायत स्थिति चुनें और नोट करें।"
 
-#: market/views.py:2322
+#: market/views.py:2349
 msgid "Applicant"
 msgstr "लागू"
 
-#: market/views.py:2324 market/views.py:2385
+#: market/views.py:2351 market/views.py:2412
 #: templates/market/area_admin_user_detail.html:10
 msgid "Phone"
 msgstr "फ़ोन"
 
-#: market/views.py:2325 templates/market/area_admin_application_status.html:12
+#: market/views.py:2352 templates/market/area_admin_application_status.html:12
 msgid "Requested areas"
 msgstr "किराये का अनुरोध करें"
 
-#: market/views.py:2329 templates/market/area_admin_user_detail.html:10
+#: market/views.py:2356 templates/market/area_admin_user_detail.html:10
 #: templates/market/super_admin_dashboard.html:11
 msgid "Email verified"
 msgstr "सत्यापित"
 
-#: market/views.py:2353 market/views.py:2584
+#: market/views.py:2380 market/views.py:2617
 msgid "This account must be reviewed by its assigned Area Administrator."
 msgstr "इस खाते की समीक्षा इसके नियुक्त क्षेत्र व्यवस्थापक को करनी होगी।"
 
-#: market/views.py:2374
+#: market/views.py:2401
 msgid "Revoke approval"
 msgstr "मंज़ूरी रद्द करें"
 
-#: market/views.py:2384 templates/market/area_admin_user_detail.html:10
+#: market/views.py:2411 templates/market/area_admin_user_detail.html:10
 msgid "Role"
 msgstr "भूमिका"
 
-#: market/views.py:2388 market/views.py:2440
+#: market/views.py:2415 market/views.py:2470
 msgid "District / PIN code"
 msgstr "जिला / पिन कोड"
 
-#: market/views.py:2389 templates/market/account/profile.html:9
+#: market/views.py:2416 templates/market/account/profile.html:9
 #: templates/market/account_status.html:10
 #: templates/market/area_admin_dashboard.html:15
 msgid "Account status"
 msgstr "शिकायत की स्थिति"
 
-#: market/views.py:2394
+#: market/views.py:2421
 msgid "Document owner"
 msgstr "दस्तावेज़ प्रकार"
 
-#: market/views.py:2398 templates/market/account/documents.html:30
+#: market/views.py:2425 templates/market/account/documents.html:30
 #: templates/market/area_admin_dashboard.html:29
 #: templates/market/super_admin_dashboard.html:13
 msgid "Expires"
 msgstr "समाप्ति"
 
-#: market/views.py:2435
+#: market/views.py:2465
 msgid "Documents valid"
 msgstr "दस्तावेज़"
 
-#: market/views.py:2439
+#: market/views.py:2469
 msgid "Account"
 msgstr "राशि:."
 
-#: market/views.py:2451
+#: market/views.py:2481
 msgid "Laboratory"
 msgstr "प्रयोगशाला"
 
-#: market/views.py:2453
+#: market/views.py:2483
 msgid "Test"
 msgstr "जांच"
 
-#: market/views.py:2457
+#: market/views.py:2487
 msgid "Turnaround days"
 msgstr "दिनों में टर्नअराउंड समय"
 
-#: market/views.py:2553
+#: market/views.py:2586
 msgid "Your Area Administrator application was approved."
 msgstr "अभी तक कोई क्षेत्र प्रशासक नहीं।"
 
-#: market/views.py:2557
+#: market/views.py:2590
 #, python-format
 msgid ""
 "Your Area Administrator application was rejected. Reason: %(reason)s. "
@@ -2494,53 +2496,73 @@ msgstr ""
 "आपका क्षेत्र व्यवस्थापक आवेदन अस्वीकार हुआ। कारण: %(reason)s। विवरण सुधारकर फिर आवेदन "
 "करें।"
 
-#: market/views.py:2626
+#: market/views.py:2659
 #, python-format
 msgid "Your account was %(status)s by the Super Admin. %(reason)s"
 msgstr "सुपर एडमिन ने आपके खाते को %(status)s किया। %(reason)s"
 
-#: market/views.py:2640
+#: market/views.py:2678
+msgid "You cannot approve your own listing revision. The attempt was recorded."
+msgstr "आप अपनी सूची के संशोधन को मंज़ूर नहीं कर सकते। यह प्रयास ऑडिट में दर्ज किया गया।"
+
+#: market/views.py:2681
 msgid "The review decision was saved."
 msgstr "समीक्षा का निर्णय सहेज लिया गया है।"
 
-#: market/views.py:2702
+#: market/views.py:2770
 msgid "Approve the account before its documents or listings."
 msgstr "इसकी लिस्टिंग को मंजूरी देने से पहले डीलर खाते को मंजूरी दें।"
 
-#: market/views.py:2705
+#: market/views.py:2773
 msgid "Approve all current required documents before approving this listing."
 msgstr "इस सूची को मंज़ूर करने से पहले सभी आवश्यक और वैध दस्तावेज़ मंज़ूर करें।"
 
-#: market/views.py:2716
+#: market/views.py:2784
 msgid "A current pharmacy licence is required."
 msgstr "दवा दुकान का वैध लाइसेंस होना ज़रूरी है।"
 
-#: market/views.py:2722
+#: market/views.py:2790
 msgid "An expired document cannot be approved."
 msgstr "समाप्त दस्तावेज़ को स्वीकृत नहीं किया जा सकता।"
 
-#: market/views.py:2730 market/views.py:2737 market/views.py:2743
+#: market/views.py:2798 market/views.py:2805 market/views.py:2811
 msgid "A current driving licence is required to approve this profile."
 msgstr "इस प्रोफ़ाइल को स्वीकृत करने के लिए वर्तमान ड्राइविंग लाइसेंस आवश्यक है।"
 
-#: market/views.py:2741
+#: market/views.py:2809
 msgid "Verify the dealership documents before approving its listings."
 msgstr "इसकी लिस्टिंग को मंजूरी देने से पहले डीलर खाते को मंजूरी दें।"
 
-#: market/views.py:2745
+#: market/views.py:2813
 msgid "Approve the laboratory profile before its tests."
 msgstr "%(test)s के लिए प्रयोगशाला की नई बुकिंग।"
 
-#: market/views.py:2876
+#: market/views.py:2985
+#, python-format
+msgid ""
+"The Area Administrator's changes to your listing were approved. Edit reason: "
+"%(reason)s"
+msgstr "क्षेत्र प्रशासक द्वारा आपकी सूची में किए गए बदलाव मंज़ूर कर दिए गए। संपादन का कारण: %(reason)s"
+
+#: market/views.py:2990
+#, python-format
+msgid ""
+"The Area Administrator's listing changes were rejected. Edit reason: "
+"%(edit_reason)s. Decision reason: %(decision_reason)s"
+msgstr ""
+"क्षेत्र प्रशासक द्वारा आपकी सूची में किए गए बदलाव अस्वीकार हुए। संपादन का कारण: "
+"%(edit_reason)s। निर्णय का कारण: %(decision_reason)s"
+
+#: market/views.py:2995
 msgid "Your submitted item was approved."
 msgstr "आपकी भेजी हुई जानकारी मंज़ूर कर दी गई है।"
 
-#: market/views.py:2878
+#: market/views.py:2997
 #, python-format
 msgid "Your approved document was revoked. Reason: %(reason)s."
 msgstr "आपके मंज़ूर दस्तावेज़ की मंज़ूरी रद्द कर दी गई। कारण: %(reason)s।"
 
-#: market/views.py:2881
+#: market/views.py:3000
 #, python-format
 msgid ""
 "Your submitted item was rejected. Reason: %(reason)s. Update it and submit "
@@ -2549,472 +2571,497 @@ msgstr ""
 "आपकी जमा की गई वस्तु अस्वीकार हुई। कारण: %(reason)s। इसे अपडेट करके समीक्षा हेतु फिर "
 "जमा करें।"
 
-#: market/views.py:2898
+#: market/views.py:3021
 msgid "Enter a new email and select at least one service area."
 msgstr "एक नया ईमेल दर्ज करें और कम से कम एक सेवा क्षेत्र चुनें।"
 
-#: market/views.py:2923
+#: market/views.py:3046
 msgid "Invitation email could not be sent. Check SMTP settings and try again."
 msgstr "आमंत्रण ईमेल नहीं भेजा जा सका SMTP सेटिंग्स जांचें और पुनः प्रयास करें.."
 
-#: market/views.py:2928
+#: market/views.py:3051
 #, python-format
 msgid "Invitation sent to %(email)s."
 msgstr "%(email)s को आमंत्रण भेजा गया।"
 
-#: market/views.py:2951
+#: market/views.py:3074
 msgid "An account already uses this email. Contact the Super Admin."
 msgstr "एक खाता पहले से ही इस ईमेल का उपयोग करता है सुपर एडमिन से संपर्क करें।"
 
-#: market/views.py:2991
+#: market/views.py:3114
 msgid "This invitation could not be accepted. Contact the Super Admin."
 msgstr "यह आमंत्रण स्वीकार नहीं किया जा सका सुपर एडमिन से संपर्क करें.."
 
-#: market/views.py:2994
+#: market/views.py:3117
 msgid "Invitation accepted. Sign in to your area administrator dashboard."
 msgstr "निमंत्रण स्वीकार किया गया अपने क्षेत्र व्यवस्थापक डैशबोर्ड में साइन इन करें।"
 
-#: market/views.py:3007
+#: market/views.py:3130
 msgid "Service area added."
 msgstr "सेवा क्षेत्र जोड़ा गया।"
 
-#: market/views.py:3009
+#: market/views.py:3132
 msgid "Enter a district or pincode for this area."
 msgstr "इस क्षेत्र के लिए एक जिला या पिनकोड दर्ज करें।"
 
-#: market/views.py:3029
+#: market/views.py:3152
 msgid "A reason is required to suspend an Area Administrator."
 msgstr "एरिया एडमिनिस्ट्रेटर को निलंबित करने के लिए एक कारण की आवश्यकता होती है।"
 
-#: market/views.py:3069
+#: market/views.py:3192
 #, python-format
 msgid "Your Area Administrator access was %(status)s. %(reason)s"
 msgstr "आपका क्षेत्र प्रशासक प्रवेश %(status)s किया गया। %(reason)s"
 
-#: market/views.py:3078
+#: market/views.py:3201
 #, python-format
 msgid "Area administrator %(email)s updated."
 msgstr "क्षेत्र प्रशासक %(email)s की जानकारी अपडेट की गई।"
 
-#: market/views.py:3081
+#: market/views.py:3204
 msgid "Choose an area administrator and valid area assignments."
 msgstr "एक क्षेत्र प्रशासक और वैध क्षेत्र असाइनमेंट चुनें।"
 
-#: market/views.py:3199
+#: market/views.py:3322
 msgid "Drug or pesticide sale licence"
 msgstr "दवा या कीटनाशक बिक्री लाइसेंस"
 
-#: market/views.py:3206
+#: market/views.py:3329
 msgid "Account vehicle registration"
 msgstr "खाते का वाहन पंजीकरण प्रमाणपत्र"
 
-#: market/views.py:3207
+#: market/views.py:3330
 msgid "Account vehicle insurance"
 msgstr "खाते का वाहन बीमा"
 
-#: market/views.py:3208
+#: market/views.py:3331
 msgid "Account vehicle PUC"
 msgstr "खाते का वाहन PUC प्रमाणपत्र"
 
-#: market/views.py:3219
+#: market/views.py:3342
 msgid "RC"
 msgstr "RC"
 
-#: market/views.py:3222 templates/market/area_admin_dashboard.html:40
+#: market/views.py:3345 templates/market/area_admin_dashboard.html:40
 msgid "Insurance"
 msgstr "बीमा"
 
-#: market/views.py:3226 templates/market/area_admin_dashboard.html:40
+#: market/views.py:3349 templates/market/area_admin_dashboard.html:40
 msgid "PUC"
 msgstr "पीयूसी"
 
-#: market/views.py:3298
+#: market/views.py:3421
 msgid "Dealership authorisation"
 msgstr "डीलरशिप प्राधिकरण"
 
-#: market/views.py:3362
+#: market/views.py:3485
 msgid "Your current password is incorrect."
 msgstr "आपका वर्तमान पासवर्ड गलत है।"
 
-#: market/views.py:3367
+#: market/views.py:3490
 msgid "Your encrypted payout details were changed."
 msgstr "आपके एन्क्रिप्टेड भुगतान विवरण बदल दिए गए हैं।"
 
-#: market/views.py:3370
+#: market/views.py:3493
 msgid "Your payout details were securely saved."
 msgstr "आपका भुगतान विवरण सुरक्षित रूप से सहेजा गया था।"
 
-#: market/views.py:3433
+#: market/views.py:3556
 msgid "Your password has been changed."
 msgstr "आपका पासवर्ड बदल दिया गया है।"
 
-#: market/views.py:3499
+#: market/views.py:3622
 msgid "Upload a supported document before submitting it for review."
 msgstr "समीक्षा के लिए सबमिट करने से पहले एक समर्थित दस्तावेज़ अपलोड करें।"
 
-#: market/views.py:3572
+#: market/views.py:3695
 msgid "This document has already been submitted."
 msgstr "यह दस्तावेज़ पहले ही सबमिट किया जा चुका है.."
 
-#: market/views.py:3577
+#: market/views.py:3700
 msgid "A verification document is waiting for Super Admin review."
 msgstr "एक सत्यापन दस्तावेज़ सुपर एडमिन की समीक्षा की प्रतीक्षा कर रहा है।"
 
-#: market/views.py:3581
+#: market/views.py:3704
 msgid "Your verification document was submitted for Super Admin review."
 msgstr "आपका सत्यापन दस्तावेज़ सुपर एडमिन की समीक्षा के लिए भेजा गया।"
 
-#: market/views.py:3588
+#: market/views.py:3711
 #, python-format
 msgid "%(document)s submitted for administrator review."
 msgstr "%(document)s प्रशासक की समीक्षा के लिए भेजा गया।"
 
-#: market/views.py:3675
+#: market/views.py:3798
 msgid "Choose a supported private document type."
 msgstr "एक समर्थित निजी दस्तावेज़ प्रकार चुनें।"
 
-#: market/views.py:3685 market/views.py:3701
+#: market/views.py:3808 market/views.py:3824
 msgid "A tractor listing is waiting for Super Admin review."
 msgstr "एक ट्रैक्टर सूची सुपर एडमिन की समीक्षा की प्रतीक्षा कर रही है।"
 
-#: market/views.py:3689 market/views.py:3705
+#: market/views.py:3812 market/views.py:3828
 msgid "Your tractor listing was submitted for Super Admin review."
 msgstr "आपकी ट्रैक्टर सूची सुपर एडमिन की समीक्षा के लिए भेजी गई।"
 
-#: market/views.py:3692 market/views.py:3708
+#: market/views.py:3815 market/views.py:3831
 msgid "Tractor listing submitted for Super Admin review."
 msgstr "ट्रैक्टर की सूची सुपर एडमिन की समीक्षा के लिए भेज दी गई है।"
 
-#: market/views.py:3712 templates/market/dealer_dashboard_panels.html:49
+#: market/views.py:3835 templates/market/dealer_dashboard_panels.html:49
 msgid "List a tractor"
 msgstr "एक ट्रैक्टर की सूची बनाएं"
 
-#: market/views.py:3733
+#: market/views.py:3856
 msgid "An equipment listing is waiting for Super Admin review."
 msgstr "उपकरण की एक सूची सुपर एडमिन की समीक्षा की प्रतीक्षा कर रही है।"
 
-#: market/views.py:3737
+#: market/views.py:3860
 msgid "Your equipment listing was submitted for Super Admin review."
 msgstr "आपकी उपकरण सूची सुपर एडमिन की समीक्षा के लिए भेजी गई।"
 
-#: market/views.py:3740
+#: market/views.py:3863
 msgid "Equipment listing submitted for Super Admin review."
 msgstr "उपकरण की सूची सुपर एडमिन की समीक्षा के लिए भेज दी गई है।"
 
-#: market/views.py:3744
+#: market/views.py:3867
 msgid "List farm equipment"
 msgstr "कृषि उपकरणों की सूची बनाएं"
 
-#: market/views.py:3753 market/views.py:4218
+#: market/views.py:3876 market/views.py:4341
 msgid "minimum"
 msgstr "न्यूनतम"
 
-#: market/views.py:3754 market/views.py:4219
+#: market/views.py:3877 market/views.py:4342
 msgid "maximum"
 msgstr "अधिकतम"
 
-#: market/views.py:3764 market/views.py:3770 market/views.py:4229
-#: market/views.py:4235
+#: market/views.py:3887 market/views.py:3893 market/views.py:4352
+#: market/views.py:4358
 #, python-format
 msgid "Enter a valid %(label)s price."
 msgstr "सही %(label)s कीमत डालें।"
 
-#: market/views.py:3807
+#: market/views.py:3930
 msgid "Enter a whole-number horsepower filter."
 msgstr "पूर्ण संख्या अश्वशक्ति फ़िल्टर दर्ज करें।"
 
-#: market/views.py:3910
+#: market/views.py:4033
 msgid "Choose an enquiry, test drive or quotation request."
 msgstr "एक पूछताछ, टेस्ट ड्राइव या कोटेशन अनुरोध चुनें।"
 
-#: market/views.py:3919
+#: market/views.py:4042
 msgid "Your request was sent. Dealer contact details appear after acceptance."
 msgstr "आपका अनुरोध भेजा गया था डीलर संपर्क विवरण स्वीकृति के बाद दिखाई देते हैं।"
 
-#: market/views.py:3928
+#: market/views.py:4051
 msgid "Check the dealer response details and try again."
 msgstr "डीलर प्रतिक्रिया विवरण की जाँच करें और पुनः प्रयास करें।"
 
-#: market/views.py:3942 market/views.py:4113
+#: market/views.py:4065 market/views.py:4236
 msgid "This request expired before the dealer responded."
 msgstr "डीलर के जवाब देने से पहले यह अनुरोध समाप्त हो गया।"
 
-#: market/views.py:3949
+#: market/views.py:4072
 msgid "This tractor is no longer available to book."
 msgstr "यह ट्रैक्टर अब बुक करने के लिए उपलब्ध नहीं है।"
 
-#: market/views.py:3964
+#: market/views.py:4087
 msgid ""
 "Current Super Admin-approved documents are required to manage tractor "
 "requests."
 msgstr "ट्रैक्टर अनुरोधों को संभालने के लिए सुपर एडमिन द्वारा मंज़ूर वैध दस्तावेज़ ज़रूरी हैं।"
 
-#: market/views.py:3972
+#: market/views.py:4095
 msgid "Give a reason when rejecting a request."
 msgstr "किसी अनुरोध को अस्वीकार करते समय कारण बताएं.."
 
-#: market/views.py:3982
+#: market/views.py:4105
 msgid "Enter a valid quotation and a smaller booking deposit."
 msgstr "एक वैध कोटेशन और एक छोटी बुकिंग जमा राशि दर्ज करें।"
 
-#: market/views.py:3994
+#: market/views.py:4117
 msgid "Schedule the test drive for a future time."
 msgstr "भविष्य के समय के लिए टेस्ट ड्राइव शेड्यूल करें।"
 
-#: market/views.py:4015
+#: market/views.py:4138
 msgid "Tractor request updated."
 msgstr "ट्रैक्टर अनुरोध अद्यतन।"
 
-#: market/views.py:4074
+#: market/views.py:4197
 msgid "Enter a valid quantity and, for rentals, a valid date range."
 msgstr "एक वैध मात्रा दर्ज करें और, किराये के लिए, एक वैध तिथि सीमा दर्ज करें।"
 
-#: market/views.py:4084
+#: market/views.py:4207
 msgid "Your request was sent to the dealer."
 msgstr "आपका अनुरोध डीलर को भेजा गया था।"
 
-#: market/views.py:4093
+#: market/views.py:4216
 msgid "Choose a valid order action."
 msgstr "एक वैध ऑर्डर एक्शन चुनें।"
 
-#: market/views.py:4125
+#: market/views.py:4248
 msgid "Give a reason when rejecting an equipment request."
 msgstr "उपकरण अनुरोध को अस्वीकार करते समय एक कारण बताएं।"
 
-#: market/views.py:4138
+#: market/views.py:4261
 msgid "There is not enough stock to accept this order."
 msgstr "इस ऑर्डर को स्वीकार करने के लिए पर्याप्त स्टॉक नहीं है।"
 
-#: market/views.py:4155
+#: market/views.py:4278
 msgid "Those dates exceed the equipment available for rent."
 msgstr "वे तारीखें किराए के लिए उपलब्ध उपकरण से अधिक हैं।"
 
-#: market/views.py:4171
+#: market/views.py:4294
 msgid "Equipment order updated."
 msgstr "उपकरण ऑर्डर अपडेट किया गया।"
 
-#: market/views.py:4180
+#: market/views.py:4303
 msgid "Enter a whole-number stock amount from 0 to 32767."
 msgstr "0 से 32767 तक पूर्णांक स्टॉक राशि दर्ज करें।"
 
-#: market/views.py:4196 market/views.py:4573
+#: market/views.py:4319 market/views.py:4965
 msgid "Inventory stock was updated."
 msgstr "इन्वेंटरी स्टॉक अद्यतन किया गया था।"
 
-#: market/views.py:4287 templates/market/my_listings.html:22
+#: market/views.py:4420 templates/market/my_listings.html:22
 msgid "Hidden"
 msgstr "छिपा हुआ"
 
-#: market/views.py:4288 templates/market/home.html:13
+#: market/views.py:4421 templates/market/home.html:13
 #: templates/market/marketplace.html:42 templates/market/my_listings.html:22
 #: templates/market/my_listings.html:26
 msgid "Out of stock"
 msgstr "स्टॉक उपलब्ध नहीं"
 
-#: market/views.py:4390
-#| msgid ""
-#| "Registration upload session is invalid. Reload the page and try again."
+#: market/views.py:4523
 msgid "The selected media list is invalid. Reload the form and try again."
 msgstr "चुनी गई मीडिया सूची अमान्य है। फ़ॉर्म फिर से खोलें और कोशिश करें।"
 
-#: market/views.py:4401
-#, python-format
-msgid "Choose no more than %(count)s photos."
-msgstr "अधिकतम %(count)s फ़ोटो चुनें।"
-
-#: market/views.py:4435
+#: market/views.py:4605
 msgid "A product listing is waiting for Super Admin review."
 msgstr "एक उत्पाद सूची सुपर एडमिन की समीक्षा की प्रतीक्षा कर रही है।"
 
-#: market/views.py:4439
+#: market/views.py:4609
 msgid "Your product listing was submitted for Super Admin review."
 msgstr "आपकी उत्पाद सूची सुपर एडमिन की समीक्षा के लिए भेजी गई।"
 
-#: market/views.py:4442
+#: market/views.py:4612
 msgid "Your listing is awaiting administrator approval."
 msgstr "आपकी सूची प्रशासकीय अनुमोदन की प्रतीक्षा कर रही है।"
 
-#: market/views.py:4449
+#: market/views.py:4619
 msgid "Create a listing"
 msgstr "एक सूची बनाएं"
 
-#: market/views.py:4474 market/views.py:4497 market/views.py:5441
+#: market/views.py:4644 market/views.py:4671 market/views.py:5833
+#: market/views.py:5850
 msgid "Changes are already pending Super Admin approval."
 msgstr "बदलाव पहले से ही सुपर एडमिन की मंज़ूरी के लिए लंबित हैं।"
 
-#: market/views.py:4502
+#: market/views.py:4694
 msgid "An edited product listing is waiting for Super Admin review."
 msgstr "एक संशोधित उत्पाद सूची सुपर एडमिन की समीक्षा की प्रतीक्षा कर रही है।"
 
-#: market/views.py:4506
+#: market/views.py:4698
 msgid "Your edited product listing was submitted for Super Admin review."
 msgstr "आपकी संशोधित उत्पाद सूची सुपर एडमिन की समीक्षा के लिए भेजी गई।"
 
-#: market/views.py:4509
+#: market/views.py:4701
 msgid "Your listing changes are awaiting administrator approval."
 msgstr "आपके लिस्टिंग परिवर्तन प्रशासकीय अनुमोदन की प्रतीक्षा कर रहे हैं।"
 
-#: market/views.py:4518 templates/market/my_listings.html:41
+#: market/views.py:4710 market/views.py:4905
+#: templates/market/my_listings.html:44
 msgid "Edit listing"
 msgstr "सूची संपादित करें"
 
-#: market/views.py:4537
+#: market/views.py:4728 market/views.py:4850
+msgid ""
+"This listing already has changes pending approval. Wait for the current "
+"review before editing it."
+msgstr "इस सूची के बदलाव पहले से मंज़ूरी के लिए लंबित हैं। इसे संपादित करने से पहले मौजूदा समीक्षा पूरी होने तक प्रतीक्षा करें।"
+
+#: market/views.py:4865
+#, python-format
+msgid ""
+"An Area Administrator requested changes to your listing. Reason: %(reason)s"
+msgstr "क्षेत्र प्रशासक ने आपकी सूची में बदलाव का अनुरोध किया। कारण: %(reason)s"
+
+#: market/views.py:4871
+#, python-format
+msgid "An Area Administrator requested a listing revision. Reason: %(reason)s"
+msgstr "क्षेत्र प्रशासक ने सूची में संशोधन का अनुरोध किया। कारण: %(reason)s"
+
+#: market/views.py:4880
+msgid "Listing changes were sent to the Super Admin for approval."
+msgstr "सूची में किए गए बदलाव मंज़ूरी के लिए सुपर एडमिन को भेजे गए।"
+
+#: market/views.py:4886
+#, python-format
+msgid "The Super Admin updated your listing. Reason: %(reason)s"
+msgstr "सुपर एडमिन ने आपकी सूची अपडेट की। कारण: %(reason)s"
+
+#: market/views.py:4890
+msgid "The listing was updated."
+msgstr "सूची अपडेट की गई।"
+
+#: market/views.py:4929
 msgid "Stock can be adjusted only for an approved listing."
 msgstr "स्टॉक में बदलाव केवल स्वीकृत सूची के लिए किया जा सकता है।"
 
-#: market/views.py:4545
+#: market/views.py:4937
 msgid "Enter a non-zero valid stock adjustment."
 msgstr "शून्य से अलग एक मान्य स्टॉक समायोजन दर्ज करें।"
 
-#: market/views.py:4549
+#: market/views.py:4941
 msgid "Enter a reason of 1 to 500 characters for the stock adjustment."
 msgstr "स्टॉक समायोजन के लिए 1 से 500 अक्षरों का कारण दर्ज करें।"
 
-#: market/views.py:4554
+#: market/views.py:4946
 msgid "The adjustment cannot reduce stock below zero."
 msgstr "समायोजन से स्टॉक शून्य से कम नहीं हो सकता।"
 
-#: market/views.py:4587
+#: market/views.py:4979
 msgid "Choose a supported payment method."
 msgstr "एक समर्थित भुगतान विधि चुनें।"
 
-#: market/views.py:4619
+#: market/views.py:5011
 msgid "Order placed. The seller has been notified."
 msgstr "ऑर्डर दिया गया विक्रेता को सूचित कर दिया गया है।"
 
-#: market/views.py:4640
+#: market/views.py:5032
 msgid "The database is busy. Please retry updating this order."
 msgstr "डेटाबेस व्यस्त है। कृपया इस ऑर्डर को अपडेट करने का फिर से प्रयास करें।"
 
-#: market/views.py:4649 market/views.py:4797
+#: market/views.py:5041 market/views.py:5189
 #, python-format
 msgid "Order updated, but the refund request could not be confirmed: %(error)s"
 msgstr "ऑर्डर अपडेट हुआ, लेकिन धनवापसी अनुरोध की पुष्टि नहीं हो सकी: %(error)s"
 
-#: market/views.py:4651 market/views.py:4799
+#: market/views.py:5043 market/views.py:5191
 msgid "Order status updated."
 msgstr "ऑर्डर स्थिति अपडेट की गई।"
 
-#: market/views.py:4674
+#: market/views.py:5066
 msgid "Delivered orders cannot be cancelled."
 msgstr "डिलीवर किए गए ऑर्डर रद्द नहीं किए जा सकते।"
 
-#: market/views.py:4685
+#: market/views.py:5077
 msgid "A reason is required to reject an order."
 msgstr "ऑर्डर अस्वीकार करने के लिए कारण देना आवश्यक है।"
 
-#: market/views.py:4691
+#: market/views.py:5083
 msgid "Stock has already been deducted for this order."
 msgstr "इस ऑर्डर के लिए स्टॉक पहले ही घटाया जा चुका है।"
 
-#: market/views.py:4697
+#: market/views.py:5089
 msgid "There is not enough stock remaining to accept this order."
 msgstr "इस ऑर्डर को स्वीकार करने के लिए पर्याप्त स्टॉक नहीं बचा है।"
 
-#: market/views.py:4720
+#: market/views.py:5112
 msgid "The accepted order is missing its stock movement record."
 msgstr "स्वीकृत ऑर्डर का स्टॉक गतिविधि रिकॉर्ड मौजूद नहीं है।"
 
-#: market/views.py:4741
+#: market/views.py:5133
 msgid "Order cancelled before delivery."
 msgstr "डिलीवरी से पहले ऑर्डर रद्द किया गया।"
 
-#: market/views.py:4822
+#: market/views.py:5214
 msgid "Your farm job has been posted."
 msgstr "आपका फार्म जॉब पोस्ट कर दिया गया है।"
 
-#: market/views.py:4824 templates/market/dashboard.html:10
+#: market/views.py:5216 templates/market/dashboard.html:10
 msgid "Post a farm job"
 msgstr "फ़ार्म जॉब पोस्ट करें"
 
-#: market/views.py:4863
+#: market/views.py:5255
 msgid "Your application has been sent."
 msgstr "आपका आवेदन भेज दिया गया है।"
 
-#: market/views.py:4865
+#: market/views.py:5257
 msgid "You have already applied for this job."
 msgstr "आप इस नौकरी के लिए पहले ही आवेदन कर चुके हैं।"
 
-#: market/views.py:4884
+#: market/views.py:5276
 msgid "This application cannot be selected."
 msgstr "इस एप्लिकेशन का चयन नहीं किया जा सकता.."
 
-#: market/views.py:4886
+#: market/views.py:5278
 msgid "All positions for this job have been filled."
 msgstr "इस नौकरी के लिए सभी पद भरे जा चुके हैं.."
 
-#: market/views.py:4900
+#: market/views.py:5292
 msgid "Worker selected. Their phone is now visible in your dashboard."
 msgstr "कार्यकर्ता चयनित उनका फ़ोन अब आपके डैशबोर्ड में दिखाई दे रहा है।"
 
-#: market/views.py:4918
+#: market/views.py:5310
 msgid "A vehicle listing is waiting for Super Admin review."
 msgstr "वाहन की एक सूची सुपर एडमिन की समीक्षा की प्रतीक्षा कर रही है।"
 
-#: market/views.py:4922
+#: market/views.py:5314
 msgid "Your vehicle listing was submitted for Super Admin review."
 msgstr "आपकी वाहन सूची सुपर एडमिन की समीक्षा के लिए भेजी गई।"
 
-#: market/views.py:4925
+#: market/views.py:5317
 msgid "Vehicle listing is awaiting administrator approval."
 msgstr "वाहन सूची प्रशासक की मंजूरी का इंतजार कर रही है।"
 
-#: market/views.py:4929 templates/market/account/documents.html:11
+#: market/views.py:5321 templates/market/account/documents.html:11
 #: templates/market/account/documents.html:37
 #: templates/market/dashboard.html:22
 msgid "Add a vehicle"
 msgstr "एक वाहन जोड़ें"
 
-#: market/views.py:4977
+#: market/views.py:5369
 msgid "Your bulk requirement is open for farmer offers."
 msgstr "आपकी थोक आवश्यकता किसान ऑफर के लिए खुली है।"
 
-#: market/views.py:4979
+#: market/views.py:5371
 msgid "Post a bulk requirement"
 msgstr "एक बड़ी आवश्यकता पोस्ट करें"
 
-#: market/views.py:4997
+#: market/views.py:5389
 msgid "Your offer cannot exceed the requested quantity."
 msgstr "आपका ऑफ़र अनुरोधित मात्रा से अधिक नहीं हो सकता।"
 
-#: market/views.py:5002
+#: market/views.py:5394
 msgid "You have already offered for this requirement."
 msgstr "आप पहले ही इस आवश्यकता के लिए की पेशकश कर चुके हैं।"
 
-#: market/views.py:5005
+#: market/views.py:5397
 msgid "Your offer has been sent to the company."
 msgstr "आपका प्रस्ताव कंपनी को भेज दिया गया है।"
 
-#: market/views.py:5007
+#: market/views.py:5399
 msgid "Enter a valid quantity and price for your offer."
 msgstr "अपने ऑफ़र के लिए वैध मात्रा और कीमत दर्ज करें।"
 
-#: market/views.py:5028
+#: market/views.py:5420
 msgid "This offer is no longer available."
 msgstr "यह ऑफ़र अब उपलब्ध नहीं है.."
 
-#: market/views.py:5052
+#: market/views.py:5444
 msgid "Farmer offer accepted; a bulk order is now recorded."
 msgstr "किसान का प्रस्ताव स्वीकार किया गया; एक थोक ऑर्डर अब रिकॉर्ड किया गया है।"
 
-#: market/views.py:5117
+#: market/views.py:5509
 msgid "Enter a valid pickup time and distance."
 msgstr "वैध पिकअप समय और दूरी दर्ज करें।"
 
-#: market/views.py:5130
+#: market/views.py:5522
 msgid "Booking request sent. Your phone will be shared after approval."
 msgstr "बुकिंग अनुरोध भेजा गया अनुमोदन के बाद आपका फ़ोन साझा किया जाएगा।"
 
-#: market/views.py:5150
+#: market/views.py:5542
 msgid "This booking action is not available."
 msgstr "यह बुकिंग कार्रवाई उपलब्ध नहीं है.."
 
-#: market/views.py:5160
+#: market/views.py:5552
 #, python-format
 msgid "Booking %(status)s."
 msgstr "बुकिंग की स्थिति: %(status)s।"
 
-#: market/views.py:5170
+#: market/views.py:5562
 msgid ""
 "Upload a current driving licence and wait for Super Admin approval before "
 "going available."
@@ -3022,7 +3069,7 @@ msgstr ""
 "उपलब्ध होने से पहले वर्तमान ड्राइविंग लाइसेंस अपलोड करें और सुपर एडमिन की स्वीकृति की "
 "प्रतीक्षा करें।"
 
-#: market/views.py:5193
+#: market/views.py:5585
 msgid ""
 "A current Super Admin-approved driving licence is required to accept "
 "delivery tasks."
@@ -3030,72 +3077,84 @@ msgstr ""
 "डिलीवरी कार्य स्वीकार करने के लिए सुपर एडमिन द्वारा स्वीकृत वर्तमान ड्राइविंग लाइसेंस "
 "आवश्यक है।"
 
-#: market/views.py:5196
+#: market/views.py:5588
 msgid "Set your delivery availability to available before accepting a task."
 msgstr "किसी कार्य को स्वीकार करने से पहले अपनी डिलीवरी उपलब्धता को उपलब्ध पर सेट करें।"
 
-#: market/views.py:5219 market/views.py:5258
+#: market/views.py:5611 market/views.py:5650
 msgid "The database is busy. Please retry accepting this task."
 msgstr "डेटाबेस व्यस्त है कृपया इस कार्य को स्वीकार करने का पुनः प्रयास करें।"
 
-#: market/views.py:5241
+#: market/views.py:5633
 msgid ""
 "Another partner accepted this task, or you already have an active delivery."
 msgstr ""
 "किसी अन्य भागीदार ने इस कार्य को स्वीकार कर लिया है, या आपके पास पहले से ही एक सक्रिय "
 "डिलीवरी है।"
 
-#: market/views.py:5252
+#: market/views.py:5644
 msgid ""
 "You already have an active delivery or another partner accepted this task."
 msgstr ""
 "आपके पास पहले से ही सक्रिय डिलीवरी है या किसी अन्य भागीदार ने इस कार्य को स्वीकार कर "
 "लिया है।"
 
-#: market/views.py:5260
+#: market/views.py:5652
 msgid "Delivery task accepted."
 msgstr "डिलिवरी कार्य स्वीकृत.."
 
-#: market/views.py:5300
+#: market/views.py:5692
 msgid "A review has already been submitted for this order."
 msgstr "इस आदेश के लिए एक समीक्षा पहले ही सबमिट की जा चुकी है।"
 
-#: market/views.py:5303
+#: market/views.py:5695
 msgid "Thank you for reviewing your order."
 msgstr "अपने आदेश की समीक्षा करने के लिए धन्यवाद।"
 
-#: market/views.py:5305
+#: market/views.py:5697
 msgid "Choose a rating from 1 to 5."
 msgstr "1 से 5 तक रेटिंग चुनें।"
 
-#: market/views.py:5335
+#: market/views.py:5727
 msgid "Payment verified successfully."
 msgstr "भुगतान सफलतापूर्वक सत्यापित.."
 
-#: market/views.py:5366
+#: market/views.py:5758
 msgid "Laboratory payment verified."
 msgstr "प्रयोगशाला भुगतान सत्यापित।"
 
-#: market/views.py:5431
-#| msgid "You have not created any listings yet."
+#: market/views.py:5822 market/views.py:5853
 msgid "Your approved account cannot upload listing media."
 msgstr "आपका स्वीकृत खाता सूची का मीडिया अपलोड नहीं कर सकता।"
 
-#: market/views.py:5433
-#| msgid ""
-#| "Required documents must be approved and current before you can create or "
-#| "edit listings. Review their status on the Documents page."
+#: market/views.py:5824
 msgid ""
 "Required documents must be approved and current before uploading listing "
 "media."
 msgstr ""
-"लिस्टिंग मीडिया अपलोड करने से पहले आवश्यक दस्तावेज़ों की मंज़ूरी और वैधता आवश्यक है। "
-"दस्तावेज़ पृष्ठ पर स्थिति देखें।"
+"लिस्टिंग मीडिया अपलोड करने से पहले आवश्यक दस्तावेज़ों की मंज़ूरी और वैधता आवश्यक है। दस्तावेज़ "
+"पृष्ठ पर स्थिति देखें।"
 
-#: market/views.py:5439
-#| msgid "This listing is no longer available."
+#: market/views.py:5831
 msgid "This listing does not belong to your account."
 msgstr "यह सूची आपके खाते से संबंधित नहीं है।"
+
+#: market/views.py:5839
+#, fuzzy
+#| msgid ""
+#| "Configure a restricted Cloudinary upload preset before uploading media."
+msgid "Choose a listing before uploading media."
+msgstr "Media अपलोड करने से पहले एक प्रतिबंधित क्लाउडिनरी अपलोड प्रीसेट कॉन्फ़िगर करें।"
+
+#: market/views.py:5843
+#, fuzzy
+#| msgid "This listing is no longer available."
+msgid "This listing is not available for editing."
+msgstr "यह सूची अब उपलब्ध नहीं है।"
+
+#: market/views.py:5848
+msgid "The listing owner must have current approved documents."
+msgstr "सूची के मालिक के दस्तावेज़ मौजूदा और मंज़ूर होने चाहिए।"
 
 #: templates/403.html:10
 msgid "403 Forbidden"
@@ -3442,9 +3501,9 @@ msgid "Submit document for review"
 msgstr "समीक्षा के लिए दस्तावेज़ सबमिट करें"
 
 #: templates/market/account_status.html:34
-#: templates/market/area_admin_item_detail.html:14
+#: templates/market/area_admin_item_detail.html:16
 #: templates/market/area_admin_user_detail.html:11
-#: templates/market/profile.html:86 templates/market/super_admin_review.html:20
+#: templates/market/profile.html:86 templates/market/super_admin_review.html:24
 msgid "Secure download"
 msgstr "सुरक्षित डाउनलोड"
 
@@ -3574,7 +3633,7 @@ msgstr "उपयोगकर्ताओं के पृष्ठ"
 #: templates/market/area_admin_dashboard.html:24
 #: templates/market/area_admin_dashboard.html:34
 #: templates/market/area_admin_dashboard.html:48
-#: templates/market/my_listings.html:50
+#: templates/market/my_listings.html:54
 #: templates/market/super_admin_dashboard.html:9
 #: templates/market/super_admin_dashboard.html:10
 #: templates/market/super_admin_dashboard.html:13
@@ -3586,7 +3645,7 @@ msgstr "पिछला"
 #: templates/market/area_admin_dashboard.html:24
 #: templates/market/area_admin_dashboard.html:34
 #: templates/market/area_admin_dashboard.html:48
-#: templates/market/my_listings.html:51
+#: templates/market/my_listings.html:55
 #: templates/market/super_admin_dashboard.html:9
 #: templates/market/super_admin_dashboard.html:10
 #: templates/market/super_admin_dashboard.html:13
@@ -3599,7 +3658,7 @@ msgstr "%(total)s में से पृष्ठ %(current)s"
 #: templates/market/area_admin_dashboard.html:24
 #: templates/market/area_admin_dashboard.html:34
 #: templates/market/area_admin_dashboard.html:48
-#: templates/market/my_listings.html:52
+#: templates/market/my_listings.html:56
 #: templates/market/super_admin_dashboard.html:9
 #: templates/market/super_admin_dashboard.html:10
 #: templates/market/super_admin_dashboard.html:13
@@ -3753,7 +3812,7 @@ msgstr "एचपी ·"
 
 #: templates/market/area_admin_dealer_review.html:14
 #: templates/market/area_admin_dealer_review.html:32
-#: templates/market/area_admin_item_detail.html:16
+#: templates/market/area_admin_item_detail.html:18
 msgid ""
 "Area Administrators can inspect these records but only the Super Admin can "
 "approve them."
@@ -3825,52 +3884,96 @@ msgstr "केवल-पठन क्षेत्र समीक्षा"
 msgid "Submitted item details"
 msgstr "जमा की गई वस्तु का विवरण"
 
-#: templates/market/area_admin_item_detail.html:10
-#: templates/market/super_admin_review.html:12
-msgid "Seller's proposed listing changes"
-msgstr "विक्रेता द्वारा प्रस्तावित सूची में बदलाव"
+#: templates/market/area_admin_item_detail.html:9
+#: templates/market/my_listings.html:28
+#: templates/market/super_admin_review.html:9
+msgid "Listing sections"
+msgstr "सूची के अनुभाग"
 
-#: templates/market/area_admin_item_detail.html:10
-msgid "Proposed listing image"
-msgstr "प्रस्तावित सूची की छवि"
+#: templates/market/area_admin_item_detail.html:9
+#: templates/market/super_admin_review.html:9
+msgid "Details"
+msgstr "विवरण"
+
+#: templates/market/area_admin_item_detail.html:9
+#: templates/market/area_admin_item_detail.html:19
+#: templates/market/my_listings.html:28 templates/market/my_listings.html:47
+#: templates/market/super_admin_review.html:9
+#: templates/market/super_admin_review.html:26
+msgid "History"
+msgstr "इतिहास"
 
 #: templates/market/area_admin_item_detail.html:11
+#: templates/market/super_admin_review.html:12
+msgid "Edit"
+msgstr "संपादित करें"
+
+#: templates/market/area_admin_item_detail.html:12
+#: templates/market/my_listings.html:30 templates/market/my_listings.html:44
+msgid "Changes pending approval"
+msgstr "बदलाव मंज़ूरी के लिए लंबित हैं"
+
+#: templates/market/area_admin_item_detail.html:12
+#: templates/market/my_listings.html:31
 #: templates/market/super_admin_review.html:14
+msgid "Changed by"
+msgstr "बदलाव करने वाला"
+
+#: templates/market/area_admin_item_detail.html:12
+#: templates/market/my_listings.html:39
+#: templates/market/super_admin_review.html:14
+msgid "Proposed listing photo"
+msgstr "प्रस्तावित सूची की छवि"
+
+#: templates/market/area_admin_item_detail.html:13
+#: templates/market/super_admin_review.html:18
 msgid "Submitted listing image"
 msgstr "जमा की गई सूची की छवि"
 
-#: templates/market/area_admin_item_detail.html:13
-#: templates/market/super_admin_review.html:16
+#: templates/market/area_admin_item_detail.html:15
+#: templates/market/super_admin_review.html:20
 msgid "Uploaded photos"
 msgstr "अपलोड की गई तस्वीरें"
 
-#: templates/market/area_admin_item_detail.html:13
-#: templates/market/super_admin_review.html:13
-#: templates/market/super_admin_review.html:16
+#: templates/market/area_admin_item_detail.html:15
+#: templates/market/super_admin_review.html:17
+#: templates/market/super_admin_review.html:20
 msgid "Submitted listing photo"
 msgstr "सूची के साथ जमा की गई तस्वीर"
 
-#: templates/market/area_admin_item_detail.html:15
-#: templates/market/super_admin_review.html:19
+#: templates/market/area_admin_item_detail.html:17
+#: templates/market/super_admin_review.html:23
 msgid "Open private RC document"
 msgstr "निजी आरसी दस्तावेज़ खोलें"
 
-#: templates/market/area_admin_item_detail.html:15
-#: templates/market/super_admin_review.html:19
+#: templates/market/area_admin_item_detail.html:17
+#: templates/market/super_admin_review.html:23
 msgid "Open private insurance document"
 msgstr "निजी बीमा दस्तावेज़ खोलें"
 
-#: templates/market/area_admin_item_detail.html:17
+#: templates/market/area_admin_item_detail.html:19
 #: templates/market/area_admin_user_detail.html:13
-#: templates/market/super_admin_review.html:22
+#: templates/market/super_admin_review.html:26
 msgid "Decision history"
 msgstr "निर्णय इतिहास"
 
-#: templates/market/area_admin_item_detail.html:18
-#: templates/market/area_admin_user_detail.html:13
-#: templates/market/super_admin_review.html:22
-msgid "No decisions have been recorded."
-msgstr "कोई निर्णय दर्ज नहीं है।"
+#: templates/market/area_admin_item_detail.html:20
+#: templates/market/my_listings.html:47
+#: templates/market/super_admin_review.html:26
+msgid "Old values"
+msgstr "पुराने मान"
+
+#: templates/market/area_admin_item_detail.html:20
+#: templates/market/my_listings.html:47
+#: templates/market/super_admin_review.html:26
+msgid "New values"
+msgstr "नए मान"
+
+#: templates/market/area_admin_item_detail.html:20
+#: templates/market/my_listings.html:47
+#: templates/market/super_admin_review.html:26
+msgid "No listing history has been recorded."
+msgstr "सूची का कोई इतिहास दर्ज नहीं है।"
 
 #: templates/market/area_admin_user_detail.html:3
 msgid "Review user account"
@@ -3881,7 +3984,7 @@ msgid "Area-limited account review"
 msgstr "क्षेत्र-सीमित खाते की समीक्षा"
 
 #: templates/market/area_admin_user_detail.html:9
-#: templates/market/super_admin_review.html:9
+#: templates/market/super_admin_review.html:10
 msgid "Applicant profile photo"
 msgstr "आवेदक की प्रोफ़ाइल फ़ोटो"
 
@@ -3911,9 +4014,13 @@ msgid "Record account decision"
 msgstr "खाते पर निर्णय दर्ज करें"
 
 #: templates/market/area_admin_user_detail.html:12
-#: templates/market/super_admin_review.html:21
+#: templates/market/super_admin_review.html:25
 msgid "Save decision"
 msgstr "निर्णय सहेजें"
+
+#: templates/market/area_admin_user_detail.html:13
+msgid "No decisions have been recorded."
+msgstr "कोई निर्णय दर्ज नहीं है।"
 
 #: templates/market/base.html:12 templates/market/base.html:22
 #: templates/market/dealer_invoice.html:7
@@ -4750,6 +4857,7 @@ msgstr "आदेश स्वीकार करें"
 #: templates/market/dashboard.html:35
 #: templates/market/dealer_dashboard_panels.html:51
 #: templates/market/dealer_dashboard_panels.html:61
+#: templates/market/super_admin_review.html:15
 msgid "Rejection reason"
 msgstr "अस्वीकृति का कारण"
 
@@ -5118,11 +5226,11 @@ msgstr "स्वीकृत उपकरण ऑर्डर यहां द�
 
 #: templates/market/dealer_listing_form.html:7
 msgid ""
-"New listings stay private until an Area Administrator approves them. "
-"Uploaded photos and videos must be your dealership's own media."
+"New listings stay private until the Super Admin approves them. Uploaded "
+"photos and videos must be your own media."
 msgstr ""
-"नई लिस्टिंग तब तक निजी रहती है जब तक कि क्षेत्र प्रशासक उन्हें मंजूरी नहीं दे देता अपलोड की "
-"गई तस्वीरें और वीडियो आपके डीलरशिप का अपना मीडिया होना चाहिए।"
+"सुपर एडमिन की मंज़ूरी मिलने तक नई सूचियाँ निजी रहती हैं। अपलोड किए गए फ़ोटो और वीडियो "
+"आपके अपने होने चाहिए।"
 
 #: templates/market/dealer_listing_form.html:18
 msgid "Used tractor RC (private PDF)"
@@ -5323,6 +5431,12 @@ msgid "Back to sign in"
 msgstr "साइन इन करने के लिए वापस जाएँ"
 
 #: templates/market/form_page.html:6
+#, fuzzy
+#| msgid "Back to sign in"
+msgid "← Back to listing"
+msgstr "साइन इन करने के लिए वापस जाएँ"
+
+#: templates/market/form_page.html:6
 msgid "← Dashboard"
 msgstr "← डैशबोर्ड"
 
@@ -5334,7 +5448,9 @@ msgstr "InnovateFarmEasy360 कार्यक्षेत्र"
 msgid ""
 "Cloudinary is not configured. You can still save listing details without "
 "uploading new media."
-msgstr "Cloudinary कॉन्फ़िगर नहीं है। आप नया मीडिया अपलोड किए बिना सूची का विवरण सहेज सकते हैं।"
+msgstr ""
+"Cloudinary कॉन्फ़िगर नहीं है। आप नया मीडिया अपलोड किए बिना सूची का विवरण सहेज सकते "
+"हैं।"
 
 #: templates/market/form_page.html:28
 msgid "Save"
@@ -5539,24 +5655,20 @@ msgstr "शुरू हो जाओ"
 
 #: templates/market/includes/media_upload.html:7
 #: templates/market/includes/media_upload.html:18
-#| msgid "Uploaded photos"
 msgid "Upload photos"
 msgstr "फ़ोटो अपलोड करें"
 
 #: templates/market/includes/media_upload.html:9
-#| msgid "Choose an unmodified JPEG, PNG or WebP profile photo under 5 MB."
 msgid "Choose up to five JPEG, PNG or WebP photos, each up to 5 MB."
 msgstr "अधिकतम पाँच JPEG, PNG या WebP फ़ोटो चुनें; प्रत्येक 5 MB तक हो सकती है।"
 
 #: templates/market/includes/media_upload.html:10
 #: templates/market/includes/media_upload.html:21
-#| msgid "Profile photo (optional)"
 msgid "Upload video (optional)"
 msgstr "वीडियो अपलोड करें (वैकल्पिक)"
 
 #: templates/market/includes/media_upload.html:12
 #: templates/market/includes/media_upload.html:21
-#| msgid "JPEG, PNG or WebP, up to 5 MB."
 msgid "One MP4 or WebM video up to 50 MB."
 msgstr "एक MP4 या WebM वीडियो, अधिकतम 50 MB।"
 
@@ -5574,7 +5686,6 @@ msgstr "JPEG, PNG या WebP, 5 MB तक।"
 
 #: templates/market/includes/media_upload.html:20
 #, python-format
-#| msgid "JPEG, PNG or WebP, up to 5 MB."
 msgid "Up to %(count)s JPEG, PNG or WebP photos, each up to 5 MB."
 msgstr "अधिकतम %(count)s JPEG, PNG या WebP फ़ोटो चुनें; प्रत्येक 5 MB तक।"
 
@@ -5587,7 +5698,6 @@ msgid "Upload dealership logo"
 msgstr "डीलरशिप लोगो अपलोड करें"
 
 #: templates/market/includes/media_upload.html:24
-#| msgid "Business logo"
 msgid "Upload business logo"
 msgstr "व्यवसाय का लोगो अपलोड करें"
 
@@ -5596,12 +5706,10 @@ msgid "Upload selected media"
 msgstr "चयनित मीडिया अपलोड करें"
 
 #: templates/market/includes/media_upload.html:25
-#| msgid "Cancelled"
 msgid "Cancel upload"
 msgstr "अपलोड रद्द करें"
 
 #: templates/market/includes/media_upload.html:27
-#| msgid "In progress"
 msgid "Upload progress"
 msgstr "अपलोड की प्रगति"
 
@@ -6004,33 +6112,19 @@ msgstr "उपलब्ध मात्रा:"
 msgid "Review note:"
 msgstr "समीक्षा टिप्पणी:"
 
-#: templates/market/my_listings.html:29
-msgid "Edits awaiting Super Admin approval"
-msgstr "संपादन सुपर एडमिन की मंज़ूरी की प्रतीक्षा में"
-
-#: templates/market/my_listings.html:30
+#: templates/market/my_listings.html:33
 msgid "The public listing stays unchanged until the review is approved."
 msgstr "समीक्षा मंज़ूर होने तक सार्वजनिक सूची में कोई बदलाव नहीं होगा।"
 
-#: templates/market/my_listings.html:36
-#: templates/market/super_admin_review.html:12
-#| msgid "Proposed listing image"
-msgid "Proposed listing photo"
-msgstr "प्रस्तावित सूची की छवि"
-
-#: templates/market/my_listings.html:41
-msgid "Changes pending approval"
-msgstr "बदलाव मंज़ूरी के लिए लंबित हैं"
-
-#: templates/market/my_listings.html:42
+#: templates/market/my_listings.html:45
 msgid "Stock adjustment (use a negative number to correct)"
 msgstr "स्टॉक समायोजन (सुधार के लिए ऋणात्मक संख्या का उपयोग करें)"
 
-#: templates/market/my_listings.html:42
+#: templates/market/my_listings.html:45
 msgid "Adjust stock"
 msgstr "स्टॉक समायोजित करें"
 
-#: templates/market/my_listings.html:46
+#: templates/market/my_listings.html:50
 msgid "You have not created any listings yet."
 msgstr "आपने अभी तक कोई सूची नहीं बनाई है।"
 
@@ -6335,8 +6429,16 @@ msgid "Listings and videos waiting for review"
 msgstr "समीक्षा के लिए लंबित सूचियाँ और वीडियो"
 
 #: templates/market/super_admin_dashboard.html:14
+#, fuzzy
+#| msgid "Your listing changes are awaiting administrator approval."
+msgid "Listing changes awaiting approval"
+msgstr "आपके लिस्टिंग परिवर्तन प्रशासकीय अनुमोदन की प्रतीक्षा कर रहे हैं।"
+
 msgid "Seller edit awaiting approval"
 msgstr "विक्रेता का संपादन मंज़ूरी की प्रतीक्षा में"
+
+msgid "Area Admin edit awaiting approval"
+msgstr "क्षेत्र प्रशासक का संपादन मंज़ूरी की प्रतीक्षा में"
 
 #: templates/market/super_admin_dashboard.html:14
 msgid "Review listing"
@@ -6534,63 +6636,67 @@ msgstr "← सुपर एडमिन डैशबोर्ड"
 msgid "Review submitted item"
 msgstr "जमा की गई सामग्री की समीक्षा करें"
 
-#: templates/market/super_admin_review.html:12
+#: templates/market/super_admin_review.html:14
+msgid "Listing changes pending approval"
+msgstr "सूची के बदलाव मंज़ूरी के लिए लंबित हैं"
+
+#: templates/market/super_admin_review.html:14
+msgid "Edit reason"
+msgstr "संपादन का कारण"
+
+#: templates/market/super_admin_review.html:14
 msgid "These values are not public until you approve this update."
 msgstr "जब तक आप इस अपडेट को मंज़ूर नहीं करते, ये मान सार्वजनिक नहीं होंगे।"
 
-#: templates/market/super_admin_review.html:12
+#: templates/market/super_admin_review.html:14
 msgid "Field"
 msgstr "फ़ील्ड"
 
-#: templates/market/super_admin_review.html:12
+#: templates/market/super_admin_review.html:14
 msgid "Current value"
 msgstr "वर्तमान मान"
 
-#: templates/market/super_admin_review.html:12
+#: templates/market/super_admin_review.html:14
 msgid "Proposed value"
 msgstr "प्रस्तावित मान"
 
-#: templates/market/super_admin_review.html:12
-#| msgid "Recently approved documents"
+#: templates/market/super_admin_review.html:14
 msgid "Current approved media"
 msgstr "वर्तमान स्वीकृत मीडिया"
 
-#: templates/market/super_admin_review.html:12
-#| msgid "Submitted listing photo"
+#: templates/market/super_admin_review.html:14
 msgid "Current listing photo"
 msgstr "सूची के साथ जमा की गई तस्वीर"
 
-#: templates/market/super_admin_review.html:12
+#: templates/market/super_admin_review.html:14
 msgid "No current media."
 msgstr "कोई मौजूदा मीडिया नहीं है।"
 
-#: templates/market/super_admin_review.html:12
-#| msgid "Proposed value"
+#: templates/market/super_admin_review.html:14
 msgid "Proposed media"
 msgstr "प्रस्तावित मीडिया"
 
-#: templates/market/super_admin_review.html:12
+#: templates/market/super_admin_review.html:14
 msgid "No proposed media."
 msgstr "कोई प्रस्तावित मीडिया नहीं है।"
 
-#: templates/market/super_admin_review.html:13
-#| msgid "Submitted"
+#: templates/market/super_admin_review.html:17
 msgid "Submitted media"
 msgstr "जमा किया गया मीडिया"
 
-#: templates/market/super_admin_review.html:17
+#: templates/market/super_admin_review.html:21
 msgid "Open private driving licence"
 msgstr "निजी ड्राइविंग लाइसेंस खोलें"
 
-#: templates/market/super_admin_review.html:18
+#: templates/market/super_admin_review.html:22
 msgid "Open private accreditation document"
 msgstr "निजी मान्यता दस्तावेज़ खोलें"
 
-#: templates/market/super_admin_review.html:20
+#: templates/market/super_admin_review.html:24
 msgid "Private documents"
 msgstr "निजी दस्तावेज़"
 
-#: templates/market/super_admin_review.html:21
+#: templates/market/super_admin_review.html:25
 msgid "This record is read only or no further decision is available."
 msgstr "यह रिकॉर्ड केवल पढ़ने के लिए है या इस पर कोई और निर्णय उपलब्ध नहीं है।"
 
@@ -6785,28 +6891,38 @@ msgstr "खाता सत्यापित करें और सक्र�
 msgid "Send a new code"
 msgstr "एक नया कोड भेजें"
 
-msgid "New listings stay private until the Super Admin approves them. Uploaded photos and videos must be your own media."
-msgstr "सुपर एडमिन की मंज़ूरी मिलने तक नई सूचियाँ निजी रहती हैं। अपलोड किए गए फ़ोटो और वीडियो आपके अपने होने चाहिए।"
+#, python-format
+#~ msgid "Choose no more than %(count)s photos."
+#~ msgstr "अधिकतम %(count)s फ़ोटो चुनें।"
 
-msgid "Your password can’t be too similar to your other personal information."
-msgstr "आपका पासवर्ड आपकी अन्य निजी जानकारी से बहुत मिलता-जुलता नहीं होना चाहिए।"
+#~ msgid "Seller's proposed listing changes"
+#~ msgstr "विक्रेता द्वारा प्रस्तावित सूची में बदलाव"
 
-msgid "Your password must contain at least %(min_length)d character."
-msgid_plural "Your password must contain at least %(min_length)d characters."
-msgstr[0] "आपके पासवर्ड में कम से कम %(min_length)d अक्षर होना चाहिए।"
-msgstr[1] "आपके पासवर्ड में कम से कम %(min_length)d अक्षर होने चाहिए।"
+#~ msgid "Proposed listing image"
+#~ msgstr "प्रस्तावित सूची की छवि"
 
-msgid "Your password can’t be a commonly used password."
-msgstr "आपका पासवर्ड आमतौर पर इस्तेमाल किया जाने वाला पासवर्ड नहीं होना चाहिए।"
+#~ msgid ""
+#~ "New listings stay private until an Area Administrator approves them. "
+#~ "Uploaded photos and videos must be your dealership's own media."
+#~ msgstr ""
+#~ "नई लिस्टिंग तब तक निजी रहती है जब तक कि क्षेत्र प्रशासक उन्हें मंजूरी नहीं दे देता अपलोड "
+#~ "की गई तस्वीरें और वीडियो आपके डीलरशिप का अपना मीडिया होना चाहिए।"
 
-msgid "Your password can’t be entirely numeric."
-msgstr "आपका पासवर्ड पूरी तरह से अंकों में नहीं हो सकता।"
+#~ msgid "Edits awaiting Super Admin approval"
+#~ msgstr "संपादन सुपर एडमिन की मंज़ूरी की प्रतीक्षा में"
 
-msgid "Enter the same password as before, for verification."
-msgstr "पुष्टि के लिए पहले जैसा ही पासवर्ड दर्ज करें।"
+#~ msgid ""
+#~ "Your password can’t be too similar to your other personal information."
+#~ msgstr "आपका पासवर्ड आपकी अन्य निजी जानकारी से बहुत मिलता-जुलता नहीं होना चाहिए।"
 
-#~ msgid "Listing photos"
-#~ msgstr "फ़ोटो सूचीबद्ध करना"
+#~ msgid "Your password can’t be a commonly used password."
+#~ msgstr "आपका पासवर्ड आमतौर पर इस्तेमाल किया जाने वाला पासवर्ड नहीं होना चाहिए।"
+
+#~ msgid "Your password can’t be entirely numeric."
+#~ msgstr "आपका पासवर्ड पूरी तरह से अंकों में नहीं हो सकता।"
+
+#~ msgid "Enter the same password as before, for verification."
+#~ msgstr "पुष्टि के लिए पहले जैसा ही पासवर्ड दर्ज करें।"
 
 #~ msgid ""
 #~ "Up to eight images, each under 10 MB. Tractor listings may include a "
@@ -6837,10 +6953,6 @@ msgstr "पुष्टि के लिए पहले जैसा ही प
 
 #~ msgid "Choose one of your vehicles."
 #~ msgstr "अपने वाहनों में से एक चुनें।"
-
-#~ msgid ""
-#~ "Configure a restricted Cloudinary upload preset before uploading media."
-#~ msgstr "Media अपलोड करने से पहले एक प्रतिबंधित क्लाउडिनरी अपलोड प्रीसेट कॉन्फ़िगर करें।"
 
 #~ msgid ""
 #~ "Configure Cloudinary and a restricted upload preset before submitting "

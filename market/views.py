@@ -47,6 +47,7 @@ from .forms import (
     AreaAdminApplicationForm,
     AreaAdminApplicationReviewForm,
     AreaScopeForm,
+    AdminListingRevisionForm,
     BulkRequirementForm,
     ComplaintActionForm,
     ComplaintForm,
@@ -1600,7 +1601,7 @@ def area_admin_dashboard(request):
         area_scope_query(scopes, "user__district", "user__pincode")
     ).select_related("user") if area_admin_can(request.user, "documents") else VerificationDocument.objects.none()
     listings = Listing.objects.filter(
-        area_scope_query(scopes, "district", "seller__pincode")
+        area_scope_query(scopes, "seller__district", "seller__pincode")
     ).select_related("seller") if area_admin_can(request.user, "listings") else Listing.objects.none()
     tractor_dealer_listings = TractorListing.objects.filter(
         area_scope_query(scopes, "district", "dealer__pincode")
@@ -1705,10 +1706,26 @@ def area_admin_dashboard(request):
     )
 
 
+def admin_editable_listing(user, listing_id):
+    listings = Listing.objects.select_related("seller")
+    if is_super_admin(user):
+        return get_object_or_404(listings, pk=listing_id)
+    if user.role != User.Role.AREA_ADMIN or not area_admin_can(user, "listings"):
+        raise PermissionDenied
+    scopes = area_admin_scopes(user)
+    return get_object_or_404(
+        listings.filter(
+            area_scope_query(scopes, "seller__district", "seller__pincode")
+        ),
+        pk=listing_id,
+    )
+
+
 @role_required(User.Role.AREA_ADMIN)
 def area_admin_record_detail(request, kind, object_id):
     scopes = area_admin_scopes(request.user)
     pending_listing_changes = []
+    can_edit_listing = False
     if kind == "document" and area_admin_can(request.user, "documents"):
         item = get_object_or_404(
             VerificationDocument.objects.select_related("user").filter(
@@ -1729,10 +1746,11 @@ def area_admin_record_detail(request, kind, object_id):
     elif kind == "listing" and area_admin_can(request.user, "listings"):
         item = get_object_or_404(
             Listing.objects.select_related("seller").filter(
-                area_scope_query(scopes, "district", "seller__pincode")
+                area_scope_query(scopes, "seller__district", "seller__pincode")
             ),
             pk=object_id,
         )
+        can_edit_listing = not bool(item.pending_changes)
         item_user = item.seller
         details = [
             (_("Owner"), item.seller.email),
@@ -1819,13 +1837,13 @@ def area_admin_record_detail(request, kind, object_id):
         )
         item_user = item.seller
         details = [
-            (_("Order"), f"#{item.pk} · {item.listing.title}"),
+            (_("Order"), f"#{item.pk} · {item.listing_title}"),
             (_("Buyer"), item.buyer.email),
             (_("Seller"), item.seller.email),
             (_("Quantity"), item.quantity),
             (_("Total"), item.total),
             (_("Status"), item.get_status_display()),
-            (_("District"), item.listing.district),
+            (_("District"), item.listing_district),
             (_("Created"), item.created_at),
         ]
     else:
@@ -1834,7 +1852,9 @@ def area_admin_record_detail(request, kind, object_id):
     review_history = AdminAuditLog.objects.filter(
         target_type=item.__class__.__name__,
         target_id=str(item.pk),
-    ).select_related("actor")[:25]
+    ).select_related("actor")
+    if kind != "listing":
+        review_history = review_history[:25]
     return render(
         request,
         "market/area_admin_item_detail.html",
@@ -1846,6 +1866,10 @@ def area_admin_record_detail(request, kind, object_id):
             "pending_listing_changes": pending_listing_changes,
             "photos": photos if isinstance(photos, list) else [],
             "review_history": review_history,
+            "can_edit_listing": can_edit_listing,
+            "pending_listing_actor": (item.pending_actor or item.seller) if kind == "listing" else None,
+            "pending_listing_submitted_at": item.pending_submitted_at if kind == "listing" else None,
+            "pending_listing_reason": item.pending_reason if kind == "listing" else "",
         },
     )
 
@@ -2100,7 +2124,7 @@ def super_admin_dashboard(request):
     ).select_related("user")
     listings = Listing.objects.filter(
         Q(status=Listing.Status.PENDING) | ~Q(pending_changes={})
-    ).select_related("seller")
+    ).select_related("seller", "pending_actor")
     all_listings = Listing.objects.select_related("seller").order_by("-created_at")
     orders = Order.objects.select_related("listing", "buyer", "seller").order_by("-created_at")
     if listing_status in Listing.Status.values:
@@ -2274,6 +2298,9 @@ def super_admin_review(request, kind, object_id):
     pending_listing_changes = []
     pending_listing_media = []
     current_listing_media = []
+    pending_listing_actor = None
+    pending_listing_reason = ""
+    pending_listing_submitted_at = None
     if kind == "area-admin-application":
         item = get_object_or_404(
             AreaAdminApplication.objects.select_related("user"),
@@ -2423,6 +2450,9 @@ def super_admin_review(request, kind, object_id):
                     }
                 ]
                 pending_listing_media = item.pending_changes.get("media_assets", [])
+                pending_listing_actor = item.pending_actor or item.seller
+                pending_listing_reason = item.pending_reason
+                pending_listing_submitted_at = item.pending_submitted_at
             if kind == "listing":
                 current_listing_media = _listing_media_assets(item)
         elif kind == "vehicle":
@@ -2458,10 +2488,10 @@ def super_admin_review(request, kind, object_id):
             ]
         elif kind == "order":
             details = [
-                (_("Order"), f"#{item.pk} · {item.listing.title}"),
+                (_("Order"), f"#{item.pk} · {item.listing_title}"),
                 (_("Buyer"), item.buyer.email),
                 (_("Seller"), item.seller.email),
-                (_("District"), item.listing.district),
+                (_("District"), item.listing_district),
                 (_("Quantity"), item.quantity),
                 (_("Total"), item.total),
                 (_("Status"), item.get_status_display()),
@@ -2474,7 +2504,10 @@ def super_admin_review(request, kind, object_id):
     review_history = AdminAuditLog.objects.filter(
         target_type=item.__class__.__name__,
         target_id=str(item.pk),
-    ).select_related("actor")[:25]
+    ).select_related("actor")
+    if kind != "listing":
+        review_history = review_history[:25]
+    decision_result = None
     if request.method == "POST" and form is not None and form.is_valid():
         action = form.cleaned_data["action"]
         reason = form.cleaned_data.get("reason", "").strip()
@@ -2634,9 +2667,17 @@ def super_admin_review(request, kind, object_id):
                     if status == User.AccountStatus.APPROVED:
                         notify_professional_review(target)
                 else:
-                    _decide_super_admin_asset(request, kind, item, action, reason)
+                    decision_result = _decide_super_admin_asset(
+                        request, kind, item, action, reason
+                    )
         except PermissionDenied:
             raise
+        if decision_result is False:
+            messages.error(
+                request,
+                _("You cannot approve your own listing revision. The attempt was recorded."),
+            )
+            return redirect("super_admin_review", kind=kind, object_id=item.pk)
         messages.success(request, _("The review decision was saved."))
         return redirect("super_admin_dashboard")
     private_documents = item_user.verification_documents.order_by("-submitted_at") if item_user else []
@@ -2654,8 +2695,14 @@ def super_admin_review(request, kind, object_id):
             "pending_listing_changes": pending_listing_changes,
             "pending_listing_media": pending_listing_media,
             "current_listing_media": current_listing_media,
+            "pending_listing_actor": pending_listing_actor,
+            "pending_listing_reason": pending_listing_reason,
+            "pending_listing_submitted_at": pending_listing_submitted_at,
+            "can_edit_listing": kind == "listing" and not bool(item.pending_changes),
             "profile_photo_url": getattr(item_user, "profile_photo_url", ""),
             "decision_available": bool(form and form.fields["action"].choices),
+            "standard_decision_form": bool(form and form.fields["action"].choices)
+            and (kind != "listing" or not bool(item.pending_changes)),
             "form": form,
         },
     )
@@ -2690,6 +2737,27 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         pending = not locked_item.approved
     else:
         raise Http404
+    revision_actor = locked_item.pending_actor if kind == "listing" else None
+    if (
+        kind == "listing"
+        and action == "approve"
+        and (
+            owner.pk == request.user.pk
+            or locked_item.pending_actor_id == request.user.pk
+        )
+    ):
+        record_admin_action(
+            request.user,
+            "listing_revision_self_approval_blocked",
+            locked_item,
+            f"Super Admin approval blocked for own listing revision #{locked_item.pk}.",
+            request,
+            {
+                "reason": locked_item.pending_reason,
+                "requested_by": revision_actor.email if revision_actor else owner.email,
+            },
+        )
+        return False
     can_revoke = (
         kind == "document"
         and action == "revoke"
@@ -2784,7 +2852,16 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         if not locked_item.pending_changes and locked_item.status != Listing.Status.PENDING:
             raise PermissionDenied
         is_revision = bool(locked_item.pending_changes)
-        previous_media = _listing_media_assets(locked_item)
+        old_values = _listing_revision_values(locked_item)
+        revision_reason = locked_item.pending_reason
+        proposed_values = {
+            field_name: value
+            for field_name, value in locked_item.pending_changes.items()
+            if field_name in {
+                "title", "description", "category", "price", "unit", "district",
+                "media_assets",
+            }
+        }
         if action == "approve":
             changes = locked_item.pending_changes
             allowed_fields = {
@@ -2794,27 +2871,34 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
             for field_name, value in changes.items():
                 if field_name in allowed_fields:
                     setattr(locked_item, field_name, value)
-            next_media = changes.get("media_assets", previous_media) if is_revision else previous_media
+            next_media = changes.get("media_assets", old_values["media_assets"]) if is_revision else old_values["media_assets"]
             _set_listing_primary_media(locked_item, next_media)
-            locked_item.pending_changes = {}
-            if not is_revision:
+            if locked_item.status in {Listing.Status.PENDING, Listing.Status.REJECTED}:
                 locked_item.status = Listing.Status.APPROVED
                 locked_item.active = True
                 locked_item.verified = True
+            locked_item.pending_changes = {}
+            locked_item.pending_reason = ""
+            locked_item.pending_actor = None
+            locked_item.pending_submitted_at = None
             locked_item.review_reason = ""
             if is_revision:
                 _schedule_listing_media_cleanup(
-                    [asset for asset in previous_media if asset.get("public_id") not in {
+                    [asset for asset in old_values["media_assets"] if asset.get("public_id") not in {
                         item.get("public_id") for item in next_media
                     }]
                 )
+            new_values = _listing_revision_values(locked_item)
         else:
             rejected_media = (
                 locked_item.pending_changes.get("media_assets", [])
                 if is_revision
-                else previous_media
+                else old_values["media_assets"]
             )
             locked_item.pending_changes = {}
+            locked_item.pending_reason = ""
+            locked_item.pending_actor = None
+            locked_item.pending_submitted_at = None
             if not is_revision and locked_item.status == Listing.Status.PENDING:
                 locked_item.status = Listing.Status.REJECTED
                 locked_item.active = False
@@ -2824,17 +2908,35 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
                 locked_item.media_type = Listing.MediaType.IMAGE
             _schedule_listing_media_cleanup(
                 [asset for asset in rejected_media if asset.get("public_id") not in {
-                    item.get("public_id") for item in previous_media
+                    item.get("public_id") for item in old_values["media_assets"]
                 }]
                 if is_revision
                 else rejected_media
             )
             locked_item.review_reason = reason
+            new_values = _listing_revision_values(locked_item)
+        decision = "approved" if action == "approve" else "rejected"
         locked_item.save(update_fields=[
             "title", "description", "category", "price",
             "unit", "district", "image_url", "media_type", "media_assets", "pending_changes",
-            "status", "active", "verified", "review_reason",
+            "status", "active", "verified", "review_reason", "pending_reason",
+            "pending_actor", "pending_submitted_at",
         ])
+        _record_listing_history(
+            request,
+            request.user,
+            locked_item,
+            f"listing_{'revision_' if is_revision else ''}{decision}",
+            f"Super Admin {decision} listing #{locked_item.pk}.",
+            reason=reason,
+            old_values=old_values,
+            new_values=new_values,
+            extra_details={
+                "revision_reason": revision_reason,
+                "requested_by": revision_actor.email if revision_actor else owner.email,
+                "proposed_values": proposed_values,
+            },
+        )
     elif kind in {"vehicle", "tractor", "equipment"}:
         approved_status = Vehicle.Status.APPROVED if kind == "vehicle" else Listing.Status.APPROVED
         rejected_status = Vehicle.Status.REJECTED if kind == "vehicle" else Listing.Status.REJECTED
@@ -2863,24 +2965,45 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         )
         if changed != 1:
             raise PermissionDenied
-    record_admin_action(
-        request.user,
-        f"{kind.replace('-', '_')}_{action}",
-        locked_item,
-        f"Super Admin {action}d {kind} #{locked_item.pk}",
-        request,
-        {"reason": reason},
-    )
+    if kind != "listing":
+        record_admin_action(
+            request.user,
+            f"{kind.replace('-', '_')}_{action}",
+            locked_item,
+            f"Super Admin {action}d {kind} #{locked_item.pk}",
+            request,
+            {"reason": reason},
+        )
+    if (
+        kind == "listing"
+        and is_revision
+        and revision_actor
+        and revision_actor.role == User.Role.AREA_ADMIN
+    ):
+        if action == "approve":
+            notification = lambda: _(
+                "The Area Administrator's changes to your listing were approved. "
+                "Edit reason: %(reason)s"
+            ) % {"reason": revision_reason}
+        else:
+            notification = lambda: _(
+                "The Area Administrator's listing changes were rejected. "
+                "Edit reason: %(edit_reason)s. Decision reason: %(decision_reason)s"
+            ) % {"edit_reason": revision_reason, "decision_reason": reason}
+    else:
+        notification = (
+            lambda: _("Your submitted item was approved.")
+            if action == "approve"
+            else _("Your approved document was revoked. Reason: %(reason)s.") % {"reason": reason}
+            if action == "revoke"
+            else _(
+                "Your submitted item was rejected. Reason: %(reason)s. "
+                "Update it and submit it for review again."
+            ) % {"reason": reason}
+        )
     notify(
         owner,
-        lambda: _("Your submitted item was approved.")
-        if action == "approve"
-        else _("Your approved document was revoked. Reason: %(reason)s.") % {"reason": reason}
-        if action == "revoke"
-        else _(
-            "Your submitted item was rejected. Reason: %(reason)s. "
-            "Update it and submit it for review again."
-        ) % {"reason": reason},
+        notification,
         reverse("account_documents")
         if kind == "document"
         else reverse("my_listings")
@@ -4274,11 +4397,21 @@ def my_listings(request):
         listings = listings.filter(status=status)
     if category in Listing.Category.values:
         listings = listings.filter(category=category)
+    page = Paginator(listings, 20).get_page(request.GET.get("page"))
+    listing_ids = [str(listing.pk) for listing in page.object_list]
+    listing_history = {}
+    for event in AdminAuditLog.objects.filter(
+        target_type="Listing",
+        target_id__in=listing_ids,
+    ).select_related("actor"):
+        listing_history.setdefault(event.target_id, []).append(event)
+    for listing in page.object_list:
+        listing.history_events = listing_history.get(str(listing.pk), [])
     return render(
         request,
         "market/my_listings.html",
         {
-            "listings": Paginator(listings, 20).get_page(request.GET.get("page")),
+            "listings": page,
             "search": search,
             "status_filter": status,
             "category_filter": category,
@@ -4396,6 +4529,47 @@ def _validated_listing_media(request, user, existing_assets, listing_id=None):
     return verify_listing_media_assets(user, submitted_ids, existing_assets, folder)
 
 
+def _listing_revision_values(listing):
+    return {
+        "title": listing.title,
+        "description": listing.description,
+        "category": listing.category,
+        "price": str(listing.price),
+        "unit": listing.unit,
+        "district": listing.district,
+        "media_assets": _listing_media_assets(listing),
+    }
+
+
+def _record_listing_history(
+    request,
+    actor,
+    listing,
+    action,
+    summary,
+    *,
+    reason="",
+    old_values=None,
+    new_values=None,
+    extra_details=None,
+):
+    details = {
+        "reason": reason,
+        "old_values": old_values or {},
+        "new_values": new_values or {},
+    }
+    details.update(extra_details or {})
+    return AdminAuditLog.objects.create(
+        actor=actor,
+        action=action,
+        target_type="Listing",
+        target_id=str(listing.pk),
+        summary=summary[:500],
+        details=details,
+        ip_address=request.META.get("REMOTE_ADDR"),
+    )
+
+
 @role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_create(request):
@@ -4419,6 +4593,14 @@ def listing_create(request):
             listing.active = False
             listing.verified = False
             listing.save()
+            _record_listing_history(
+                request,
+                request.user,
+                listing,
+                "seller_listing_created",
+                f"Seller created listing #{listing.pk}.",
+                new_values=_listing_revision_values(listing),
+            )
             notify_super_admins(
                 lambda: _("A product listing is waiting for Super Admin review.")
             )
@@ -4472,11 +4654,15 @@ def listing_edit(request, listing_id):
             changes = {
                 field_name: str(value) if isinstance(value, Decimal) else value
                 for field_name, value in form.cleaned_data.items()
+                if field_name in {
+                    "title", "description", "category", "price", "unit", "district",
+                }
             }
             changes["media_assets"] = media_assets
             primary_url, primary_type = _listing_primary_media_values(media_assets)
             changes["image_url"] = primary_url
             changes["media_type"] = primary_type
+            submitted = False
             with transaction.atomic():
                 locked_listing = Listing.objects.select_for_update().get(
                     pk=listing.pk, seller=request.user
@@ -4484,18 +4670,36 @@ def listing_edit(request, listing_id):
                 if locked_listing.pending_changes:
                     form.add_error(None, _("Changes are already pending Super Admin approval."))
                 else:
+                    old_values = _listing_revision_values(locked_listing)
                     locked_listing.pending_changes = changes
-                    locked_listing.save(update_fields=["pending_changes"])
-            notify_super_admins(
-                lambda: _("An edited product listing is waiting for Super Admin review.")
-            )
-            notify(
-                request.user,
-                lambda: _("Your edited product listing was submitted for Super Admin review."),
-                "/my-listings/",
-            )
-            messages.success(request, _("Your listing changes are awaiting administrator approval."))
-            return redirect("my_listings")
+                    locked_listing.pending_reason = ""
+                    locked_listing.pending_actor = request.user
+                    locked_listing.pending_submitted_at = timezone.now()
+                    locked_listing.save(update_fields=[
+                        "pending_changes", "pending_reason", "pending_actor",
+                        "pending_submitted_at",
+                    ])
+                    _record_listing_history(
+                        request,
+                        request.user,
+                        locked_listing,
+                        "seller_listing_revision_requested",
+                        f"Seller submitted changes for listing #{locked_listing.pk}.",
+                        old_values=old_values,
+                        new_values=changes,
+                    )
+                    submitted = True
+            if submitted:
+                notify_super_admins(
+                    lambda: _("An edited product listing is waiting for Super Admin review.")
+                )
+                notify(
+                    request.user,
+                    lambda: _("Your edited product listing was submitted for Super Admin review."),
+                    "/my-listings/",
+                )
+                messages.success(request, _("Your listing changes are awaiting administrator approval."))
+                return redirect("my_listings")
     if listing.pending_changes:
         listing_media_assets = listing.pending_changes.get("media_assets", listing_media_assets)
     return render(
@@ -4510,6 +4714,206 @@ def listing_edit(request, listing_id):
             "media_upload_mode": "listing",
             "listing_signature_url": reverse("listing_media_upload_signature"),
             "cloudinary_configured": bool(settings.CLOUDINARY_URL),
+        },
+    )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def admin_listing_edit(request, listing_id):
+    listing = admin_editable_listing(request.user, listing_id)
+    if listing.pending_changes:
+        messages.info(
+            request,
+            _("This listing already has changes pending approval. Wait for the current review before editing it."),
+        )
+        return redirect(
+            "area_admin_record_detail",
+            kind="listing",
+            object_id=listing.pk,
+        ) if request.user.role == User.Role.AREA_ADMIN else redirect(
+            "super_admin_review",
+            kind="listing",
+            object_id=listing.pk,
+        )
+
+    form = AdminListingRevisionForm(
+        request.POST if request.method == "POST" else None,
+        instance=listing,
+    )
+    current_assets = _listing_media_assets(listing)
+    listing_media_assets = current_assets
+    media_assets = current_assets
+    if request.method == "POST":
+        valid_form = form.is_valid()
+        try:
+            media_assets = _validated_listing_media(
+                request,
+                listing.seller,
+                current_assets,
+                listing.pk,
+            )
+            listing_media_assets = media_assets
+        except ValidationError as error:
+            form.add_error(None, "; ".join(error.messages))
+        if valid_form and not form.errors:
+            proposed_changes = {
+                field: str(value) if isinstance(value, Decimal) else value
+                for field, value in form.cleaned_data.items()
+                if field in {
+                    "title", "description", "category", "price", "unit", "district",
+                }
+            }
+            proposed_changes["media_assets"] = media_assets
+            primary_url, primary_type = _listing_primary_media_values(media_assets)
+            proposed_changes["image_url"] = primary_url
+            proposed_changes["media_type"] = primary_type
+            reason = form.cleaned_data["reason"].strip()
+            area_admin_edit = request.user.role == User.Role.AREA_ADMIN
+            conflict = False
+            with transaction.atomic():
+                locked_listing = admin_editable_listing(request.user, listing.pk)
+                locked_listing = Listing.objects.select_for_update().get(pk=locked_listing.pk)
+                if locked_listing.pending_changes:
+                    conflict = True
+                    existing_public_ids = {
+                        asset.get("public_id")
+                        for asset in _listing_media_assets(locked_listing)
+                    }
+                    _schedule_listing_media_cleanup(
+                        [
+                            asset for asset in media_assets
+                            if asset.get("public_id") not in existing_public_ids
+                        ]
+                    )
+                else:
+                    old_values = _listing_revision_values(locked_listing)
+                    new_values = {
+                        key: value
+                        for key, value in proposed_changes.items()
+                        if key in old_values
+                    }
+                    if area_admin_edit:
+                        locked_listing.pending_changes = proposed_changes
+                        locked_listing.pending_reason = reason
+                        locked_listing.pending_actor = request.user
+                        locked_listing.pending_submitted_at = timezone.now()
+                        locked_listing.save(update_fields=[
+                            "pending_changes",
+                            "pending_reason",
+                            "pending_actor",
+                            "pending_submitted_at",
+                        ])
+                        _record_listing_history(
+                            request,
+                            request.user,
+                            locked_listing,
+                            "area_admin_listing_revision_requested",
+                            f"Area Administrator requested changes to listing #{locked_listing.pk}.",
+                            reason=reason,
+                            old_values=old_values,
+                            new_values=new_values,
+                        )
+                    else:
+                        for field in (
+                            "title", "description", "category", "price", "unit", "district",
+                        ):
+                            setattr(locked_listing, field, form.cleaned_data[field])
+                        locked_listing.media_assets = media_assets
+                        _set_listing_primary_media(locked_listing, media_assets)
+                        locked_listing.save(update_fields=[
+                            "title", "description", "category", "price", "unit",
+                            "district", "media_assets", "image_url", "media_type",
+                        ])
+                        _schedule_listing_media_cleanup(
+                            [
+                                asset
+                                for asset in old_values["media_assets"]
+                                if asset.get("public_id") not in {
+                                    item.get("public_id") for item in media_assets
+                                }
+                            ]
+                        )
+                        _record_listing_history(
+                            request,
+                            request.user,
+                            locked_listing,
+                            "super_admin_listing_edited",
+                            f"Super Admin edited listing #{locked_listing.pk}.",
+                            reason=reason,
+                            old_values=old_values,
+                            new_values=new_values,
+                        )
+            if conflict:
+                messages.info(
+                    request,
+                    _("This listing already has changes pending approval. Wait for the current review before editing it."),
+                )
+                return redirect(
+                    "area_admin_record_detail",
+                    kind="listing",
+                    object_id=listing.pk,
+                ) if area_admin_edit else redirect(
+                    "super_admin_review",
+                    kind="listing",
+                    object_id=listing.pk,
+                )
+            if area_admin_edit:
+                notify(
+                    listing.seller,
+                    lambda: _(
+                        "An Area Administrator requested changes to your listing. Reason: %(reason)s"
+                    ) % {"reason": reason},
+                    "/my-listings/",
+                )
+                notify_super_admins(
+                    lambda: _(
+                        "An Area Administrator requested a listing revision. Reason: %(reason)s"
+                    ) % {"reason": reason},
+                    reverse(
+                        "super_admin_review",
+                        kwargs={"kind": "listing", "object_id": listing.pk},
+                    ),
+                )
+                messages.success(
+                    request,
+                    _("Listing changes were sent to the Super Admin for approval."),
+                )
+            else:
+                notify(
+                    listing.seller,
+                    lambda: _(
+                        "The Super Admin updated your listing. Reason: %(reason)s"
+                    ) % {"reason": reason},
+                    "/my-listings/",
+                )
+                messages.success(request, _("The listing was updated."))
+            return redirect(
+                "area_admin_record_detail",
+                kind="listing",
+                object_id=listing.pk,
+            ) if area_admin_edit else redirect(
+                "super_admin_review",
+                kind="listing",
+                object_id=listing.pk,
+            )
+    return render(
+        request,
+        "market/form_page.html",
+        {
+            "form": form,
+            "title": _("Edit listing"),
+            "listing": listing,
+            "listing_media_assets": listing_media_assets,
+            "listing_media_json": json.dumps(listing_media_assets),
+            "media_upload_mode": "listing",
+            "listing_signature_url": reverse("listing_media_upload_signature"),
+            "cloudinary_configured": bool(settings.CLOUDINARY_URL),
+            "cancel_url": (
+                reverse("area_admin_record_detail", kwargs={"kind": "listing", "object_id": listing.pk})
+                if request.user.role == User.Role.AREA_ADMIN
+                else reverse("super_admin_review", kwargs={"kind": "listing", "object_id": listing.pk})
+            ),
         },
     )
 
@@ -5206,7 +5610,7 @@ def delivery_accept(request, task_id):
         logger.warning("SQLite was busy reading delivery task %s", task_id)
         messages.error(request, _("The database is busy. Please retry accepting this task."))
         return redirect("role_dashboard", role="delivery")
-    if not user_serves_district(request.user, candidate.order.listing.district):
+    if not user_serves_district(request.user, candidate.order.listing_district):
         raise PermissionDenied
     active_tasks = DeliveryTask.objects.filter(
         partner=request.user,
@@ -5412,25 +5816,45 @@ def cloudinary_signature(request):
 @login_required
 @require_POST
 def listing_media_upload_signature(request):
-    if (
-        request.user.role not in SELLER_ROLES
-        or request.user.account_status != User.AccountStatus.APPROVED
-    ):
-        return JsonResponse({"error": str(_("Your approved account cannot upload listing media."))}, status=403)
-    if not has_required_documents(request.user):
-        return JsonResponse({"error": str(_("Required documents must be approved and current before uploading listing media."))}, status=403)
     listing_id = request.POST.get("listing_id", "").strip()
-    if listing_id:
+    if request.user.role in SELLER_ROLES:
+        if request.user.account_status != User.AccountStatus.APPROVED:
+            return JsonResponse({"error": str(_("Your approved account cannot upload listing media."))}, status=403)
+        if not has_required_documents(request.user):
+            return JsonResponse({"error": str(_("Required documents must be approved and current before uploading listing media."))}, status=403)
+        if listing_id:
+            try:
+                listing = Listing.objects.select_related("seller").get(
+                    pk=int(listing_id), seller=request.user
+                )
+            except (ValueError, Listing.DoesNotExist):
+                return JsonResponse({"error": str(_("This listing does not belong to your account."))}, status=404)
+            if listing.pending_changes:
+                return JsonResponse({"error": str(_("Changes are already pending Super Admin approval."))}, status=409)
+        else:
+            listing = None
+        media_owner = request.user if listing is None else listing.seller
+    elif request.user.role in {User.Role.AREA_ADMIN, User.Role.ADMIN}:
+        if not listing_id:
+            return JsonResponse({"error": str(_("Choose a listing before uploading media."))}, status=400)
         try:
-            listing = Listing.objects.get(pk=int(listing_id), seller=request.user)
-        except (ValueError, Listing.DoesNotExist):
-            return JsonResponse({"error": str(_("This listing does not belong to your account."))}, status=404)
+            listing = admin_editable_listing(request.user, int(listing_id))
+        except ValueError:
+            return JsonResponse({"error": str(_("This listing is not available for editing."))}, status=404)
+        if (
+            listing.seller.account_status != User.AccountStatus.APPROVED
+            or not has_required_documents(listing.seller)
+        ):
+            return JsonResponse({"error": str(_("The listing owner must have current approved documents."))}, status=403)
         if listing.pending_changes:
             return JsonResponse({"error": str(_("Changes are already pending Super Admin approval."))}, status=409)
+        media_owner = listing.seller
+    else:
+        return JsonResponse({"error": str(_("Your approved account cannot upload listing media."))}, status=403)
     kind = request.POST.get("kind", "")
     try:
         signature = create_listing_media_signature(
-            request.user,
+            media_owner,
             kind,
             listing.pk if listing_id else None,
         )
