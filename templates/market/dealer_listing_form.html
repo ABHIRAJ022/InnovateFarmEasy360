@@ -4,15 +4,15 @@
 {% block content %}
 <section class="form-panel form-panel-wide">
   <span class="eyebrow">{{ user.get_role_display }}</span><h1>{{ title }}</h1>
-  <p>{% trans "New listings stay private until an Area Administrator approves them. Uploaded photos and videos must be your dealership's own media." %}</p>
+  <p>{% trans "New listings stay private until the Super Admin approves them. Uploaded photos and videos must be your own media." %}</p>
   <form method="post" class="stack-form" data-dealer-listing-form>
     {% csrf_token %}
     {{ form.non_field_errors }}
     {% for field in form %}
       {% if field.name == "photos" %}
         {{ field }}
-        <div class="field"><label for="dealer-media">{% trans "Listing photos" %}</label><input id="dealer-media" data-dealer-media-file type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple><small>{% trans "Up to eight images, each under 10 MB. Tractor listings may include a short video." %}</small></div>
-        <button class="button button-outline" data-cloudinary-gallery-upload data-signature-url="{% url 'cloudinary_signature' %}" type="button">{% trans "Upload listing media" %}</button><span data-upload-status role="status" aria-live="polite"></span>
+      {% elif field.name == "video_url" %}
+        {{ field }}
       {% elif field.name == "rc_document_id" %}
         {{ field }}{{ form.rc_document_format }}{{ form.rc_document_resource_type }}
         <div class="field"><label for="rc-file">{% trans "Used tractor RC (private PDF)" %}</label><input id="rc-file" data-document-file type="file" accept="application/pdf"></div><button class="button button-outline" data-cloudinary-document-upload data-file-input="#rc-file" data-public-id-field="rc_document_id" data-file-format-field="rc_document_format" data-resource-type-field="rc_document_resource_type" data-signature-url="{% url 'document_upload_signature' %}" type="button">{% trans "Upload private RC" %}</button>
@@ -23,7 +23,7 @@
         <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>
       {% else %}{{ field }}{% endif %}
     {% endfor %}
-    {% if kind == "tractor" %}{{ form.video_url }}{% endif %}
+    {% include "market/includes/media_upload.html" with media_component_mode="legacy" media_signature_url=generic_signature_url media_images_limit=8 media_allow_video=allow_video %}
     <button class="button" type="submit">{% trans "Submit for approval" %}</button>
   </form>
 </section>

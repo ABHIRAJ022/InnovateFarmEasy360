@@ -144,3 +144,29 @@ and approved accounts.
   approval flow, blocked login and blocked out-of-area access.
 - Run migrations, Django checks and tests; fix errors.
 - Document how to test with one Super Admin, one Area Admin and one farmer.
+
+## Listing media upload requirements
+- Replace listing image URL and media type fields with photo/video file pickers:
+  up to five JPEG, PNG or WebP images (5 MB each) and one optional MP4 or WebM
+  video (50 MB).
+- Upload directly from the browser to Cloudinary with a short-lived signed
+  request. Never send files through Django or expose the Cloudinary API secret.
+- The signature endpoint must require an approved, eligible seller and verify
+  listing ownership for edits. The server must fetch each submitted Cloudinary
+  asset and verify its account folder, resource type, format, actual byte size
+  and secure URL before saving it.
+- Keep existing media when no replacement is uploaded. Show current media,
+  previews, per-item removal, upload progress, cancellation and retry.
+- Store new-listing media with the listing for Super Admin review. For edits,
+  stage new and removed media in a pending revision; keep the approved version
+  live until approval, then apply all changes transactionally. Rejection must
+  leave the live listing unchanged. Clean replaced/rejected assets only after
+  the decision commits and only when no live or pending listing references them.
+- Reuse one tested upload component on vehicle, tractor, equipment and profile
+  image/video forms.
+- Support missing `CLOUDINARY_URL` gracefully so text-only listing changes can
+  still be saved; document the Cloudinary value required in Vercel without
+  adding a preset.
+- Translate upload controls and messages into Hindi and Gujarati. Add tests for
+  signature permissions, ownership, file limits and the staged-media approval
+  flow, then run migrations, Django checks and tests.

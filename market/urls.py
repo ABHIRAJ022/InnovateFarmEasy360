@@ -15,6 +15,7 @@ urlpatterns = [
     path("area-admin/application/status/", views.area_admin_application_status, name="area_admin_application_status"),
     path("account/status/", views.account_status, name="account_status"),
     path("register/upload-signature/", views.registration_upload_signature, name="registration_upload_signature"),
+    path("uploads/listing/signature/", views.listing_media_upload_signature, name="listing_media_upload_signature"),
     path("verify/", views.verify_otp_view, name="verify_otp"),
     path("verify-otp/", views.verify_otp_view, name="verify_otp_alias"),
     path("verify/resend/", views.resend_otp, name="resend_otp"),

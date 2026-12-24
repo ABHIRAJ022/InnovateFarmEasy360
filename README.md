@@ -227,14 +227,21 @@ Copy the variables in `.env.example` into the hosting environment. Never commit
 2. Do not create or set `CLOUDINARY_UPLOAD_PRESET`. Django signs each upload
    directly with the API key and secret from `CLOUDINARY_URL`.
 
-Authenticated listing sellers request a short-lived upload signature from
-Django and upload directly to Cloudinary; media is not written to the Vercel
-filesystem. Account verification documents are uploaded as authenticated,
-private Cloudinary assets in a user-scoped folder. Django verifies each asset's
-owner folder, type and actual size before saving it. The owner and staff can
-open a five-minute signed download link. The browser also checks the media
-type and 10 MB size before uploading; Django's signed parameters enforce the
-allowed formats and the server validates the uploaded asset's actual size.
+Approved listing sellers request a short-lived upload signature from Django
+and upload directly to Cloudinary; media is not written to the Vercel
+filesystem. Listing forms support up to five JPEG, PNG or WebP photos (5 MB
+each) and one optional MP4 or WebM video (50 MB). Django checks listing
+ownership before issuing edit signatures and verifies the returned Cloudinary
+asset, folder, format and actual byte size before saving its public ID and
+secure URL. Listing media edits remain private until the Super Admin approves
+the revision. Vehicle, tractor, equipment and profile image/video forms reuse
+the same browser upload component.
+
+Account verification documents are uploaded as authenticated, private
+Cloudinary assets in a user-scoped folder. Django verifies each asset's owner
+folder, type and actual size before saving it. The owner and staff can open a
+five-minute signed download link. The browser checks image and video limits
+before upload; Django validates the uploaded asset's actual size.
 Upload signatures include both legacy `folder` and dynamic-folder
 `asset_folder`/`public_id_prefix` parameters so newly created Cloudinary
 environments preserve account-scoped asset paths.
@@ -319,7 +326,9 @@ to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` as well.
      `https://innovatefarm.vercel.app,https://app.example.in`).
     - `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`,
        `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`, `SUPPORT_EMAIL`.
-   - `CLOUDINARY_URL`.
+   - `CLOUDINARY_URL`: your Cloudinary API URL. No upload preset is required;
+     the API secret stays in this server-side environment variable and is never
+     sent to the browser.
    - `PAYOUT_ENCRYPTION_KEY`: a stable secret for encrypted bank/UPI payout details.
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
    - `SITE_URL`: the canonical HTTPS origin.

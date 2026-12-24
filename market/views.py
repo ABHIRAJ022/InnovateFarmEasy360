@@ -7,6 +7,7 @@ from smtplib import SMTPException
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from urllib.parse import urlsplit
 
 import razorpay
 from django.conf import settings
@@ -118,6 +119,8 @@ from .services import (
     create_order,
     create_razorpay_order,
     create_upload_signature,
+    create_listing_media_signature,
+    delete_unreferenced_listing_media,
     create_document_upload_signature,
     issue_otp,
     notify,
@@ -137,6 +140,7 @@ from .services import (
     create_profile_photo_signature,
     create_registration_profile_photo_signature,
     validate_profile_photo_url,
+    verify_listing_media_assets,
     verify_lab_razorpay_payment,
     transition_driver_trip,
 )
@@ -186,6 +190,7 @@ SELLER_ROLES = {
 }
 DEALER_ROLES = {User.Role.TRACTOR_DEALER, User.Role.EQUIPMENT_DEALER}
 MEDIA_UPLOAD_ROLES = SELLER_ROLES | DEALER_ROLES
+MEDIA_UPLOAD_ROLES.add(User.Role.VEHICLE)
 
 
 def client_ip(request):
@@ -580,6 +585,7 @@ def register(request, role):
             "role": role,
             "role_label": dict(User.Role.choices)[role],
             "upload_nonce": upload_nonce,
+            "registration_signature_url": reverse("registration_upload_signature"),
         },
     )
 
@@ -917,6 +923,7 @@ def account_status(request):
             "documents": documents,
             "document_form": VerificationDocumentForm(user=applicant),
             "support_email": settings.SUPPORT_EMAIL,
+            "profile_signature_url": reverse("profile_photo_upload_signature"),
         },
     )
 
@@ -2264,6 +2271,8 @@ def super_admin_dashboard(request):
 def super_admin_review(request, kind, object_id):
     require_super_admin(request.user)
     pending_listing_changes = []
+    pending_listing_media = []
+    current_listing_media = []
     if kind == "area-admin-application":
         item = get_object_or_404(
             AreaAdminApplication.objects.select_related("user"),
@@ -2409,9 +2418,12 @@ def super_admin_review(request, kind, object_id):
                     for field_name, value in item.pending_changes.items()
                     if field_name in {
                         "title", "description", "category", "price", "unit",
-                        "district", "image_url", "media_type",
+                        "district",
                     }
                 ]
+                pending_listing_media = item.pending_changes.get("media_assets", [])
+            if kind == "listing":
+                current_listing_media = _listing_media_assets(item)
         elif kind == "vehicle":
             details = [
                 (_("Owner"), item.owner.email),
@@ -2639,6 +2651,8 @@ def super_admin_review(request, kind, object_id):
             "private_documents": private_documents,
             "review_history": review_history,
             "pending_listing_changes": pending_listing_changes,
+            "pending_listing_media": pending_listing_media,
+            "current_listing_media": current_listing_media,
             "profile_photo_url": getattr(item_user, "profile_photo_url", ""),
             "decision_available": bool(form and form.fields["action"].choices),
             "form": form,
@@ -2769,31 +2783,55 @@ def _decide_super_admin_asset(request, kind, item, action, reason):
         if not locked_item.pending_changes and locked_item.status != Listing.Status.PENDING:
             raise PermissionDenied
         is_revision = bool(locked_item.pending_changes)
+        previous_media = _listing_media_assets(locked_item)
         if action == "approve":
             changes = locked_item.pending_changes
             allowed_fields = {
                 "title", "description", "category", "price", "unit",
-                "district", "image_url", "media_type",
+                "district", "image_url", "media_type", "media_assets",
             }
             for field_name, value in changes.items():
                 if field_name in allowed_fields:
                     setattr(locked_item, field_name, value)
+            next_media = changes.get("media_assets", previous_media) if is_revision else previous_media
+            _set_listing_primary_media(locked_item, next_media)
             locked_item.pending_changes = {}
             if not is_revision:
                 locked_item.status = Listing.Status.APPROVED
                 locked_item.active = True
                 locked_item.verified = True
             locked_item.review_reason = ""
+            if is_revision:
+                _schedule_listing_media_cleanup(
+                    [asset for asset in previous_media if asset.get("public_id") not in {
+                        item.get("public_id") for item in next_media
+                    }]
+                )
         else:
+            rejected_media = (
+                locked_item.pending_changes.get("media_assets", [])
+                if is_revision
+                else previous_media
+            )
             locked_item.pending_changes = {}
             if not is_revision and locked_item.status == Listing.Status.PENDING:
                 locked_item.status = Listing.Status.REJECTED
                 locked_item.active = False
                 locked_item.verified = False
+                locked_item.media_assets = []
+                locked_item.image_url = ""
+                locked_item.media_type = Listing.MediaType.IMAGE
+            _schedule_listing_media_cleanup(
+                [asset for asset in rejected_media if asset.get("public_id") not in {
+                    item.get("public_id") for item in previous_media
+                }]
+                if is_revision
+                else rejected_media
+            )
             locked_item.review_reason = reason
         locked_item.save(update_fields=[
             "title", "description", "category", "price",
-            "unit", "district", "image_url", "media_type", "pending_changes",
+            "unit", "district", "image_url", "media_type", "media_assets", "pending_changes",
             "status", "active", "verified", "review_reason",
         ])
     elif kind in {"vehicle", "tractor", "equipment"}:
@@ -3068,6 +3106,8 @@ def account_profile(request):
             "cloudinary_configured": bool(
                 settings.CLOUDINARY_URL
             ),
+            "profile_signature_url": reverse("profile_photo_upload_signature"),
+            "generic_signature_url": reverse("cloudinary_signature"),
         },
     )
 
@@ -3670,6 +3710,8 @@ def tractor_listing_create(request):
         "form": form,
         "title": _("List a tractor"),
         "kind": "tractor",
+        "allow_video": True,
+        "generic_signature_url": reverse("cloudinary_signature"),
     })
 
 
@@ -3700,6 +3742,8 @@ def equipment_listing_create(request):
         "form": form,
         "title": _("List farm equipment"),
         "kind": "equipment",
+        "allow_video": False,
+        "generic_signature_url": reverse("cloudinary_signature"),
     })
 
 
@@ -4247,6 +4291,110 @@ def my_listings(request):
     )
 
 
+def _listing_media_assets(listing):
+    assets = listing.media_assets or []
+    if assets:
+        return [
+            {
+                **asset,
+                **(
+                    {
+                        "poster_url": asset.get("secure_url", "").replace(
+                            "/video/upload/", "/video/upload/so_0/"
+                        ).rsplit(".", 1)[0] + ".jpg"
+                    }
+                    if asset.get("resource_type") == "video"
+                    and asset.get("secure_url")
+                    and not asset.get("poster_url")
+                    else {}
+                ),
+            }
+            for asset in assets
+            if isinstance(asset, dict)
+        ]
+    if not listing.image_url:
+        return []
+    resource_type = "video" if listing.media_type == Listing.MediaType.VIDEO else "image"
+    parsed = urlsplit(listing.image_url)
+    public_id = ""
+    marker = f"/{resource_type}/upload/"
+    if parsed.scheme == "https" and parsed.hostname == "res.cloudinary.com" and marker in parsed.path:
+        path = parsed.path.split(marker, 1)[1]
+        parts = path.split("/")
+        if parts and parts[0].startswith("v") and parts[0][1:].isdigit():
+            parts.pop(0)
+        if parts:
+            parts[-1] = parts[-1].rsplit(".", 1)[0]
+            public_id = "/".join(parts)
+    if not public_id:
+        public_id = f"legacy:{hashlib.sha256(listing.image_url.encode()).hexdigest()}"
+    return [{
+        "public_id": public_id,
+        "secure_url": listing.image_url,
+        "resource_type": resource_type,
+        "format": "",
+        "bytes": 0,
+        **(
+            {
+                "poster_url": listing.image_url.replace(
+                    "/video/upload/", "/video/upload/so_0/"
+                ).rsplit(".", 1)[0] + ".jpg"
+            }
+            if resource_type == "video"
+            else {}
+        ),
+    }]
+
+
+def _listing_primary_media_values(media_assets):
+    primary = next(
+        (asset for asset in media_assets if asset.get("resource_type") == "image"),
+        None,
+    ) or next(
+        (asset for asset in media_assets if asset.get("resource_type") == "video"),
+        None,
+    )
+    if not primary:
+        return "", Listing.MediaType.IMAGE
+    media_type = (
+        Listing.MediaType.VIDEO
+        if primary.get("resource_type") == "video"
+        else Listing.MediaType.IMAGE
+    )
+    return primary.get("secure_url", ""), media_type
+
+
+def _set_listing_primary_media(listing, media_assets):
+    listing.image_url, listing.media_type = _listing_primary_media_values(media_assets)
+
+
+def _schedule_listing_media_cleanup(assets):
+    public_ids = [
+        asset.get("public_id")
+        for asset in assets
+        if isinstance(asset, dict) and asset.get("public_id")
+    ]
+    if public_ids:
+        transaction.on_commit(lambda: delete_unreferenced_listing_media(public_ids))
+
+
+def _validated_listing_media(request, user, existing_assets, listing_id=None):
+    raw_assets = request.POST.get("media_assets")
+    if raw_assets in (None, ""):
+        submitted_ids = [asset.get("public_id") for asset in existing_assets]
+    else:
+        try:
+            submitted_ids = json.loads(raw_assets)
+        except (TypeError, json.JSONDecodeError) as error:
+            raise ValidationError(_("The selected media list is invalid. Reload the form and try again.")) from error
+    folder = (
+        f"innovatefarm/{user.pk}/listing-media/{listing_id}"
+        if listing_id
+        else f"innovatefarm/{user.pk}/listing-drafts"
+    )
+    return verify_listing_media_assets(user, submitted_ids, existing_assets, folder)
+
+
 @role_required(*SELLER_ROLES)
 @require_http_methods(["GET", "POST"])
 def listing_create(request):
@@ -4254,24 +4402,45 @@ def listing_create(request):
     if blocked:
         return blocked
     form = ListingForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        listing = form.save(commit=False)
-        listing.seller = request.user
-        listing.status = Listing.Status.PENDING
-        listing.active = False
-        listing.verified = False
-        listing.save()
-        notify_super_admins(
-            lambda: _("A product listing is waiting for Super Admin review.")
-        )
-        notify(
-            request.user,
-            lambda: _("Your product listing was submitted for Super Admin review."),
-            "/dashboard/",
-        )
-        messages.success(request, _("Your listing is awaiting administrator approval."))
-        return redirect("dashboard")
-    return render(request, "market/form_page.html", {"form": form, "title": _("Create a listing")})
+    media_assets = []
+    if request.method == "POST":
+        valid_form = form.is_valid()
+        try:
+            media_assets = _validated_listing_media(request, request.user, [])
+        except ValidationError as error:
+            form.add_error(None, "; ".join(error.messages))
+        if valid_form and not form.errors:
+            listing = form.save(commit=False)
+            listing.seller = request.user
+            listing.media_assets = media_assets
+            _set_listing_primary_media(listing, media_assets)
+            listing.status = Listing.Status.PENDING
+            listing.active = False
+            listing.verified = False
+            listing.save()
+            notify_super_admins(
+                lambda: _("A product listing is waiting for Super Admin review.")
+            )
+            notify(
+                request.user,
+                lambda: _("Your product listing was submitted for Super Admin review."),
+                "/dashboard/",
+            )
+            messages.success(request, _("Your listing is awaiting administrator approval."))
+            return redirect("dashboard")
+    return render(
+        request,
+        "market/form_page.html",
+        {
+            "form": form,
+            "title": _("Create a listing"),
+            "listing_media_assets": media_assets,
+            "listing_media_json": json.dumps(media_assets),
+            "media_upload_mode": "listing",
+            "listing_signature_url": reverse("listing_media_upload_signature"),
+            "cloudinary_configured": bool(settings.CLOUDINARY_URL),
+        },
+    )
 
 
 @role_required(*SELLER_ROLES)
@@ -4286,42 +4455,61 @@ def listing_edit(request, listing_id):
         instance=listing,
         initial=listing.pending_changes or None,
     )
+    current_assets = _listing_media_assets(listing)
+    listing_media_assets = current_assets
     if request.method == "POST" and listing.pending_changes:
         form.add_error(None, _("Changes are already pending Super Admin approval."))
-    if request.method == "POST" and not listing.pending_changes and form.is_valid():
-        changes = {
-            field_name: str(value) if isinstance(value, Decimal) else value
-            for field_name, value in form.cleaned_data.items()
-        }
-        with transaction.atomic():
-            locked_listing = Listing.objects.select_for_update().get(
-                pk=listing.pk, seller=request.user
+    if request.method == "POST" and not listing.pending_changes:
+        valid_form = form.is_valid()
+        try:
+            media_assets = _validated_listing_media(request, request.user, current_assets, listing.pk)
+            listing_media_assets = media_assets
+        except ValidationError as error:
+            form.add_error(None, "; ".join(error.messages))
+            media_assets = current_assets
+        if valid_form and not form.errors:
+            changes = {
+                field_name: str(value) if isinstance(value, Decimal) else value
+                for field_name, value in form.cleaned_data.items()
+            }
+            changes["media_assets"] = media_assets
+            primary_url, primary_type = _listing_primary_media_values(media_assets)
+            changes["image_url"] = primary_url
+            changes["media_type"] = primary_type
+            with transaction.atomic():
+                locked_listing = Listing.objects.select_for_update().get(
+                    pk=listing.pk, seller=request.user
+                )
+                if locked_listing.pending_changes:
+                    form.add_error(None, _("Changes are already pending Super Admin approval."))
+                else:
+                    locked_listing.pending_changes = changes
+                    locked_listing.save(update_fields=["pending_changes"])
+            notify_super_admins(
+                lambda: _("An edited product listing is waiting for Super Admin review.")
             )
-            if locked_listing.pending_changes:
-                form.add_error(None, _("Changes are already pending Super Admin approval."))
-            else:
-                locked_listing.pending_changes = changes
-                locked_listing.save(update_fields=["pending_changes"])
-        if form.errors:
-            return render(
-                request,
-                "market/form_page.html",
-                {"form": form, "title": _("Edit listing"), "listing": listing},
+            notify(
+                request.user,
+                lambda: _("Your edited product listing was submitted for Super Admin review."),
+                "/my-listings/",
             )
-        notify_super_admins(
-            lambda: _("An edited product listing is waiting for Super Admin review.")
-        )
-        notify(
-            request.user,
-            lambda: _("Your edited product listing was submitted for Super Admin review."),
-            "/my-listings/",
-        )
-        messages.success(request, _("Your listing changes are awaiting administrator approval."))
-        return redirect("my_listings")
+            messages.success(request, _("Your listing changes are awaiting administrator approval."))
+            return redirect("my_listings")
+    if listing.pending_changes:
+        listing_media_assets = listing.pending_changes.get("media_assets", listing_media_assets)
     return render(
         request,
         "market/form_page.html",
-        {"form": form, "title": _("Edit listing"), "listing": listing},
+        {
+            "form": form,
+            "title": _("Edit listing"),
+            "listing": listing,
+            "listing_media_assets": listing_media_assets,
+            "listing_media_json": json.dumps(listing_media_assets),
+            "media_upload_mode": "listing",
+            "listing_signature_url": reverse("listing_media_upload_signature"),
+            "cloudinary_configured": bool(settings.CLOUDINARY_URL),
+        },
     )
 
 
@@ -4706,7 +4894,7 @@ def vehicle_create(request):
     blocked = require_listing_documents(request)
     if blocked:
         return blocked
-    form = VehicleForm(request.POST or None)
+    form = VehicleForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         vehicle = form.save(commit=False)
         vehicle.owner = request.user
@@ -4723,7 +4911,12 @@ def vehicle_create(request):
         )
         messages.success(request, _("Vehicle listing is awaiting administrator approval."))
         return redirect("role_dashboard", role="vehicle")
-    return render(request, "market/form_page.html", {"form": form, "title": _("Add a vehicle")})
+    return render(request, "market/form_page.html", {
+        "form": form,
+        "title": _("Add a vehicle"),
+        "media_upload_mode": "vehicle",
+        "generic_signature_url": reverse("cloudinary_signature"),
+    })
 
 
 def vehicle_board(request):
@@ -5212,6 +5405,37 @@ def cloudinary_signature(request):
         signature = create_upload_signature(request.user)
     except ServiceError as error:
         return JsonResponse({"error": str(error)}, status=503)
+    return JsonResponse(signature)
+
+
+@login_required
+@require_POST
+def listing_media_upload_signature(request):
+    if (
+        request.user.role not in SELLER_ROLES
+        or request.user.account_status != User.AccountStatus.APPROVED
+    ):
+        return JsonResponse({"error": str(_("Your approved account cannot upload listing media."))}, status=403)
+    if not has_required_documents(request.user):
+        return JsonResponse({"error": str(_("Required documents must be approved and current before uploading listing media."))}, status=403)
+    listing_id = request.POST.get("listing_id", "").strip()
+    if listing_id:
+        try:
+            listing = Listing.objects.get(pk=int(listing_id), seller=request.user)
+        except (ValueError, Listing.DoesNotExist):
+            return JsonResponse({"error": str(_("This listing does not belong to your account."))}, status=404)
+        if listing.pending_changes:
+            return JsonResponse({"error": str(_("Changes are already pending Super Admin approval."))}, status=409)
+    kind = request.POST.get("kind", "")
+    try:
+        signature = create_listing_media_signature(
+            request.user,
+            kind,
+            listing.pk if listing_id else None,
+        )
+    except (ServiceError, ValidationError) as error:
+        message = "; ".join(error.messages) if isinstance(error, ValidationError) else str(error)
+        return JsonResponse({"error": message}, status=503 if isinstance(error, ServiceError) else 400)
     return JsonResponse(signature)
 
 

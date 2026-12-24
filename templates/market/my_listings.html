@@ -17,7 +17,7 @@
 <section class="content-list">
   {% for listing in listings %}
     <article class="content-card">
-      {% if listing.image_url and listing.media_type == "image" %}<img class="review-image" src="{{ listing.image_url }}" alt="{{ listing.title }}">{% elif listing.image_url %}<video class="review-video" controls preload="metadata"><source src="{{ listing.image_url }}"></video>{% endif %}
+      {% if listing.optimized_media_assets %}<div class="media-grid">{% for asset in listing.optimized_media_assets %}{% if asset.resource_type == "video" %}<video class="review-video" controls preload="metadata" poster="{{ asset.poster_url }}"><source src="{{ asset.secure_url }}"></video>{% else %}<img class="review-image" src="{{ asset.display_url }}" alt="{{ listing.title }}" loading="lazy">{% endif %}{% endfor %}</div>{% endif %}
       <div>
         <span class="pill">{% if listing.status == "approved" and not listing.active %}{% trans "Hidden" %}{% elif listing.status == "approved" and listing.quantity <= 0 %}{% trans "Out of stock" %}{% else %}{{ listing.get_status_display }}{% endif %}</span>
         <h2>{{ listing.title }}</h2>
@@ -30,9 +30,10 @@
             <p>{% trans "The public listing stays unchanged until the review is approved." %}</p>
             <ul>
               {% for field, value in listing.pending_changes.items %}
-                {% if field != "_base_quantity" %}<li>{{ field|cut:"_"|capfirst }}: {{ value }}</li>{% endif %}
+                  {% if field != "_base_quantity" and field != "media_assets" and field != "image_url" and field != "media_type" %}<li>{{ field|cut:"_"|capfirst }}: {{ value }}</li>{% endif %}
               {% endfor %}
             </ul>
+              {% if listing.pending_changes.media_assets %}<div class="media-grid">{% for asset in listing.pending_changes.media_assets %}{% if asset.resource_type == "video" %}<video class="review-video" controls preload="metadata" poster="{{ asset.poster_url }}"><source src="{{ asset.secure_url }}"></video>{% else %}<img class="review-image" src="{{ asset.secure_url }}" alt="{% trans "Proposed listing photo" %}" loading="lazy">{% endif %}{% endfor %}</div>{% endif %}
           </div>
         {% endif %}
       </div>

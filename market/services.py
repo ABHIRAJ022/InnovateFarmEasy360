@@ -517,6 +517,214 @@ def create_upload_signature(user):
     }
 
 
+def create_listing_media_signature(user, kind, listing_id=None):
+    limits = {
+        "image": ({"jpg", "jpeg", "png", "webp"}, 5 * 1024 * 1024),
+        "video": ({"mp4", "webm"}, 50 * 1024 * 1024),
+    }
+    if kind not in limits:
+        raise ValidationError(_("Choose images or video for a listing upload."))
+    if not settings.CLOUDINARY_URL:
+        raise ServiceError(_("Cloudinary is not configured."))
+    formats, max_bytes = limits[kind]
+    folder = (
+        f"innovatefarm/{user.pk}/listing-media/{listing_id}"
+        if listing_id
+        else f"innovatefarm/{user.pk}/listing-drafts"
+    )
+    timestamp = int(timezone.now().timestamp())
+    params = {
+        "timestamp": timestamp,
+        **_cloudinary_folder_params(folder),
+        "allowed_formats": ",".join(sorted(formats)),
+    }
+    config = cloudinary.config()
+    if not config.api_key or not config.api_secret or not config.cloud_name:
+        raise ServiceError(_("Cloudinary credentials are incomplete."))
+    return {
+        **params,
+        "signature": cloudinary.utils.api_sign_request(params, config.api_secret),
+        "api_key": config.api_key,
+        "cloud_name": config.cloud_name,
+        "resource_type": kind,
+        "max_file_bytes": max_bytes,
+        "expires_at": timestamp + 300,
+    }
+
+
+def verify_listing_media_assets(user, submitted_ids, existing_assets, expected_folder):
+    if not isinstance(submitted_ids, list) or len(submitted_ids) > 6:
+        raise ValidationError(_("Upload up to five photos and one video."))
+    trusted_assets = {
+        asset["public_id"]: asset
+        for asset in existing_assets
+        if isinstance(asset, dict) and asset.get("public_id")
+    }
+    verified = []
+    seen = set()
+    for submitted_id in submitted_ids:
+        public_id = (
+            submitted_id.get("public_id")
+            if isinstance(submitted_id, dict)
+            else submitted_id
+        )
+        if (
+            not isinstance(public_id, str)
+            or not public_id
+            or len(public_id) > 512
+            or ".." in public_id.split("/")
+            or public_id in seen
+        ):
+            raise ValidationError(_("One or more uploaded media items are invalid."))
+        seen.add(public_id)
+        if public_id in trusted_assets:
+            verified.append(trusted_assets[public_id])
+            continue
+        if not settings.CLOUDINARY_URL:
+            raise ValidationError(_("Cloudinary is not configured. You can save text changes without new media."))
+        asset = None
+        kind = None
+        for candidate_kind in ("image", "video"):
+            try:
+                asset = cloudinary.api.resource(
+                    public_id,
+                    resource_type=candidate_kind,
+                    type="upload",
+                )
+            except cloudinary.exceptions.Error:
+                continue
+            kind = candidate_kind
+            break
+        if asset is None:
+            raise ValidationError(_("An uploaded media file could not be verified. Upload it again."))
+        if (
+            kind not in {"image", "video"}
+            or asset.get("resource_type") != kind
+            or asset.get("type") != "upload"
+            or not public_id.startswith(f"{expected_folder}/")
+            or asset.get("public_id") != public_id
+        ):
+            raise ValidationError(_("An uploaded media file does not belong to this account."))
+        file_format = str(asset.get("format", "")).lower()
+        allowed_formats, max_bytes = (
+            ({"jpg", "jpeg", "png", "webp"}, 5 * 1024 * 1024)
+            if kind == "image"
+            else ({"mp4", "webm"}, 50 * 1024 * 1024)
+        )
+        if file_format not in allowed_formats or not 0 < asset.get("bytes", 0) <= max_bytes:
+            raise ValidationError(_("An uploaded file has an unsupported format or exceeds its size limit."))
+        secure_url = asset.get("secure_url", "")
+        parsed_url = urlsplit(secure_url)
+        config = cloudinary.config()
+        if (
+            parsed_url.scheme != "https"
+            or parsed_url.hostname != "res.cloudinary.com"
+            or not parsed_url.path.startswith(f"/{config.cloud_name}/{kind}/upload/")
+        ):
+            raise ValidationError(_("Cloudinary returned an invalid media URL."))
+        verified.append(
+            {
+                "public_id": public_id,
+                "secure_url": secure_url,
+                "resource_type": kind,
+                "format": file_format,
+                "bytes": asset["bytes"],
+                "width": asset.get("width"),
+                "height": asset.get("height"),
+                **(
+                    {
+                        "poster_url": secure_url.replace(
+                            "/video/upload/", "/video/upload/so_0/"
+                        ).rsplit(".", 1)[0] + ".jpg"
+                    }
+                    if kind == "video"
+                    else {}
+                ),
+            }
+        )
+    images = [asset for asset in verified if asset.get("resource_type") == "image"]
+    videos = [asset for asset in verified if asset.get("resource_type") == "video"]
+    if len(images) > 5 or len(videos) > 1 or len(images) + len(videos) != len(verified):
+        raise ValidationError(_("Upload up to five photos and one video."))
+    return verified
+
+
+def verify_cloudinary_media_url(user, url, kind, expected_folder):
+    allowed_formats, max_bytes = (
+        ({"jpg", "jpeg", "png", "webp"}, 5 * 1024 * 1024)
+        if kind == "image"
+        else ({"mp4", "webm"}, 50 * 1024 * 1024)
+    )
+    parsed = urlsplit(url)
+    config = cloudinary.config()
+    marker = f"/{kind}/upload/"
+    if (
+        not settings.CLOUDINARY_URL
+        or parsed.scheme != "https"
+        or parsed.hostname != "res.cloudinary.com"
+        or not config.cloud_name
+        or not parsed.path.startswith(f"/{config.cloud_name}{marker}")
+    ):
+        raise ValidationError(_("Choose media uploaded to your Cloudinary account."))
+    segments = parsed.path.split(marker, 1)[1].split("/")
+    if segments and (segments[0].startswith("v") and segments[0][1:].isdigit()):
+        segments.pop(0)
+    if not segments or ".." in segments:
+        raise ValidationError(_("The uploaded media URL is invalid."))
+    filename = segments.pop()
+    public_id = "/".join([*segments, filename.rsplit(".", 1)[0]])
+    if not public_id.startswith(f"{expected_folder}/"):
+        raise ValidationError(_("The uploaded media does not belong to this account."))
+    try:
+        asset = cloudinary.api.resource(public_id, resource_type=kind, type="upload")
+    except cloudinary.exceptions.Error as error:
+        raise ValidationError(_("The uploaded media could not be verified.")) from error
+    if (
+        asset.get("public_id") != public_id
+        or asset.get("resource_type") != kind
+        or asset.get("type") != "upload"
+        or asset.get("secure_url") != url
+        or str(asset.get("format", "")).lower() not in allowed_formats
+        or not 0 < asset.get("bytes", 0) <= max_bytes
+    ):
+        raise ValidationError(_("The uploaded media has an unsupported format or size."))
+    return asset["secure_url"]
+
+
+def delete_unreferenced_listing_media(public_ids):
+    if not settings.CLOUDINARY_URL:
+        logger.warning("Cloudinary media cleanup skipped because Cloudinary is not configured.")
+        return
+    for public_id in set(public_ids):
+        if not public_id or public_id.startswith("legacy:"):
+            continue
+        referenced = False
+        for listing in Listing.objects.only(
+            "media_assets", "image_url", "pending_changes"
+        ).iterator():
+            if any(
+                asset.get("public_id") == public_id
+                for asset in (
+                    (listing.media_assets or [])
+                    + (listing.pending_changes.get("media_assets", []) or [])
+                )
+                if isinstance(asset, dict)
+            ) or public_id in listing.image_url:
+                referenced = True
+                break
+        if referenced:
+            continue
+        try:
+            resource_type = "video"
+            try:
+                cloudinary.api.resource(public_id, resource_type="video", type="upload")
+            except cloudinary.exceptions.Error:
+                resource_type = "image"
+            cloudinary.uploader.destroy(public_id, resource_type=resource_type, type="upload")
+        except cloudinary.exceptions.Error:
+            logger.exception("Could not remove unreferenced Cloudinary media asset %s", public_id)
+
+
 def create_document_upload_signature(user):
     if not settings.CLOUDINARY_URL:
         raise ServiceError(_("Cloudinary is not configured."))

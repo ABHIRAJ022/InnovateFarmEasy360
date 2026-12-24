@@ -1,0 +1,29 @@
+{% load i18n %}
+<section class="field media-upload" data-shared-media-upload data-media-mode="{{ media_component_mode }}" data-signature-url="{{ media_signature_url }}" data-target-field="{{ media_target_field|default:'' }}" data-registration-role="{{ media_registration_role|default:'' }}" data-listing-id="{{ media_listing_id|default:'' }}" data-images-limit="{{ media_images_limit|default:5 }}" data-allow-video="{{ media_allow_video|yesno:'true,false' }}">
+  {% if media_component_mode == "listing" %}<input type="hidden" name="media_assets" data-media-assets value="{{ listing_media_json }}">
+  {% elif media_component_mode == "single-url" %}{% endif %}
+  <div data-media-preview class="media-upload-preview" aria-live="polite"></div>
+  {% if media_component_mode == "listing" %}
+    <label for="media-images">{% trans "Upload photos" %}</label>
+    <input id="media-images" data-media-images type="file" accept="image/jpeg,image/png,image/webp" multiple>
+    <small>{% trans "Choose up to five JPEG, PNG or WebP photos, each up to 5 MB." %}</small>
+    <label for="media-video">{% trans "Upload video (optional)" %}</label>
+    <input id="media-video" data-media-video type="file" accept="video/mp4,video/webm">
+    <small>{% trans "One MP4 or WebM video up to 50 MB." %}</small>
+  {% elif media_component_mode == "single-url" %}
+    <label for="shared-media-image">{% if media_target_field == "profile_photo_url" %}{% trans "Profile photo (optional)" %}{% elif user.role == "tractor_dealer" or user.role == "equipment_dealer" %}{% trans "Upload dealership logo (JPEG, PNG or WebP)" %}{% else %}{% trans "Business logo" %}{% endif %}</label>
+    <input id="shared-media-image" data-media-images {{ media_input_alias }} type="file" accept="image/jpeg,image/png,image/webp">
+    <small>{% trans "JPEG, PNG or WebP, up to 5 MB." %}</small>
+  {% else %}
+    <label for="media-images">{% trans "Upload photos" %}</label>
+    <input id="media-images" data-media-images type="file" accept="image/jpeg,image/png,image/webp" multiple>
+    <small>{% blocktrans with count=media_images_limit|default:5 %}Up to {{ count }} JPEG, PNG or WebP photos, each up to 5 MB.{% endblocktrans %}</small>
+    {% if media_allow_video %}<label for="media-video">{% trans "Upload video (optional)" %}</label><input id="media-video" data-media-video type="file" accept="video/mp4,video/webm"><small>{% trans "One MP4 or WebM video up to 50 MB." %}</small>{% endif %}
+  {% endif %}
+  <div class="media-upload-actions">
+    <button class="button button-outline button-small" data-shared-media-upload-button {{ media_button_alias }} type="button">{% if media_component_mode == "single-url" %}{% if media_target_field == "profile_photo_url" %}{% trans "Upload profile photo" %}{% elif user.role == "tractor_dealer" or user.role == "equipment_dealer" %}{% trans "Upload dealership logo" %}{% else %}{% trans "Upload business logo" %}{% endif %}{% else %}{% trans "Upload selected media" %}{% endif %}</button>
+    <button class="button button-outline button-small" data-upload-cancel type="button" hidden>{% trans "Cancel upload" %}</button>
+  </div>
+  <progress data-upload-progress max="100" value="0" hidden>{% trans "Upload progress" %}</progress>
+  <span data-upload-status role="status" aria-live="polite"></span>
+</section>

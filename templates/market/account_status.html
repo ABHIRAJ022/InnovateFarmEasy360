@@ -17,7 +17,8 @@
   <p>{% trans "You are not signed in. You may only correct your profile and submit documents while the account is waiting for approval." %}</p>
   <form method="post" class="stack-form">{% csrf_token %}{{ form.non_field_errors }}
     {% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
-    <div class="field"><label for="profile-photo-file">{% trans "Profile photo (optional)" %}</label><input id="profile-photo-file" data-profile-photo-file type="file" accept="image/jpeg,image/png,image/webp"><small>{% trans "JPEG, PNG or WebP, up to 5 MB." %}</small><button class="button button-outline" data-profile-photo-upload data-field-name="profile_photo_url" data-signature-url="{% url 'profile_photo_upload_signature' %}" type="button">{% trans "Upload profile photo" %}</button><span data-upload-status role="status" aria-live="polite"></span>{{ form.profile_photo_url.errors }}</div>
+    {% include "market/includes/media_upload.html" with media_component_mode="single-url" media_target_field="profile_photo_url" media_signature_url=profile_signature_url media_input_alias="data-profile-photo-file" media_button_alias="data-profile-photo-upload" %}
+    {{ form.profile_photo_url.errors }}
     {% if applicant.account_status == "rejected" %}<button class="button" type="submit" name="resubmit" value="1">{% trans "Save changes and resubmit for approval" %}</button>{% else %}<button class="button" type="submit">{% trans "Save profile" %}</button>{% endif %}
   </form>
   <hr><h2>{% trans "Verification documents" %}</h2>

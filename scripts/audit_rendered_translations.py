@@ -653,7 +653,7 @@ def run_audit(output_path: Path | None, baseline: dict[str, object] | None = Non
         farmer = users[User.Role.FARMER]
         company = users[User.Role.COMPANY]
         listing = Listing.objects.create(
-            seller=company,
+            seller=farmer,
             title="Audit Produce",
             description="Audit-only sample listing",
             category=Listing.Category.CROPS,
@@ -763,15 +763,15 @@ def run_audit(output_path: Path | None, baseline: dict[str, object] | None = Non
                 ),
             ):
                 capture(
-                    farmer_client,
+                    company_client,
                     language,
-                    str(User.Role.FARMER),
+                    str(User.Role.COMPANY),
                     "payment-checkout",
                     reverse("order_create", kwargs={"listing_id": listing.pk}),
                     "POST",
                     {"quantity": "1", "payment_method": Order.PaymentMethod.RAZORPAY},
                 )
-            order = Order.objects.filter(listing=listing, buyer=farmer).latest("pk")
+            order = Order.objects.filter(listing=listing, buyer=company).latest("pk")
             order.status = Order.Status.ACCEPTED
             order.save(update_fields=["status"])
             capture(

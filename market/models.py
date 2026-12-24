@@ -1,5 +1,6 @@
 from decimal import Decimal
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -230,6 +231,7 @@ class Listing(models.Model):
     district = models.CharField(max_length=80)
     image_url = models.URLField(blank=True)
     media_type = models.CharField(max_length=8, choices=MediaType.choices, default=MediaType.IMAGE)
+    media_assets = models.JSONField(default=list, blank=True)
     active = models.BooleanField(default=False)
     verified = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
@@ -242,6 +244,49 @@ class Listing(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def optimized_image_url(self):
+        return next(
+            (
+                asset["display_url"]
+                for asset in self.optimized_media_assets
+                if asset.get("resource_type") == "image"
+            ),
+            "",
+        )
+
+    @property
+    def optimized_media_assets(self):
+        assets = self.media_assets or []
+        if not assets and self.image_url:
+            assets = [{
+                "secure_url": self.image_url,
+                "resource_type": "video" if self.media_type == self.MediaType.VIDEO else "image",
+            }]
+        prepared = []
+        for asset in assets:
+            if not isinstance(asset, dict) or not asset.get("secure_url"):
+                continue
+            item = dict(asset)
+            url = item["secure_url"]
+            parsed = urlsplit(url)
+            if parsed.scheme == "https" and parsed.hostname == "res.cloudinary.com":
+                if item.get("resource_type") == "image":
+                    item["display_url"] = url.replace(
+                        "/image/upload/",
+                        "/image/upload/f_auto,q_auto,w_900,c_limit/",
+                        1,
+                    )
+                elif item.get("resource_type") == "video":
+                    item["poster_url"] = item.get("poster_url") or url.replace(
+                        "/video/upload/",
+                        "/video/upload/so_0/",
+                        1,
+                    ).rsplit(".", 1)[0] + ".jpg"
+            item.setdefault("display_url", url)
+            prepared.append(item)
+        return prepared
 
 
 class StockMovement(models.Model):

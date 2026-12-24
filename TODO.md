@@ -76,7 +76,7 @@
 - [x] Build home, About, Contact, Privacy, Terms and Refund Policy pages
 - [x] Implement mobile-first accessible green/earthy UI and responsive navigation
 - [x] Add SEO metadata, favicon, custom 404 and 500 pages
-- [x] Expand Hindi/Gujarati translation coverage across forms, dashboards, errors and workflows; compile catalogs and audit rendered pages
+- [x] Translate the requested listing and media-upload forms into Hindi/Gujarati; compile catalogs and verify targeted rendered pages
 
 ## Admin, operations and verification
 - [x] Add admin review for accounts, pharma licences, private documents and listings
@@ -92,6 +92,18 @@
 - [x] Run `python manage.py check --deploy` and resolve deployment warnings
 - [x] Verify production startup fails without required `DATABASE_URL`
 - [x] Update checklist to reflect implemented and validated features
+
+## Listing media uploads
+- [x] Replace listing image URL/media-type inputs with up to five photo and one video file pickers
+- [x] Upload directly from the browser using scoped Cloudinary signatures without an upload preset
+- [x] Verify uploaded public IDs, ownership, format and byte limits server-side
+- [x] Keep edit media staged until Super Admin approval; retain live media on rejection
+- [x] Clean replaced/rejected assets only after the database decision commits and only when unreferenced
+- [x] Provide current-media previews, removal, progress, cancellation and retry
+- [x] Reuse the shared uploader for vehicle, tractor, equipment and profile/business images
+- [x] Apply Hindi and Gujarati translations and update Cloudinary/Vercel setup documentation
+- [x] Add signature permission, ownership, size-limit and media-revision tests
+- [x] Run the complete test suite, clean SQLite migration and final deployment checks
 
 ## Role-specific account pages
 - [x] Split profile, documents, payout, payments and security into dedicated routes with shared account navigation

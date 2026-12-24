@@ -26,9 +26,8 @@
 <section class="listing-grid">
   {% for listing in listings %}
     <article class="listing-card">
-      {% if listing.image_url %}
-        {% if listing.media_type == "video" %}<video controls preload="metadata"><source src="{{ listing.image_url }}"><span>{% trans "Your browser does not support video." %}</span></video>
-        {% else %}<img src="{{ listing.image_url }}" alt="{{ listing.title }}" loading="lazy">{% endif %}
+      {% if listing.optimized_media_assets %}
+        <div class="listing-media-gallery">{% for asset in listing.optimized_media_assets %}{% if asset.resource_type == "video" %}<video controls preload="metadata" poster="{{ asset.poster_url }}"><source src="{{ asset.secure_url }}"><span>{% trans "Your browser does not support video." %}</span></video>{% else %}<img src="{{ asset.display_url }}" alt="{{ listing.title }}" loading="lazy">{% endif %}{% endfor %}</div>
       {% else %}
         <div class="listing-art" aria-hidden="true">{% if listing.category == "crops" %}🌾{% elif listing.category == "animal_health" or listing.category == "crop_care" %}🧪{% else %}🌱{% endif %}</div>
       {% endif %}

@@ -25,6 +25,7 @@ from .models import (
     Vehicle,
     VerificationDocument,
 )
+from .services import verify_cloudinary_media_url
 
 User = get_user_model()
 
@@ -699,8 +700,6 @@ class ListingForm(TranslatableFormMixin, forms.ModelForm):
             "quantity",
             "unit",
             "district",
-            "image_url",
-            "media_type",
         ]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
@@ -715,8 +714,6 @@ class ListingRevisionForm(TranslatableFormMixin, forms.ModelForm):
             "price",
             "unit",
             "district",
-            "image_url",
-            "media_type",
         ]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
@@ -762,9 +759,14 @@ class VehicleForm(TranslatableFormMixin, forms.ModelForm):
             "district", "listing_type", "sale_price", "rc_document_id",
             "insurance_expiry", "insurance_document_id", "puc_expiry", "photos", "video_url",
         ]
+        widgets = {
+            "photos": forms.HiddenInput(),
+            "video_url": forms.HiddenInput(),
+        }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
         self.fields["insurance_expiry"].required = True
         self.fields["puc_expiry"].required = True
 
@@ -773,6 +775,26 @@ class VehicleForm(TranslatableFormMixin, forms.ModelForm):
         for field in ("insurance_expiry", "puc_expiry"):
             if cleaned.get(field) and cleaned[field] < timezone.localdate():
                 self.add_error(field, _("This document must not be expired."))
+        photos = cleaned.get("photos") or []
+        video_url = cleaned.get("video_url", "")
+        if not isinstance(photos, list) or len(photos) > 5:
+            self.add_error("photos", _("Upload up to five photos."))
+        elif self.user:
+            folder = f"innovatefarm/{self.user.pk}/dealer-media"
+            for photo in photos:
+                if not isinstance(photo, str):
+                    self.add_error("photos", _("Listing photos must be secure image URLs."))
+                    break
+                try:
+                    verify_cloudinary_media_url(self.user, photo, "image", folder)
+                except ValidationError as error:
+                    self.add_error("photos", error)
+                    break
+            if video_url:
+                try:
+                    verify_cloudinary_media_url(self.user, video_url, "video", folder)
+                except ValidationError as error:
+                    self.add_error("video_url", error)
         if cleaned.get("listing_type") == Vehicle.ListingType.SALE and not cleaned.get("sale_price"):
             self.add_error("sale_price", _("Enter an asking price for vehicles listed for sale."))
         return cleaned
@@ -829,6 +851,8 @@ class ProfileForm(TranslatableFormMixin, forms.ModelForm):
         for field in tuple(self.fields):
             if field not in allowed:
                 del self.fields[field]
+        if "company_logo_url" in self.fields:
+            self.fields["company_logo_url"].widget = forms.HiddenInput()
         if self.instance.role == User.Role.TRACTOR_DEALER:
             self.fields["business_name"].label = _("Dealership name")
             self.fields["address"].label = _("Showroom address")
@@ -839,20 +863,17 @@ class ProfileForm(TranslatableFormMixin, forms.ModelForm):
 
     def clean_company_logo_url(self):
         logo_url = self.cleaned_data.get("company_logo_url", "").strip()
-        if not logo_url or self.instance.role not in {
-            User.Role.TRACTOR_DEALER,
-            User.Role.EQUIPMENT_DEALER,
-        }:
+        if not logo_url or logo_url == self.instance.company_logo_url:
             return logo_url
-        parsed = urlsplit(logo_url)
-        expected_folder = f"/innovatefarm/{self.instance.pk}/dealer-media/"
-        if (
-            parsed.scheme != "https"
-            or parsed.hostname != "res.cloudinary.com"
-            or expected_folder not in parsed.path
-        ):
-            raise forms.ValidationError(_("Upload the dealership logo to your Cloudinary dealer media folder."))
-        return logo_url
+        try:
+            return verify_cloudinary_media_url(
+                self.instance,
+                logo_url,
+                "image",
+                f"innovatefarm/{self.instance.pk}/dealer-media",
+            )
+        except ValidationError as error:
+            raise forms.ValidationError(_("Upload the business logo to your secure Cloudinary media folder.")) from error
 
 
 class PayoutDetailsForm(TranslatableFormMixin, forms.Form):
@@ -1003,6 +1024,12 @@ class DealerPhotoFormMixin:
                 or expected_folder not in parsed.path
             ):
                 raise forms.ValidationError(_("Use photos uploaded to your secure dealer media folder."))
+            verify_cloudinary_media_url(
+                self.dealer,
+                photo,
+                "image",
+                f"innovatefarm/{self.dealer.pk}/dealer-media",
+            )
         return photos
 
 
@@ -1049,6 +1076,12 @@ class TractorListingForm(TranslatableFormMixin, DealerPhotoFormMixin, forms.Mode
                 or expected_folder not in parsed.path
             ):
                 raise forms.ValidationError(_("Upload the tractor video to your secure dealer media folder."))
+            verify_cloudinary_media_url(
+                self.dealer,
+                video_url,
+                "video",
+                f"innovatefarm/{self.dealer.pk}/dealer-media",
+            )
         return video_url
 
     def clean_year(self):

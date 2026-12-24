@@ -85,6 +85,8 @@ from .services import (
     verify_otp,
     transition_driver_trip,
     verify_lab_razorpay_payment,
+    verify_cloudinary_media_url,
+    verify_listing_media_assets,
 )
 
 
@@ -1021,6 +1023,248 @@ class MarketplaceWorkflowTests(TestCase):
             response,
             reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
         )
+
+    @patch("market.views.create_listing_media_signature")
+    def test_listing_media_signatures_require_approved_seller_and_listing_ownership(self, create_signature):
+        create_signature.return_value = {
+            "signature": "signed-value",
+            "api_key": "public-key",
+            "cloud_name": "sample",
+            "folder": f"innovatefarm/{self.seller.pk}/listing-media/{self.listing.pk}",
+        }
+        endpoint = reverse("listing_media_upload_signature")
+        self.client.force_login(self.seller)
+        response = self.client.post(
+            endpoint,
+            {"kind": "image", "listing_id": self.listing.pk},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("api_secret", response.json())
+        create_signature.assert_called_once_with(self.seller, "image", self.listing.pk)
+
+        other_listing = Listing.objects.create(
+            seller=self.buyer,
+            title="Another listing",
+            description="Not owned by the seller",
+            category=Listing.Category.SEEDS,
+            price=Decimal("10"),
+            quantity=Decimal("2"),
+            district="Ahmedabad",
+        )
+        response = self.client.post(
+            endpoint,
+            {"kind": "image", "listing_id": other_listing.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+
+        self.seller.account_status = User.AccountStatus.PENDING
+        self.seller.save(update_fields=["account_status"])
+        response = self.client.post(endpoint, {"kind": "image"})
+        self.assertRedirects(response, reverse("account_status"), fetch_redirect_response=False)
+
+        self.client.force_login(self.buyer)
+        response = self.client.post(endpoint, {"kind": "image"})
+        self.assertEqual(response.status_code, 403)
+
+    @override_settings(CLOUDINARY_URL="cloudinary://test:test@sample")
+    def test_listing_media_verification_enforces_folder_format_and_size_limits(self):
+        public_id = f"innovatefarm/{self.seller.pk}/listing-drafts/photo"
+        image = {
+            "public_id": public_id,
+            "resource_type": "image",
+            "type": "upload",
+            "format": "webp",
+            "bytes": 1024,
+            "secure_url": f"https://res.cloudinary.com/sample/image/upload/{public_id}.webp",
+            "width": 100,
+            "height": 80,
+        }
+        with (
+            patch("market.services.cloudinary.config", return_value=SimpleNamespace(cloud_name="sample")),
+            patch("market.services.cloudinary.api.resource", return_value=image) as resource,
+        ):
+            result = verify_listing_media_assets(
+                self.seller,
+                [{"public_id": public_id, "secure_url": "https://attacker.invalid/image.jpg"}],
+                [],
+                f"innovatefarm/{self.seller.pk}/listing-drafts",
+            )
+        self.assertEqual(result[0]["secure_url"], image["secure_url"])
+        resource.assert_called_once_with(public_id, resource_type="image", type="upload")
+
+        oversized = {**image, "bytes": 5 * 1024 * 1024 + 1}
+        with (
+            patch("market.services.cloudinary.config", return_value=SimpleNamespace(cloud_name="sample")),
+            patch("market.services.cloudinary.api.resource", return_value=oversized),
+            self.assertRaises(ValidationError),
+        ):
+            verify_listing_media_assets(
+                self.seller,
+                [public_id],
+                [],
+                f"innovatefarm/{self.seller.pk}/listing-drafts",
+            )
+
+        six_images = [
+            {
+                "public_id": f"legacy:{number}",
+                "secure_url": f"https://res.cloudinary.com/sample/image/upload/{number}.jpg",
+                "resource_type": "image",
+            }
+            for number in range(6)
+        ]
+        with self.assertRaises(ValidationError):
+            verify_listing_media_assets(
+                self.seller,
+                [asset["public_id"] for asset in six_images],
+                six_images,
+                f"innovatefarm/{self.seller.pk}/listing-drafts",
+            )
+        video_id = f"innovatefarm/{self.seller.pk}/dealer-media/short"
+        video_url = f"https://res.cloudinary.com/sample/video/upload/{video_id}.webm"
+        video = {
+            "public_id": video_id,
+            "resource_type": "video",
+            "type": "upload",
+            "format": "webm",
+            "bytes": 50 * 1024 * 1024,
+            "secure_url": video_url,
+        }
+        with (
+            patch("market.services.cloudinary.config", return_value=SimpleNamespace(cloud_name="sample")),
+            patch("market.services.cloudinary.api.resource", return_value=video),
+        ):
+            self.assertEqual(
+                verify_cloudinary_media_url(
+                    self.seller,
+                    video_url,
+                    "video",
+                    f"innovatefarm/{self.seller.pk}/dealer-media",
+                ),
+                video_url,
+            )
+        with (
+            patch("market.services.cloudinary.config", return_value=SimpleNamespace(cloud_name="sample")),
+            patch(
+                "market.services.cloudinary.api.resource",
+                return_value={**video, "bytes": 50 * 1024 * 1024 + 1},
+            ),
+            self.assertRaises(ValidationError),
+        ):
+            verify_cloudinary_media_url(
+                self.seller,
+                video_url,
+                "video",
+                f"innovatefarm/{self.seller.pk}/dealer-media",
+            )
+
+    @override_settings(CLOUDINARY_URL="cloudinary://test:test@sample")
+    @patch("market.services.cloudinary.config", return_value=SimpleNamespace(cloud_name="sample"))
+    @patch("market.services.cloudinary.api.resource")
+    def test_listing_media_revision_is_private_until_super_admin_approval(
+        self, resource, _cloudinary_config
+    ):
+        public_id = f"innovatefarm/{self.seller.pk}/listing-media/{self.listing.pk}/new-photo"
+        secure_url = f"https://res.cloudinary.com/sample/image/upload/{public_id}.jpg"
+        resource.return_value = {
+            "public_id": public_id,
+            "resource_type": "image",
+            "type": "upload",
+            "format": "jpg",
+            "bytes": 4096,
+            "secure_url": secure_url,
+            "width": 120,
+            "height": 90,
+        }
+        self.listing.image_url = "https://res.cloudinary.com/sample/image/upload/innovatefarm/old/photo.jpg"
+        self.listing.save(update_fields=["image_url"])
+        self.client.force_login(self.seller)
+        response = self.client.post(
+            reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
+            {
+                "title": "Premium wheat updated",
+                "description": "Revised crop description",
+                "category": Listing.Category.CROPS,
+                "price": "30",
+                "unit": "kg",
+                "district": "Ahmedabad",
+                "media_assets": json.dumps([{"public_id": public_id, "secure_url": "untrusted"}]),
+            },
+        )
+        self.assertRedirects(response, reverse("my_listings"), fetch_redirect_response=False)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.image_url, "https://res.cloudinary.com/sample/image/upload/innovatefarm/old/photo.jpg")
+        self.assertEqual(self.listing.pending_changes["media_assets"][0]["secure_url"], secure_url)
+
+        administrator = User.objects.create_superuser(
+            email="media-editor-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, administrator)
+        review_url = reverse("super_admin_review", kwargs={"kind": "listing", "object_id": self.listing.pk})
+        review_page = self.client.get(review_url)
+        self.assertContains(review_page, "Current approved media")
+        self.assertContains(review_page, "Proposed media")
+        self.client.post(review_url, {"action": "approve"})
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.image_url, secure_url)
+        self.assertEqual(self.listing.media_assets[0]["public_id"], public_id)
+        self.assertEqual(self.listing.pending_changes, {})
+
+    @override_settings(CLOUDINARY_URL="cloudinary://test:test@sample")
+    @patch("market.services.cloudinary.config", return_value=SimpleNamespace(cloud_name="sample"))
+    @patch("market.services.cloudinary.api.resource")
+    def test_rejected_listing_media_revision_keeps_live_media_unchanged(
+        self, resource, _cloudinary_config
+    ):
+        existing = {
+            "public_id": f"innovatefarm/{self.seller.pk}/listing-media/old/photo",
+            "secure_url": "https://res.cloudinary.com/sample/image/upload/old/photo.jpg",
+            "resource_type": "image",
+            "format": "jpg",
+            "bytes": 2000,
+        }
+        self.listing.media_assets = [existing]
+        self.listing.image_url = existing["secure_url"]
+        self.listing.save(update_fields=["media_assets", "image_url"])
+        public_id = f"innovatefarm/{self.seller.pk}/listing-media/{self.listing.pk}/replacement"
+        resource.return_value = {
+            "public_id": public_id,
+            "resource_type": "image",
+            "type": "upload",
+            "format": "png",
+            "bytes": 3000,
+            "secure_url": f"https://res.cloudinary.com/sample/image/upload/{public_id}.png",
+            "width": 100,
+            "height": 80,
+        }
+        self.client.force_login(self.seller)
+        self.client.post(
+            reverse("listing_edit", kwargs={"listing_id": self.listing.pk}),
+            {
+                "title": self.listing.title,
+                "description": self.listing.description,
+                "category": self.listing.category,
+                "price": str(self.listing.price),
+                "unit": self.listing.unit,
+                "district": self.listing.district,
+                "media_assets": json.dumps([existing, {"public_id": public_id}]),
+            },
+        )
+        administrator = User.objects.create_superuser(
+            email="media-reject-admin@example.test",
+            password="StrongPassword123!",
+        )
+        force_login_admin(self.client, administrator)
+        self.client.post(
+            reverse("super_admin_review", kwargs={"kind": "listing", "object_id": self.listing.pk}),
+            {"action": "reject", "reason": "Replace the damaged photo."},
+        )
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.media_assets, [existing])
+        self.assertEqual(self.listing.image_url, existing["secure_url"])
+        self.assertEqual(self.listing.review_reason, "Replace the damaged photo.")
+        self.assertEqual(self.listing.pending_changes, {})
 
     def test_listing_edits_wait_for_super_admin_without_changing_stock(self):
         self.client.force_login(self.seller)
@@ -3450,8 +3694,9 @@ class DealerRoleWorkflowTests(TestCase):
         data["photos"] = json.dumps([
             f"https://res.cloudinary.com/demo/image/upload/innovatefarm/{self.tractor_dealer.pk}/dealer-media/tractor.jpg"
         ])
-        form = TractorListingForm(data, dealer=self.tractor_dealer)
-        self.assertTrue(form.is_valid(), form.errors)
+        with patch("market.forms.verify_cloudinary_media_url", return_value=data["photos"]):
+            form = TractorListingForm(data, dealer=self.tractor_dealer)
+            self.assertTrue(form.is_valid(), form.errors)
 
     def test_pending_dealer_cannot_create_a_listing(self):
         self.tractor_dealer.account_status = User.AccountStatus.PENDING

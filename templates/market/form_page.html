@@ -6,25 +6,24 @@
   <a class="back-link" href="{% url 'dashboard' %}">{% trans "← Dashboard" %}</a>
   <span class="eyebrow">{% trans "InnovateFarmEasy360 workspace" %}</span>
   <h1>{{ title }}</h1>
+  {% if media_upload_mode == "listing" and not cloudinary_configured %}<p class="notice-panel" role="status">{% trans "Cloudinary is not configured. You can still save listing details without uploading new media." %}</p>{% endif %}
   <form method="post" class="stack-form" id="workspace-form">
     {% csrf_token %}
     {{ form.non_field_errors }}
     {% for field in form %}
-      <div class="field">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-        {{ field.errors }}
-      </div>
+      {% if field.is_hidden %}{{ field }}{% else %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {{ field.errors }}
+        </div>
+      {% endif %}
     {% endfor %}
-    {% if title == "Create a listing" or title == "Update listing and stock" %}
-      <div class="field upload-field">
-        <label for="media-upload">{% trans "Upload a listing photo or short video" %}</label>
-        <input id="media-upload" data-listing-media-file type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
-        <small>{% trans "JPEG, PNG, WebP, MP4 or WebM, up to 10 MB. Uploads go directly to Cloudinary." %}</small>
-        <button class="button button-outline button-small" data-cloudinary-listing-upload data-signature-url="{% url 'cloudinary_signature' %}" type="button">{% trans "Upload selected media" %}</button>
-        <span data-upload-status role="status" aria-live="polite"></span>
-      </div>
+    {% if media_upload_mode == "listing" %}
+      {% include "market/includes/media_upload.html" with media_component_mode="listing" media_signature_url=listing_signature_url media_listing_id=listing.id media_images_limit=5 media_allow_video=True %}
+    {% elif media_upload_mode == "vehicle" %}
+      {% include "market/includes/media_upload.html" with media_component_mode="legacy" media_signature_url=generic_signature_url media_images_limit=5 media_allow_video=True %}
     {% endif %}
     <button class="button" type="submit">{% trans "Save" %}</button>
   </form>
